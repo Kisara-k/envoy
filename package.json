@@ -1,0 +1,43 @@
+{
+  "name": "mailroom",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "app:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "app:build": "tauri build --no-bundle",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src",
+    "test": "vitest run",
+    "rust:test": "cargo test --workspace -q",
+    "rust:clippy": "cargo clippy --workspace --all-targets -q -- -D warnings",
+    "rust:fmt": "cargo fmt --all --check",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm rust:fmt && pnpm rust:clippy && pnpm rust:test"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "eslint": "^10",
+    "eslint-plugin-react-hooks": "^7",
+    "prettier": "^3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8",
+    "vite": "^8.4.1",
+    "vitest": "^5"
+  }
+}
