@@ -37,6 +37,8 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [x] D8 Shell: digest commands, schedule tick, tray, notification, autostart - needs: D4; verify: `cargo check -p envoy`, then by hand in `pnpm app:dev`
 - [ ] D9 Front end: navigation, Today, Opportunities, Library, Sources, Settings, sample data - built and looked at on sample data at 900 x 600 and 1440 x 900; open: a keyboard pass through every view, then tick AC11
 - [ ] D11 First real brief - needs: the owner's Anthropic key and profile (README "First brief"); verify: AC22, and D8 by hand in the window (tray, notification, autostart)
+- [x] D13 WhatsApp link, chats as a source, Inbox with importance marks, replies - verify: AC23 to AC26
+- [ ] D14 WhatsApp with the owner's phone - needs: the owner (README "WhatsApp"); check receiving, group names, that the phone still notifies and shows no read receipts, a reply, unlinking
 - [ ] D12 Reddit and X against the real services - needs: the owner's keys; both collectors have only met stand-ins
 - [x] D10 Documents: security, README "First brief", design notes, history, handoff - needs: all
 

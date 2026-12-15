@@ -48,6 +48,27 @@ The same operations work without the window:
 cargo run --release -p envoy-cli -- help
 ```
 
+## WhatsApp
+
+Envoy can join your own WhatsApp account as a linked device, keep the text of messages that arrive from
+then on, and tell you which chats need you.
+
+**Read this first.** WhatsApp has no official way to read a personal account. Envoy uses an unofficial
+client ([whatsapp-rust](https://github.com/oxidezap/whatsapp-rust)), which WhatsApp's terms do not
+allow, and WhatsApp can restrict or ban an account for it. Envoy does not show you as online, sends no
+read receipts, loads no older messages, and sends only replies you type, but none of that makes it safe.
+
+1. In **Inbox**, choose **Link WhatsApp**, confirm, and scan the code with your phone (WhatsApp, Settings,
+   Linked devices, Link a device).
+2. Switch **WhatsApp** on in the same place. Only then are chats sent to Claude for judging: direct chats,
+   and group chats if you tick Groups.
+3. Chats and mail that need you show as **Important**, with the reason. Flag a row to overrule the verdict;
+   your marks become examples. Open a chat to read it and reply.
+
+Envoy must be running to receive messages (it stays in the notification area). **Unlink** removes the
+device from your account and deletes every stored message. Linking was reached on this computer up to the
+code; receiving and replying have not been tried with a real account yet.
+
 ## Connect Gmail
 
 Envoy signs in through a Google Cloud project that belongs to you. This is done once and serves all

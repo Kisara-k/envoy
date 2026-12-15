@@ -15,6 +15,11 @@ written by strangers, gives collected text to a language model, and fetches web 
   ask for (prompt injection): a planted link, a fetched address, a false deadline.
 - A link in a feed or a message makes Envoy request an address inside the owner's network.
 - A key for a paid service leaks, or a fault spends money without bound.
+- WhatsApp restricts or bans the owner's account because Envoy is an unofficial client.
+- Envoy sends a WhatsApp message the owner did not write, or shows the owner as online or as having read
+  a message.
+- The WhatsApp session keys are copied from the data folder: whoever has them can act as a linked device
+  of the account until the owner removes that device on the phone.
 
 ## What is in place
 | Area | Protection | Enforced by | Status |
@@ -34,11 +39,19 @@ written by strangers, gives collected text to a language model, and fetches web 
 | Fetching pages | Only `http`/`https`, at most 2 MB and 20 s, at most three redirects, and never a loopback, private or link-local host (also after a redirect). Pages are fetched for shortlisted public stories only, never for an item that came from mail | `crates/digest/src/text.rs`, `service.rs` | verified: unit test in `text`, and `--test mail` (a link in a message is not requested) |
 | Collected text | Shown as plain text everywhere; never rendered as HTML | front end | reported |
 | Spending | Stories judged per day and X posts read per day are capped (Settings); a brief that fails is retried twice, then waits for the owner; each brief states tokens and estimated cost | `service.rs`, `schedule.rs` | verified: `--test judge`, `--test collect`, `cargo test -p envoy-digest schedule` |
+| WhatsApp link | Starts only after the owner confirms the stated risk; presence is never announced (`PresencePolicy::Manual`), no read receipt is sent, no history or media is downloaded | `crates/whatsapp/src/link.rs`, `src/app/digest/Inbox.tsx` | reported: read from the client library's documentation and code, not observed with a real account |
+| WhatsApp sending | One operation, `Link::send_text`, reached only from the reply box; it takes the owner's text and a chat Envoy already has messages from. The model, the schedule and the digest library have no path to it | `link.rs`, `whatsapp_commands.rs` | verified by reading: `envoy-digest` builds without the `link` feature |
+| WhatsApp and the model | Chats are collected for judging only when the owner switched the source on, direct chats only unless groups are switched on; switching off deletes what was collected; links inside messages are never fetched | `crates/digest/src/sources/whatsapp.rs`, `service.rs` | verified: `cargo test -p envoy-digest --test messages` |
+| Unlinking | Removes the device from the account, deletes the session files and every stored message, and removes the source with what was collected | `Link::unlink`, `Store::clear` | verified in part: `cargo test -p envoy-whatsapp --features link --test link -- --ignored` (session file gone), `--test messages` (source and items gone) |
+| Notifications | Name who wrote, never what | `tell` in `src-tauri/src/lib.rs` | reported |
 | Removed accounts | Credential deleted, Google asked to revoke it, cached rows deleted with `secure_delete` | `service.rs`, `store.rs` | verified by test |
 
 ## Data flows and external services
 - Google: `accounts.google.com` (sign-in page in the browser), `oauth2.googleapis.com` (tokens),
   `gmail.googleapis.com` (mail). With Show images, the message's own image hosts are contacted.
+- WhatsApp (`web.whatsapp.com` and its media and signalling hosts), while linked: the traffic of a linked
+  device, end-to-end encrypted by the client library. Envoy adds nothing to it but the replies the owner
+  sends.
 - Sources the owner added: each feed or page address, `hn.algolia.com`, `devpost.com`, and with the
   owner's keys `oauth.reddit.com` and `api.x.com`. They receive ordinary requests with the user agent
   `envoy-digest`, and nothing about the owner.
@@ -46,9 +59,14 @@ written by strangers, gives collected text to a language model, and fetches web 
 - Anthropic (`api.anthropic.com`), with the owner's key: the interest profile, titles of up to 20 stories
   the owner marked, and for each story being judged its title, source name and up to 700 characters of
   text. For mail accounts switched on, that includes sender, subject and up to 1,500 characters of recent
-  inbox messages. Anthropic's retention terms for API data apply. Nothing else leaves the computer.
+  inbox messages, and with the WhatsApp source on, the name of each chat with news and its latest twelve
+  messages (names and text, up to 1,500 characters). The owner's importance marks are sent as examples:
+  whether, the subject or chat name, and the sender's name. Anthropic's retention terms for API data apply. Nothing else leaves the computer.
 - Stored locally in `%LOCALAPPDATA%\Envoy\envoy.db`, unencrypted: sources, collected stories with up to
   4,000 characters of text, verdicts, briefs, settings including the interest profile.
+- Stored locally in `%LOCALAPPDATA%\Envoy\whatsapp.db`, unencrypted: the text of WhatsApp messages
+  received since linking (30 days), with chat and sender names. In `whatsapp-session.db`, unencrypted: the
+  linked device's identity and encryption keys.
 - Stored locally in `%LOCALAPPDATA%\Envoy\mail.db`: account addresses, and a cache of list rows
   and opened conversations, including message bodies, unencrypted. It is rebuilt from Gmail on demand
   and removed per account when the account is removed.
@@ -71,6 +89,12 @@ not need Google's verification.
 - The OAuth client secret of a desktop client is not confidential by Google's own description.
 - `sandbox="allow-same-origin"` lets the window read the frame to size it and catch link clicks; safety
   rests on scripts being both removed and not allowed to run.
+- Using an unofficial WhatsApp client breaks WhatsApp's terms and can cost the account. Accepted by the
+  owner's request of 2026-12-15, shown again before linking. Envoy keeps its footprint small (see the
+  table) but cannot make it safe.
+- The WhatsApp session keys are not in Credential Manager, because the client library keeps them in its
+  own SQLite file. They rely on the Windows account, like WhatsApp Desktop's own files. Unlinking, or
+  removing the device on the phone, ends what a copy could do.
 - Prompt injection cannot be ruled out: a story can still talk the model into misjudging it or describing
   it wrongly. What it cannot do is add a link, make Envoy fetch an address, or act on mail.
 - The private-address check looks at the host as written; a public name that resolves to a private

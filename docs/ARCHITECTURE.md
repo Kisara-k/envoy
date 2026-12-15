@@ -15,9 +15,10 @@ API, the X API, Devpost, watched pages), Anthropic's Messages API, the owner's d
 Credential Manager. A future MCP server is a further consumer of the two libraries.
 
 ## Overview
-A Cargo workspace with four crates. `envoy-mail` owns everything about Gmail. `envoy-digest` owns sources,
-collected items, judging, briefs and the schedule decision; it uses `envoy-mail` only to read mail as one
-more source. `envoy` (`src-tauri`) is a thin Tauri 2 shell that exposes both libraries as commands to a
+A Cargo workspace with five crates. `envoy-mail` owns everything about Gmail. `envoy-whatsapp` owns the
+owner's WhatsApp account as a linked device: the connection and the text of messages received.
+`envoy-digest` owns sources, collected items, judging, briefs and the schedule decision; it reads mail
+through `envoy-mail` and chats from `envoy-whatsapp`'s store as two more sources. `envoy` (`src-tauri`) is a thin Tauri 2 shell that exposes both libraries as commands to a
 React 19 front end and runs the schedule while it sits in the notification area. `envoy-cli` runs the same
 operations without a window.
 
@@ -37,8 +38,10 @@ is fetched, stored, shown and linked.
 |---|---|---|
 | `envoy-mail::service` | `MailService`: accounts, list, open, actions, labels. No digest knowledge | `crates/mail/src/service.rs` |
 | `envoy-mail` others | `auth` (OAuth), `gmail` (REST), `mime`, `sanitize`, `store` (mail cache), `vault` (`SecretStore`), `model`, `error`, `paths` | `crates/mail/src/` |
+| `envoy-whatsapp::store` | `Store` over `whatsapp.db`: message text by chat, which chats have news, whether a session exists. Talks to nothing | `crates/whatsapp/src/store.rs` |
+| `envoy-whatsapp::link` | `Link` (cargo feature `link`): pairing by code, receiving, sending a text the owner typed, unlinking. The only module that knows the `whatsapp-rust` client | `crates/whatsapp/src/link.rs` |
 | `envoy-digest::service` | `DigestService`, the one programmatic interface for everything that is not mail: sources, runs, items, feedback, opportunities, briefs, settings, keys. Orchestrates the pipeline; no HTTP, SQL or prompt text | `crates/digest/src/service.rs` |
-| `sources` | One collector per source kind behind `collect(source) -> Vec<Found>`: `feed` (RSS/Atom), `hn`, `reddit`, `x`, `devpost`, `page`, `mail`. The only modules that know a source's wire format | `crates/digest/src/sources/` |
+| `sources` | One collector per source kind behind `collect(source) -> Vec<Found>`: `feed` (RSS/Atom), `hn`, `reddit`, `x`, `devpost`, `page`, `mail`, `whatsapp`. The only modules that know a source's wire format | `crates/digest/src/sources/` |
 | `text` | HTML to text, link canonicalizing, title similarity, safe page fetch (size, time and host limits) | `crates/digest/src/text.rs` |
 | `store` | SQLite `envoy.db`: sources, items, briefs, settings | `crates/digest/src/store.rs` |
 | `llm` | `Client::json(model, effort, system, user, schema) -> value + tokens` over Anthropic's Messages API with structured output, and the price table. The only module that knows a model provider | `crates/digest/src/llm.rs` |
@@ -52,21 +55,24 @@ is fetched, stored, shown and linked.
 | Stand-in servers | Fake Google (`crates/mail/tests/support/`), fake sources and model (`crates/digest/tests/support/`) | tests |
 
 ## Dependencies
-- `front end -> shell -> {envoy-digest, envoy-mail}`; `envoy-cli -> {envoy-digest, envoy-mail}`;
-  `envoy-digest -> envoy-mail` (for `MailService`, `SecretStore`, `paths`); never the reverse. Neither
-  library depends on Tauri.
+- `front end -> shell -> {envoy-digest, envoy-mail, envoy-whatsapp}`; `envoy-cli -> {envoy-digest,
+  envoy-mail, envoy-whatsapp}`; `envoy-digest -> {envoy-mail, envoy-whatsapp}` (for `MailService`,
+  `SecretStore`, `paths`, and the chat `Store`); never the reverse. No library depends on Tauri.
+- Only the shell enables `envoy-whatsapp`'s `link` feature. The digest library and the command line see
+  the store alone, so a collection never needs a connection and two processes never share a session.
 - Inside `envoy-digest`: `service -> {sources, judge, brief, schedule, store, llm, text, catalog}`;
   `judge` and `brief` depend on `llm` and `model` only; `sources` depend on `text`, and `sources::mail` on
   `envoy-mail`. Nothing depends on `service`.
 - Each outside service is touched in one place: Google in `envoy-mail::{auth, gmail}`, Anthropic in
-  `llm`, each source in its collector, Credential Manager in `vault`, SQLite in the two `store` modules.
+  `llm`, each source in its collector, WhatsApp in `envoy-whatsapp::link`, Credential Manager in `vault`, SQLite in the three `store` modules.
 
 ## Interfaces
 | Interface | Provider | Consumers | Contract (where defined) | Stability |
 |---|---|---|---|---|
 | `MailService` | `envoy-mail` | Shell, `envoy-digest::sources::mail`, command line | `crates/mail/src/service.rs`, `model.rs` | draft |
 | `DigestService` | `envoy-digest` | Shell, command line; later an MCP server | `crates/digest/src/service.rs`, `model.rs` | draft |
-| Tauri commands | Shell | Front end | `src-tauri/src/commands.rs` and `digest_commands.rs`, mirrored by hand in `src/core/api.ts` and `types.ts` (change both together) | draft |
+| `envoy_whatsapp::Store`, `Link` | `envoy-whatsapp` | `Store`: `envoy-digest::sources::whatsapp`, shell, command line. `Link`: shell only | `crates/whatsapp/src/store.rs`, `link.rs`, `model.rs` | draft |
+| Tauri commands | Shell | Front end | `src-tauri/src/commands.rs`, `digest_commands.rs` and `whatsapp_commands.rs`, mirrored by hand in `src/core/api.ts` and `types.ts` (change both together) | draft |
 | `SecretStore` | `envoy-mail::vault` | both libraries, tests | Trait in `crates/mail/src/vault.rs` | draft |
 | `Endpoints` | each library's `model` | collectors, `llm`, `auth`, `gmail`, tests | Base URLs of every outside service; defaults are the real ones, tests point them at stand-ins | stable |
 
@@ -78,12 +84,19 @@ is fetched, stored, shown and linked.
 `list_briefs`, `get_brief`, `brief_markdown`, `run(what)` with `status`, `run_if_due`, `list_items(filter)`,
 `mark_item(id, mark)`, `set_opportunity_status`, `list_sources`, `save_source`, `delete_source`,
 `try_source` (collect once without storing), `starter_sources`, `settings`, `save_settings`,
-`key_status`, `set_key`, `forget_account(account)`. Results are plain serializable data and every future
-is `Send`.
+`key_status`, `set_key`, `forget_account(account)`, `set_important(id, yes, no or back to the verdict)`,
+`run_messages` (look only at chats that just arrived). Results are plain serializable data and every
+future is `Send`.
+
+`Link` operations: `status` (state, the code to scan as rows of cells, counts), `connect`, `disconnect`,
+`unlink`, `send_text(chat, text)`. `Store`: `linked`, `record`, `chats`, `chat`, `messages`, `news(since,
+groups)`, `tidy`, `clear`.
 
 ## Data and state
 - Data folder: `%LOCALAPPDATA%\Envoy` (debug builds: `Envoy Dev`); `ENVOY_HOME` overrides it and tests set
-  it. Two SQLite files in WAL mode: `mail.db` (mail cache, unchanged design) and `envoy.db`.
+  it. SQLite files in WAL mode: `mail.db` (mail cache, unchanged design), `envoy.db`, and for WhatsApp
+  `whatsapp.db` (message text) and `whatsapp-session.db` (the linked device's keys, written by the client
+  library).
 - `envoy.db` tables:
   - `sources(id, kind, name, config json, lane_hint, enabled, every_min, last_run_ms, last_ok_ms, last_error,
     state json)`. `state` is the collector's own memory: a watched page's line hashes, the newest X post
@@ -92,11 +105,15 @@ is `Send`.
     same_as, extra json, judged_ms, lane, score, summary, why, tags json, opp json, mark, opp_status,
     brief_id)` with `UNIQUE(source_id, external_id)`. `same_as` points at the story this item is further
     coverage of. `text` is at most 4,000 characters of plain text. `mark` is one of none, saved,
-    dismissed, more, less.
+    dismissed, more, less. `important` is the owner's own mark on a message (null: the verdict decides)
+    and `notified` says a message was already reported as important.
   - `briefs(id, day, created_ms, headline, body json, usage json)` with `UNIQUE(day)`; `day` is the local date.
   - `settings(key, value json)`: the owner's settings, the day's counters (stories judged, X posts read),
     failed attempts at today's brief, model usage not yet attributed to a brief, the last run report.
   - The schema version is SQLite's `user_version`.
+- `whatsapp.db` tables: `chats(jid, name, is_group, last_ms)`, `messages(chat, id, sender_name, ts_ms,
+  text, from_me)` with at most 2,000 characters a message, kept 30 days, and `meta` (whether a session
+  exists). Media is stored as a word such as `[image]` plus its caption.
 - One run at a time: a run holds an operating-system lock on `envoy.lock` in the data folder, so the window
   and the command line never run at once and a crashed run leaves nothing to clean up.
 - Nothing in `envoy.db` is a credential. Items from mail hold mail text (see [security.md](security.md));
@@ -113,8 +130,21 @@ is `Send`.
   conversation is opened only when its history id is new, and its newest messages become the item text.
   The item's link is the conversation in Gmail, never a link from the message. Switching the source off
   deletes its items; mail text is cleared after seven days.
+- WhatsApp as a source: one source exists while a session exists, off until the owner switches it on.
+  The link stores each arriving message; nothing is downloaded from before linking. A collection reads
+  from the store the chats in which someone else wrote since the last collection and the owner has not
+  written last (direct chats only unless groups are switched on), and makes one item per chat from its
+  latest twelve messages. The item has no link. An arriving message wakes the schedule: half a minute
+  later the chats alone are collected and judged (`run_messages`).
+- One row per conversation: a mail or chat item carries `extra.thread`; storing a newer state of the same
+  conversation removes the earlier row (unless the owner kept it or a brief used it) and carries the
+  owner's importance mark over.
+- Importance: a message item counts as important when the owner marked it so, or, without a mark, when
+  its verdict is a lane other than none with a score of at least 7. The owner's marks are given to the
+  model with later judging requests as examples. Items that become important are reported once in the
+  run report (`important`: who, never what), which the shell turns into a notification.
 - Judging: stories without `judged_ms` and without `same_as`, taking turns between sources, up to the
-  day's limit, in batches of 20, three batches at a time, mail in requests of its own. A batch the model
+  day's limit, in batches of 20, three batches at a time, mail and chats in requests of their own. A batch the model
   declines or answers unusably is split in half until the story that causes it stands alone and is set
   aside; a failure of the service stops judging and leaves the rest waiting. Each story is sent as its number, source name, title, date,
   signals (points, comments, further coverage) and up to 700 characters of text (1,500 for mail).
@@ -125,9 +155,10 @@ is `Send`.
   attaches links from the items, removes web and mail addresses from the model's words, accepts an
   opportunity's deadline as read on its page only when the words the model quotes for it are found in the
   fetched page, stores the brief and stamps the items with its id. Pages are never fetched for items that
-  came from mail. When every source failed, or the model cannot be reached, no brief is written.
+  came from mail or a chat. When every source failed, or the model cannot be reached, no brief is written.
 - Front end state: one small store per area (`src/core/store.ts` for mail, `src/core/digest.ts` for
-  everything else). The shell emits `envoy://run` when a run starts, progresses or ends.
+  everything else). The shell emits `envoy://run` when a run starts, progresses or ends, and
+  `envoy://whatsapp` when the link's state changes or a message is stored.
 
 ## Cross-cutting concerns
 - Errors: each library has one `Error` enum serialized as `{kind, message}`; digest kinds the UI acts
@@ -170,9 +201,14 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D3 | No local mail replica: fetch on demand, cache by history id | accepted | 2026-12-10-cache-by-history-id |
 | D4 | The mail client becomes the digest app Envoy; mail is one source; writing mail is dropped | accepted | 2026-12-15-mail-client-becomes-digest-app |
 | D5 | A fixed pipeline with two model steps and no tools for the model, instead of an agent that browses; collected items are kept in an own store | accepted | 2026-12-15-fixed-pipeline-with-two-model-steps |
+| D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |
 
 ## Risks and open questions
+- WhatsApp: the client is unofficial and against WhatsApp's terms; the account can be restricted, and a
+  protocol change can break the link until the library catches up. `whatsapp-rust` states Windows as
+  unqualified; pairing was reached on this machine, but receiving, sending and staying invisible have not
+  been tried with a real account. The session keys lie unencrypted in the data folder.
 - Google's quota policy from 2027-02-01 treats "external AI agents" on the REST API differently (Standard
   tier limits). Envoy reads a few dozen conversations a day per account, far below those limits; re-read
   the policy before then.

@@ -82,6 +82,13 @@ schedule, starting Envoy produces today's brief once.
 The owner searches everything Envoy has collected and exports a brief. Independent check: a search for a
 word in an item's title finds it; a brief exports as Markdown.
 
+### S12 (P2): See which messages matter
+The owner links their own WhatsApp account by scanning a code, and switches it and chosen mail accounts
+on. One Inbox lists recent mail conversations and WhatsApp chats with Envoy's verdict on each: important or
+not, and why. The owner can overrule a verdict, read a WhatsApp chat and answer it there, and is notified
+when something important arrives. Independent check: a WhatsApp message asking for an answer today shows
+as important with the reason; a group's small talk does not.
+
 ## Functional requirements
 | Id | Priority | Requirement | Scenario |
 |---|---|---|---|
@@ -102,6 +109,11 @@ word in an item's title finds it; a brief exports as Markdown.
 | R15 | P1 | The system must produce at most one brief per day holding at most 5 stories worth knowing, at most 3 opportunities and at most 5 mail items, each with its source link and reason; sections may be short or empty, and nothing may be added to fill them; a story appears in at most one brief | S5 |
 | R16 | P1 | For an opportunity the system must show organizer, deadline, eligibility, mode or place, cost and team size where known, must say for the deadline and eligibility whether they were read on the opportunity's own page or are unknown, must let the owner mark it interested, applied or dismissed, and must list interested opportunities whose deadline is within seven days. Envoy never applies, registers or sends anything | S7 |
 | R17 | P2 | Mail may be given to the language model only for accounts the owner has switched on for that; for those, recent inbox conversations are judged like other items. Envoy never sends, answers or changes mail on its own | S8 |
+| R23 | P2 | The system must let the owner link one personal WhatsApp account as a linked device by scanning a code, after being told that this uses an unofficial client that WhatsApp's terms do not allow and that the account can be restricted for it, and must let the owner unlink it, which removes the session and every stored message. While linked, Envoy must not show the account as online, must not send read receipts, and must store only the text of messages that arrive after linking | S12 |
+| R24 | P2 | WhatsApp chats may be given to the language model only after the owner switches the WhatsApp source on, direct chats only unless groups are also switched on; each chat with new messages from others is judged like a mail conversation. Links inside messages are never fetched | S12 |
+| R25 | P2 | The system must show one Inbox of mail conversations and WhatsApp chats from the sources switched on, one row per conversation, each with the verdict (important or not) and its reason, filterable to important ones; the owner must be able to mark any row important or not important, which overrules the verdict and is shown to the model as an example | S12, S9 |
+| R26 | P2 | When a collection finds new important messages, the system must notify the owner (if notifications are on), naming how many and from whom, without message text | S12, S10 |
+| R27 | P3 | The owner must be able to read the stored messages of a WhatsApp chat and send a text reply to it. Envoy sends only what the owner typed and sent; nothing is sent by the model or on a schedule | S12 |
 | R18 | P2 | The owner must be able to edit the profile as plain text and to mark any entry saved, dismissed, more like this or less like this; marked examples must inform later judging, and a dismissed story must never appear in a brief | S9 |
 | R19 | P2 | Collecting and the daily brief must run on a schedule the owner sets while Envoy is in the notification area with its window closed, must catch up when the scheduled time was missed, must tell the owner when a new brief is ready, and must also be startable from a command line | S10 |
 | R20 | P3 | The owner must be able to browse and search all collected stories, filtered by lane, source and saved state, and to copy a brief as Markdown or JSON | S11 |
@@ -125,10 +137,11 @@ word in an item's title finds it; a brief exports as Markdown.
 - Permission requested from Google is limited to reading and modifying mail (no permanent delete, no
   settings access).
 - Sources are read through their public feeds or official APIs with the owner's own keys. No scraping
-  behind a login, no circumvention of a site's blocking.
-- Data leaves the machine only to: Google (mail), the sources being read, and the language model provider
-  (Anthropic), which receives the profile, the text of collected public items and, only for accounts
-  switched on under R17, mail text.
+  behind a login, no circumvention of a site's blocking. The one exception, asked for by the owner on
+  2026-12-15, is the owner's own WhatsApp account, for which no official access exists (R23; see history).
+- Data leaves the machine only to: Google (mail), the sources being read, WhatsApp (the linked device's own traffic), and the language
+  model provider (Anthropic), which receives the profile, the text of collected public items and, only
+  for what is switched on under R17 and R24, mail and WhatsApp text.
 
 ## Out of scope
 - Writing, replying to and forwarding mail, drafts, attachment download: dropped on 2026-12-15 (the mail
@@ -136,7 +149,9 @@ word in an item's title finds it; a brief exports as Markdown.
 - The MCP server (planned); R11 only keeps the way open.
 - A weekly review, automatic discovery of new sources, and semantic (embedding) search: planned, not built.
 - Language models other than Anthropic's, including local ones.
-- Telegram, closed groups and anything behind a login. YouTube channels and GitHub releases work as feeds.
+- WhatsApp media, voice messages, calls, status updates, message history from before linking, starting
+  new chats, and more than one WhatsApp account.
+- Telegram, closed groups and anything else behind a login. YouTube channels and GitHub releases work as feeds.
 - Non-Gmail mail, calendar, contacts, creating or editing labels and filters, several windows.
 
 ## Acceptance criteria
@@ -212,6 +227,23 @@ server" is a local fake of the outside service used by the tests.
   `cargo test -p envoy-digest --test judge`.
 - [ ] AC22 (R12 to R19, N5): With the owner's real model key and real sources, a run produces a brief the
   owner finds worth reading, within the cost bound. Check: human, following README "First brief".
+
+- [ ] AC23 (R23): Messages recorded for a linked account are stored as text with chat, sender and time;
+  media is stored as a short placeholder; unlinking removes every stored message and the WhatsApp source
+  with what was collected from it. Check: `cargo test -p envoy-whatsapp` and
+  `cargo test -p envoy-digest --test messages`. Linking itself, staying invisible and sending need the
+  owner's phone. Check: human, following README "WhatsApp".
+- [x] AC24 (R24, R25): With the WhatsApp source off, a run sends no WhatsApp text to the model; switched on,
+  a direct chat with new messages from someone else becomes one Inbox row that later messages replace,
+  group chats are left out unless switched on, a chat the owner answered last is not collected, and a link
+  inside a message is not requested. Check: `cargo test -p envoy-digest --test messages`.
+- [x] AC25 (R25, R26): A row judged at or above the importance mark is listed as important and reported
+  once for notification; marking a row not important removes it from the important list, marking a low
+  row important adds it, and both marks reach the next judging request as examples. Check:
+  `cargo test -p envoy-digest --test messages`.
+- [x] AC26 (R25, R27, N3, N4): The Inbox view at 900 x 600 and 1440 x 900 on sample data shows the rows,
+  the reason, the filter, a WhatsApp chat with its reply box and the linking steps without clipped or
+  overlapping content. Check: browser on sample data.
 
 ## Open questions
 - None.

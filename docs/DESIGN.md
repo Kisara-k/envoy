@@ -32,11 +32,11 @@ three-pane mail layout itself is the common one. Selected states have an accent 
 at 35%. Message cards and banners have no border.
 
 ## Layout
-Top bar: brand, a switch between the views (Today, Opportunities, Library, Mail, Sources), the state of a
+Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources), the state of a
 running collection, Settings. Below 1100 px only the current view keeps its label; the others show their
 icon with a hover box.
 
-Today, Opportunities, Library, Sources and Settings are one scrolling page with a centred glass panel (900
+Today, Inbox, Opportunities, Library, Sources and Settings are one scrolling page with a centred glass panel (900
 px at most, 760 px for Settings). Today adds a 296 px side column (deadlines this week, collection state,
 earlier briefs) that moves below the brief under 1100 px.
 
@@ -46,6 +46,15 @@ Below 1100 px the list and the reader share one pane, and the reader gets a back
 not go below 900 x 600.
 
 ## Components
+- Inbox row: the chat's name or the mail's subject with how long ago, one or two lines of what it is
+  about, then who it is from, Important (mint) or Not important, and the reason. Rows that are not
+  important are outlined instead of filled, like stories set aside. A flag button at the right is the
+  owner's own mark (pressed: accent fill); a chevron shows that the row opens in place.
+- Open chat: bubbles in a well, the owner's own to the right in the accent fill, others to the left with
+  the sender's name in mint; below it one text box and one accent Send button.
+- Linking card: a well holding the explanation, the risk in an amber-tinted box with an icon, a checkbox
+  that enables the one button; then the code on a white rounded square (the only white surface in the
+  app, because scanners need the contrast) beside three numbered steps.
 - Brief entry: a borderless card with the title (opens the source), one or two sentences, a muted line
   led by a small mint WHY, then the source tag and signals. Save, more like this, less like this and
   dismiss are icon buttons at the top right of every story, here and in the Library. The next step of an

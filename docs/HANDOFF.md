@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-15
 branch: main
-history: [2026-12-15-mail-client-becomes-digest-app, 2026-12-15-fixed-pipeline-with-two-model-steps, 2026-12-15-social-sources-through-official-apis]
+history: [2026-12-15-mail-client-becomes-digest-app, 2026-12-15-fixed-pipeline-with-two-model-steps, 2026-12-15-social-sources-through-official-apis, 2026-12-15-whatsapp-as-a-linked-device]
 plan: docs/PLAN.md
 ---
 
@@ -14,13 +14,16 @@ go to `docs/history/`, not here.
 ## Goal
 Deliver what [SPEC.md](SPEC.md) specifies. The mail client Mailroom became the digest app Envoy on
 2026-12-15. Milestone M2 (sources, judging, daily brief, opportunities, mail insight, background runs,
-views) is built and checked against stand-ins; what is left is the first run against real services.
+views) is built and checked against stand-ins, and so is the WhatsApp link with the Inbox; what is left is
+the first run against real services and a real phone.
 
 ## Constraints
 - Requirements and criteria are in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Tests never call Google, a source or a model. Real use needs things only the owner can supply: an
   Anthropic API key, optionally X and Reddit keys, and for mail a Google Cloud OAuth client.
 - A real model request costs the owner money: ask before making one.
+- WhatsApp is an unofficial client against WhatsApp's terms. Only the owner links an account (it needs
+  their phone). Never add automatic sending, presence or read receipts.
 - `docs_temp/` holds the owner's own notes. It is excluded through `.git/info/exclude` and must never be
   committed. The owner's real interest profile belongs in app data (Settings), not in the repository.
 
@@ -34,6 +37,12 @@ views) is built and checked against stand-ins; what is left is the first run aga
   (measured); no console errors.
 - [verified] `pnpm app:build` produces `target\release\envoy.exe`, and it starts hidden with `--hidden`
   and creates both databases.
+- [verified] WhatsApp: message store, chats as a source, importance and the owner's marks
+  (`cargo test -p envoy-whatsapp`, `cargo test -p envoy-digest --test messages`); a new link reaches the
+  pairing code against WhatsApp and unlinking removes the session (the ignored `link` test, run by hand);
+  the Inbox on sample data at 1440 x 900 and 900 x 600 (rows, open chat, reply, flag, linking card).
+- [unverified] WhatsApp with a real account: receiving, group names, a reply, that the phone still
+  notifies and no read receipt is sent, the notification for important messages (PLAN D14).
 - [unverified] Tray icon, close-to-tray, notification and autostart in the real window; a keyboard pass
   through the new views (AC11); the Mail view at 900 x 600 after the top bar changed (measured only).
 - [unverified] Any real model request, so the quality and cost of a real brief (AC22, PLAN D11).
@@ -44,6 +53,10 @@ views) is built and checked against stand-ins; what is left is the first run aga
   renamed; no real account had been connected, so nothing was migrated).
 - Added `crates/digest`, `crates/cli`, the shell's digest commands, schedule tick, tray, notification and
   autostart, and five new views; rewrote SPEC, ARCHITECTURE, PLAN, security notes and README.
+
+- Added `crates/whatsapp` (store, and the link behind the `link` feature), WhatsApp as a source, the
+  Inbox view with importance marks and chat replies, a run that looks at chats as they arrive, and
+  `rusqlite` 0.43 everywhere.
 
 ## In progress
 - Nothing.
@@ -57,9 +70,11 @@ views) is built and checked against stand-ins; what is left is the first run aga
    `crates/digest/src/judge.rs` and `brief.rs` from what the brief gets wrong.
 2. In the real window: check tray, close-to-tray, the notification and autostart; do the keyboard pass
    for AC11; tick AC11 and AC19.
-3. With the owner's keys: try a Reddit and an X source (PLAN D12) and record the finding.
-4. PLAN T1 to T4 with real Gmail accounts, then switch one account on under Sources.
-5. M3: an MCP server on both libraries, a weekly review, proposing new sources.
+3. Owner: link WhatsApp in the Inbox (README "WhatsApp") and work through PLAN D14; record what the
+   phone shows.
+4. With the owner's keys: try a Reddit and an X source (PLAN D12) and record the finding.
+5. PLAN T1 to T4 with real Gmail accounts, then switch one account on under Sources.
+6. M3: an MCP server on the libraries (including the chat store), a weekly review, proposing new sources.
 
 ## Blockers and open questions
 - The owner's keys and accounts, as above.
@@ -83,4 +98,9 @@ Last verification run: 2026-12-15, `pnpm verify` (passed) and `pnpm app:build` (
 - The fake Gmail matches only the plain words of a search, not operators such as `in:` or `newer_than:`.
 - `envoy-cli` uses the owner's real data unless `--dev` or `ENVOY_HOME` is given; the window's debug build
   always uses the development data.
+- `envoy-whatsapp` and `envoy-digest` must use the same `rusqlite` as `whatsapp-rust`'s storage crate
+  (one `libsqlite3-sys` per build); a mismatch fails at dependency resolution, not at compile time.
+- Newer browsers return a promise from `scrollIntoView`; an effect that returns it crashes React on
+  unmount. Wrap such calls in braces.
+- The link test needs the network and is `#[ignore]`: run it with `--features link -- --ignored`.
 - The arXiv feed is empty for part of each day; "ok, 0 stories" is not a fault.

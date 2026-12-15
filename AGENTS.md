@@ -1,6 +1,6 @@
 # envoy
 
-Personal digest app: Tauri 2 shell (`src-tauri`), React (`src`), Rust libraries (`crates/mail`, `crates/digest`), CLI (`crates/cli`).
+Personal digest app: Tauri 2 shell (`src-tauri`), React (`src`), Rust libraries (`crates/{mail,whatsapp,digest}`), CLI (`crates/cli`).
 
 <!-- Maintainer notes (block comments are not loaded into Claude's context):
      - Always-loaded core budget: 500 estimated tokens (this file, its imports, unconditional
