@@ -1,0 +1,23 @@
+[package]
+name = "envoy-whatsapp"
+description = "The owner's WhatsApp account as a linked device for Envoy: stored message text, and the link itself"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The connection to WhatsApp. Without it the crate is only the message store, which is all that
+# the digest library and the command line need.
+link = ["dep:whatsapp-rust", "dep:tokio", "dep:qrcode"]
+
+[dependencies]
+serde.workspace = true
+rusqlite = { version = "0.43", features = ["bundled"] }
+thiserror = "2"
+tokio = { workspace = true, optional = true }
+whatsapp-rust = { version = "0.8", optional = true }
+qrcode = { version = "0.14", default-features = false, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+tokio.workspace = true
