@@ -201,6 +201,7 @@ pub struct World {
     pub digest: DigestService,
     pub secrets: Arc<MemoryStore>,
     pub dir: tempfile::TempDir,
+    pub whatsapp: Arc<envoy_whatsapp::Store>,
 }
 
 /// Both services on a fresh folder, pointed at the stand-ins, with in-memory secrets.
@@ -209,14 +210,16 @@ pub fn world() -> World {
     let google = FakeGoogle::start();
     let (mail, dir, secrets) = google::ready(&google);
     let mail = Arc::new(mail);
+    let whatsapp = Arc::new(envoy_whatsapp::Store::open(dir.path()).unwrap());
     let digest = DigestService::open(Config {
         data_dir: dir.path().to_path_buf(),
         endpoints: fake.endpoints(),
         secrets: secrets.clone(),
         mail: mail.clone(),
+        whatsapp: whatsapp.clone(),
     })
     .unwrap();
-    World { fake, google, mail, digest, secrets, dir }
+    World { fake, google, mail, digest, secrets, dir, whatsapp }
 }
 
 pub fn quiet(_: &RunStatus) {}

@@ -53,7 +53,9 @@ pub(crate) struct Verdict {
 const ITEM_COLUMNS: &str = "i.id, i.source_id, COALESCE(s.name, 'Removed source'), COALESCE(s.kind, 'feed'), i.url,
     i.title, i.author, substr(i.text, 1, 400), i.published_ms, i.found_ms, i.extra,
     (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id), i.lane, i.score, i.summary, i.why, i.tags, i.opp,
-    i.mark, i.opp_status, i.brief_id";
+    i.mark, i.opp_status, i.brief_id, i.important";
+/// Whether a row counts as important: the owner's mark, else the verdict (`IMPORTANT_SCORE`).
+const IMPORTANT: &str = "COALESCE(i.important, i.lane IS NOT NULL AND i.lane != 'none' AND i.score >= 7)";
 const ITEM_FROM: &str = "FROM items i LEFT JOIN sources s ON s.id = i.source_id";
 
 fn signals_of(extra: &Value) -> String {
@@ -78,6 +80,9 @@ fn item_of(r: &Row<'_>) -> rusqlite::Result<Item> {
         _ => None,
     };
     let lane: Option<String> = r.get(12)?;
+    let lane = lane.as_deref().and_then(Lane::parse);
+    let score: Option<u32> = r.get(13)?;
+    let important_set: Option<bool> = r.get(21)?;
     let opp: Option<String> = r.get(17)?;
     let status: Option<String> = r.get(19)?;
     Ok(Item {
@@ -94,8 +99,8 @@ fn item_of(r: &Row<'_>) -> rusqlite::Result<Item> {
         found_ms: r.get(9)?,
         signals: signals_of(&extra),
         coverage: r.get(11)?,
-        lane: lane.as_deref().and_then(Lane::parse),
-        score: r.get(13)?,
+        lane,
+        score,
         summary: r.get::<_, Option<String>>(14)?.unwrap_or_default(),
         why: r.get::<_, Option<String>>(15)?.unwrap_or_default(),
         tags: r.get::<_, Option<String>>(16)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
@@ -104,6 +109,10 @@ fn item_of(r: &Row<'_>) -> rusqlite::Result<Item> {
         opp_status: status.as_deref().and_then(OppStatus::parse),
         brief_id: r.get(20)?,
         mail,
+        chat: text_of("chat"),
+        important: important_set
+            .unwrap_or(lane.is_some_and(|l| l != Lane::None) && score.is_some_and(|s| s >= IMPORTANT_SCORE)),
+        important_set,
     })
 }
 
@@ -160,6 +169,13 @@ impl Store {
                  PRAGMA user_version = 1;",
             )?;
         }
+        if version < 2 {
+            db.execute_batch(
+                "ALTER TABLE items ADD COLUMN important INTEGER;
+                 ALTER TABLE items ADD COLUMN notified INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 2;",
+            )?;
+        }
         Ok(Self { db: Mutex::new(db) })
     }
 
@@ -187,7 +203,8 @@ impl Store {
 
     pub fn sources(&self) -> Result<Vec<Source>> {
         let db = self.db();
-        let mut stmt = db.prepare(&format!("{SOURCE_SELECT} ORDER BY s.kind = 'mail', s.name COLLATE NOCASE"))?;
+        let mut stmt =
+            db.prepare(&format!("{SOURCE_SELECT} ORDER BY s.kind IN ('mail', 'whatsapp'), s.name COLLATE NOCASE"))?;
         let rows = stmt.query_map([], source_of)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -284,14 +301,14 @@ impl Store {
             return Ok(false);
         }
         let canon = found.url.as_deref().and_then(text::canonical_url);
-        let mergeable = !matches!(source.kind, SourceKind::Mail | SourceKind::Page);
+        let mergeable = !source.kind.is_private() && source.kind != SourceKind::Page;
         let mut same_as: Option<i64> = None;
         if mergeable {
             if let Some(canon) = &canon {
                 same_as = db
                     .query_row(
                         "SELECT COALESCE(i.same_as, i.id) FROM items i JOIN sources s ON s.id = i.source_id
-                         WHERE i.canon_url = ?1 AND s.kind NOT IN ('mail', 'page') ORDER BY i.id LIMIT 1",
+                         WHERE i.canon_url = ?1 AND s.kind NOT IN ('mail', 'whatsapp', 'page') ORDER BY i.id LIMIT 1",
                         [canon],
                         |r| r.get(0),
                     )
@@ -302,7 +319,7 @@ impl Store {
                 if words.len() >= 4 {
                     let mut stmt = db.prepare(
                         "SELECT i.id, i.title FROM items i JOIN sources s ON s.id = i.source_id
-                         WHERE i.found_ms > ?1 AND i.same_as IS NULL AND s.kind NOT IN ('mail', 'page')",
+                         WHERE i.found_ms > ?1 AND i.same_as IS NULL AND s.kind NOT IN ('mail', 'whatsapp', 'page')",
                     )?;
                     let recent = stmt.query_map([now_ms - SAME_STORY_WINDOW_MS], |r| {
                         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
@@ -352,7 +369,7 @@ impl Store {
                         (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id) AS coverage, i.found_ms,
                         ROW_NUMBER() OVER (PARTITION BY i.source_id ORDER BY i.found_ms DESC, i.id DESC) AS turn
                  FROM items i JOIN sources s ON s.id = i.source_id
-                 WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1 AND (s.kind = 'mail') = ?1)
+                 WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1 AND (s.kind IN ('mail', 'whatsapp')) = ?1)
              ORDER BY turn, found_ms DESC LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![mail as i64, limit], |r| {
@@ -421,7 +438,7 @@ impl Store {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT i.mark, i.title FROM items i JOIN sources s ON s.id = i.source_id
-             WHERE i.mark != 'none' AND s.kind != 'mail' ORDER BY i.id DESC LIMIT ?1",
+             WHERE i.mark != 'none' AND s.kind NOT IN ('mail', 'whatsapp') ORDER BY i.id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit], |r| Ok((Mark::parse(&r.get::<_, String>(0)?), r.get::<_, String>(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -466,6 +483,12 @@ impl Store {
         if filter.relevant_only {
             sql.push_str(" AND i.lane IS NOT NULL AND i.lane != 'none'");
         }
+        if filter.private_only {
+            sql.push_str(" AND s.kind IN ('mail', 'whatsapp') AND s.enabled = 1");
+        }
+        if filter.important_only {
+            sql.push_str(&format!(" AND {IMPORTANT}"));
+        }
         if let Some(source) = filter.source_id {
             args.push(Box::new(source));
             sql.push_str(&format!(" AND i.source_id = ?{}", args.len()));
@@ -486,7 +509,10 @@ impl Store {
             ));
         }
         let by_score = filter.lane.is_some() || filter.relevant_only;
-        sql.push_str(if by_score && filter.query.is_none() {
+        sql.push_str(if filter.private_only {
+            // Messages by when they were written, not when Envoy read them.
+            " ORDER BY COALESCE(i.published_ms, i.found_ms) DESC, i.id DESC"
+        } else if by_score && filter.query.is_none() {
             " ORDER BY date(i.found_ms / 1000, 'unixepoch') DESC, i.score DESC, i.id DESC"
         } else {
             " ORDER BY i.found_ms DESC, i.id DESC"
@@ -504,6 +530,81 @@ impl Store {
     pub fn set_mark(&self, id: i64, mark: Mark) -> Result<()> {
         let changed = self.db().execute("UPDATE items SET mark = ?2 WHERE id = ?1", params![id, mark.as_str()])?;
         if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
+    }
+
+    /// The owner's own word on whether a message matters; `None` goes back to the verdict.
+    pub fn set_important(&self, id: i64, important: Option<bool>) -> Result<()> {
+        let changed = self.db().execute("UPDATE items SET important = ?2 WHERE id = ?1", params![id, important])?;
+        if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
+    }
+
+    /// Makes room for the newest state of a conversation: earlier rows of the same conversation
+    /// from this source go, unless the owner kept them or a brief used them. The owner's mark on
+    /// importance carries over to the new row through the returned value.
+    pub fn drop_thread(&self, source_id: i64, thread: &str, keep_external: &str) -> Result<Option<bool>> {
+        let db = self.db();
+        let carried: Option<bool> = db
+            .query_row(
+                "SELECT important FROM items WHERE source_id = ?1 AND json_extract(extra, '$.thread') = ?2
+                   AND important IS NOT NULL ORDER BY id DESC LIMIT 1",
+                params![source_id, thread],
+                |r| r.get(0),
+            )
+            .optional()?;
+        db.execute(
+            "DELETE FROM items WHERE source_id = ?1 AND json_extract(extra, '$.thread') = ?2 AND external_id != ?3
+               AND mark IN ('none', 'dismissed', 'less') AND brief_id IS NULL AND opp_status IS NULL",
+            params![source_id, thread, keep_external],
+        )?;
+        Ok(carried)
+    }
+
+    pub fn carry_important(&self, source_id: i64, external_id: &str, important: bool) -> Result<()> {
+        self.db().execute(
+            "UPDATE items SET important = ?3 WHERE source_id = ?1 AND external_id = ?2 AND important IS NULL",
+            params![source_id, external_id, important],
+        )?;
+        Ok(())
+    }
+
+    /// Important messages not yet reported, reported now: each is returned once.
+    pub fn newly_important(&self, limit: u32) -> Result<Vec<Notice>> {
+        let db = self.db();
+        let mut stmt = db.prepare(&format!(
+            "SELECT i.id, i.author, i.title, s.kind FROM items i JOIN sources s ON s.id = i.source_id
+             WHERE s.kind IN ('mail', 'whatsapp') AND s.enabled = 1 AND i.judged_ms IS NOT NULL AND i.notified = 0
+               AND i.mark != 'dismissed' AND {IMPORTANT}
+             ORDER BY i.found_ms DESC LIMIT ?1"
+        ))?;
+        let rows = stmt.query_map([limit], |r| {
+            let author: String = r.get(1)?;
+            let title: String = r.get(2)?;
+            let kind: String = r.get(3)?;
+            // A mail's sender without the address; a chat by its name.
+            let from =
+                if kind == "whatsapp" { title } else { author.split('<').next().unwrap_or("").trim().to_string() };
+            Ok(Notice { item_id: r.get(0)?, from, source_kind: kind })
+        })?;
+        let notices: Vec<Notice> = rows.collect::<rusqlite::Result<_>>()?;
+        drop(stmt);
+        db.execute(
+            "UPDATE items SET notified = 1 WHERE judged_ms IS NOT NULL AND notified = 0
+               AND source_id IN (SELECT id FROM sources WHERE kind IN ('mail', 'whatsapp'))",
+            [],
+        )?;
+        Ok(notices)
+    }
+
+    /// Messages whose importance the owner set themselves, newest first: (important, who, subject).
+    pub fn corrections(&self, limit: u32) -> Result<Vec<(bool, String, String)>> {
+        let db = self.db();
+        let mut stmt = db.prepare(
+            "SELECT i.important, i.author, i.title FROM items i JOIN sources s ON s.id = i.source_id
+             WHERE i.important IS NOT NULL AND s.kind IN ('mail', 'whatsapp') AND s.enabled = 1
+             ORDER BY i.id DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn set_opp_status(&self, id: i64, status: Option<OppStatus>) -> Result<()> {
@@ -637,7 +738,7 @@ impl Store {
         )?;
         db.execute(
             "UPDATE items SET text = '' WHERE found_ms < ?1 AND text != ''
-               AND source_id IN (SELECT id FROM sources WHERE kind = 'mail')",
+               AND source_id IN (SELECT id FROM sources WHERE kind IN ('mail', 'whatsapp'))",
             [now_ms - 7 * DAY_MS],
         )?;
         Ok(())

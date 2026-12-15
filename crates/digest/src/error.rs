@@ -88,6 +88,12 @@ impl From<serde_json::Error> for Error {
     }
 }
 
+impl From<envoy_whatsapp::Error> for Error {
+    fn from(e: envoy_whatsapp::Error) -> Self {
+        Error::Other(e.to_string())
+    }
+}
+
 impl From<envoy_mail::Error> for Error {
     fn from(e: envoy_mail::Error) -> Self {
         match e {

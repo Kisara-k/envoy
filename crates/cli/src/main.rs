@@ -140,6 +140,7 @@ async fn main() -> ExitCode {
     let (app_name, secret_service) = envoy_digest::names(dev);
     let data_dir = paths::data_dir(app_name);
     let secrets = Arc::new(KeyringStore::new(secret_service));
+    let whatsapp_dir = data_dir.clone();
     let opened = MailService::open(envoy_mail::Config {
         data_dir: data_dir.clone(),
         endpoints: envoy_mail::Endpoints::default(),
@@ -152,6 +153,7 @@ async fn main() -> ExitCode {
             endpoints: envoy_digest::Endpoints::default(),
             secrets,
             mail: Arc::new(mail),
+            whatsapp: Arc::new(envoy_whatsapp::Store::open(&whatsapp_dir).map_err(|e| e.to_string())?),
         })
         .map_err(|e| e.to_string())
     });

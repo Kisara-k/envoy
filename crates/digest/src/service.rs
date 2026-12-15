@@ -35,6 +35,8 @@ pub struct Config {
     pub endpoints: Endpoints,
     pub secrets: Arc<dyn SecretStore>,
     pub mail: Arc<MailService>,
+    /// The message store of the WhatsApp link; empty and unlinked when the owner never linked.
+    pub whatsapp: Arc<envoy_whatsapp::Store>,
 }
 
 pub struct DigestService {
@@ -44,6 +46,7 @@ pub struct DigestService {
     endpoints: Endpoints,
     secrets: Arc<dyn SecretStore>,
     mail: Arc<MailService>,
+    whatsapp: Arc<envoy_whatsapp::Store>,
     status: Mutex<RunStatus>,
     lock_path: PathBuf,
 }
@@ -89,6 +92,7 @@ impl DigestService {
             endpoints: config.endpoints,
             secrets: config.secrets,
             mail: config.mail,
+            whatsapp: config.whatsapp,
             status: Mutex::new(status),
             lock_path: config.data_dir.join("envoy.lock"),
         })
@@ -171,6 +175,28 @@ impl DigestService {
                 self.store.delete_source(source.id)?;
             }
         }
+        // The same for the WhatsApp link: one source while linked, off until switched on.
+        let linked = self.whatsapp.linked()?;
+        let chat = sources.iter().find(|s| s.kind == SourceKind::WhatsApp);
+        match (linked, chat) {
+            (true, None) => {
+                self.store.save_source(&Source {
+                    id: 0,
+                    kind: SourceKind::WhatsApp,
+                    name: "WhatsApp".into(),
+                    config: SourceConfig::default(),
+                    lane_hint: None,
+                    enabled: false,
+                    every_min: 15,
+                    last_run_ms: None,
+                    last_ok_ms: None,
+                    last_error: None,
+                    item_count: 0,
+                })?;
+            }
+            (false, Some(source)) => self.store.delete_source(source.id)?,
+            _ => {}
+        }
         Ok(())
     }
 
@@ -227,16 +253,18 @@ impl DigestService {
     /// off removes what was collected from that account.
     pub fn save_source(&self, source: &Source) -> Result<Source> {
         let clean = Self::check_source(source)?;
-        if clean.kind == SourceKind::Mail {
-            let old = self.store.source(clean.id)?.filter(|s| s.kind == SourceKind::Mail).ok_or(Error::NotFound)?;
+        if clean.kind.is_private() {
+            let old = self.store.source(clean.id)?.filter(|s| s.kind == clean.kind).ok_or(Error::NotFound)?;
             let mut kept = old.clone();
             kept.enabled = clean.enabled;
             kept.every_min = clean.every_min;
             kept.config.query =
                 clean.config.query.clone().filter(|q| !q.trim().is_empty()).or(old.config.query.clone());
             kept.config.limit = clean.config.limit;
+            kept.config.groups = clean.config.groups;
             self.store.save_source(&kept)?;
-            if old.enabled && !kept.enabled {
+            // Switching off, or leaving groups out again, removes what was collected.
+            if old.enabled && !kept.enabled || old.config.groups && !kept.config.groups {
                 self.store.delete_items_of(kept.id)?;
                 self.store.set_source_state(kept.id, &Value::Null)?;
             }
@@ -247,9 +275,9 @@ impl DigestService {
     }
 
     pub fn delete_source(&self, id: i64) -> Result<()> {
-        if self.store.source(id)?.is_some_and(|s| s.kind == SourceKind::Mail) {
+        if self.store.source(id)?.is_some_and(|s| s.kind.is_private()) {
             return Err(Error::Other(
-                "A mail source goes away when its account is removed. Switch it off instead".into(),
+                "This source goes away when its account is removed or unlinked. Switch it off instead".into(),
             ));
         }
         self.store.delete_source(id)
@@ -282,6 +310,7 @@ impl DigestService {
             endpoints: &self.endpoints,
             secrets: self.secrets.as_ref(),
             mail: self.mail.as_ref(),
+            whatsapp: self.whatsapp.as_ref(),
             now_ms: now_ms(),
             x_allowance,
         };
@@ -291,8 +320,8 @@ impl DigestService {
     /// Collects from a source once without keeping anything, to show what it would bring.
     pub async fn try_source(&self, source: &Source) -> Result<Trial> {
         let clean = Self::check_source(source)?;
-        if clean.kind == SourceKind::Mail {
-            return Err(Error::Other("Mail is tried by switching the account on and running".into()));
+        if clean.kind.is_private() {
+            return Err(Error::Other("Mail and WhatsApp are tried by switching them on and running".into()));
         }
         let allowance = self.x_allowance(&self.settings()?)?.min(5);
         let collected = self.collect_one(&clean, Value::Null, allowance).await?;
@@ -313,6 +342,11 @@ impl DigestService {
 
     pub fn mark_item(&self, id: i64, mark: Mark) -> Result<()> {
         self.store.set_mark(id, mark)
+    }
+
+    /// The owner's own word on whether a message matters; `None` goes back to Envoy's verdict.
+    pub fn set_important(&self, id: i64, important: Option<bool>) -> Result<()> {
+        self.store.set_important(id, important)
     }
 
     pub fn set_opportunity_status(&self, id: i64, status: Option<OppStatus>) -> Result<()> {
@@ -411,6 +445,19 @@ impl DigestService {
         }
     }
 
+    /// Looks at WhatsApp chats that just arrived, if that source is on, and judges them.
+    /// `None` when there is nothing to do or another run is in progress.
+    pub async fn run_messages(&self, on: Progress<'_>) -> Result<Option<RunReport>> {
+        if !self.store.sources()?.iter().any(|s| s.kind == SourceKind::WhatsApp && s.enabled) {
+            return Ok(None);
+        }
+        match self.run_inner(RunWhat::Messages, false, on).await {
+            Ok(report) => Ok(Some(report)),
+            Err(Error::Busy) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Runs now because the owner asked. `Brief` replaces today's brief if there is one.
     pub async fn run(&self, what: RunWhat, on: Progress<'_>) -> Result<RunReport> {
         self.run_inner(what, true, on).await
@@ -446,6 +493,8 @@ impl DigestService {
             .sources()?
             .into_iter()
             .filter(|s| s.enabled)
+            // Chats that just arrived are looked at alone, without reading anything else.
+            .filter(|s| what != RunWhat::Messages || s.kind == SourceKind::WhatsApp)
             // X charges per post, so it always keeps to its own interval; a brief reads the rest afresh.
             .filter(|s| if s.kind == SourceKind::X || what == RunWhat::Collect && !asked { due(s) } else { true })
             .partition(|s| s.kind == SourceKind::X);
@@ -466,7 +515,7 @@ impl DigestService {
             reached += self.keep(source, result, report)? as u32;
         }
         report.sources_read = (others.len() + x_sources.len()) as u32;
-        if reached > 0 || report.sources_read == 0 {
+        if what != RunWhat::Messages && (reached > 0 || report.sources_read == 0) {
             self.store.put("last_collect_ms", &now_ms())?;
         }
 
@@ -503,6 +552,10 @@ impl DigestService {
             }
         }
 
+        // Messages that turned out important, once each. The first run after switching a source on
+        // could name a whole backlog, so the list is short.
+        report.important = self.store.newly_important(20)?;
+
         // 3. Compose the brief.
         if what == RunWhat::Brief {
             let day = today();
@@ -537,6 +590,7 @@ impl DigestService {
             }
         }
         self.store.tidy(now_ms(), settings.keep_days)?;
+        self.whatsapp.tidy(now_ms(), WHATSAPP_KEEP_DAYS)?;
         Ok(())
     }
 
@@ -549,7 +603,15 @@ impl DigestService {
                     if found.title.trim().is_empty() && found.text.trim().is_empty() {
                         continue;
                     }
+                    // A conversation is one row: its newest state replaces the earlier one.
+                    let carried = match found.extra.get("thread").and_then(Value::as_str) {
+                        Some(thread) => self.store.drop_thread(source.id, thread, &found.external_id)?,
+                        None => None,
+                    };
                     report.new_items += self.store.insert_found(source, found, now)? as u32;
+                    if let Some(important) = carried {
+                        self.store.carry_important(source.id, &found.external_id, important)?;
+                    }
                 }
                 if let Some(state) = &collected.state {
                     self.store.set_source_state(source.id, state)?;
@@ -595,7 +657,8 @@ impl DigestService {
             return Ok(spent);
         }
         let examples = self.store.examples(20).map_err(fail(spent))?;
-        let system = judge::system(&settings.profile, &examples, &today());
+        let corrections = self.store.corrections(20).map_err(fail(spent))?;
+        let system = judge::system(&settings.profile, &examples, &corrections, &today());
         let schema = judge::schema();
         let mut missed: HashMap<i64, u8> = HashMap::new();
         while !queue.is_empty() {
@@ -705,7 +768,7 @@ impl DigestService {
                 .knowledge
                 .iter()
                 .chain(&offer.opportunities)
-                .filter(|i| i.source_kind != SourceKind::Mail)
+                .filter(|i| !i.source_kind.is_private())
                 .filter_map(|i| i.url.clone().map(|u| (i.id, u)))
                 .collect();
             for group in readable.chunks(PAGES_AT_ONCE) {
@@ -744,3 +807,5 @@ impl DigestService {
 
 /// What X charges for one post read (list price, read 2026-12-15).
 const X_POST_USD: f64 = 0.005;
+/// Days of WhatsApp message text kept on this computer.
+const WHATSAPP_KEEP_DAYS: u32 = 30;

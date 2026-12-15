@@ -37,6 +37,8 @@ pub enum SourceKind {
     Devpost,
     Page,
     Mail,
+    #[serde(rename = "whatsapp")]
+    WhatsApp,
 }
 
 impl SourceKind {
@@ -49,6 +51,7 @@ impl SourceKind {
             SourceKind::Devpost => "devpost",
             SourceKind::Page => "page",
             SourceKind::Mail => "mail",
+            SourceKind::WhatsApp => "whatsapp",
         }
     }
 
@@ -61,8 +64,15 @@ impl SourceKind {
             "devpost" => SourceKind::Devpost,
             "page" => SourceKind::Page,
             "mail" => SourceKind::Mail,
+            "whatsapp" => SourceKind::WhatsApp,
             _ => return None,
         })
+    }
+
+    /// The owner's own correspondence: given to the model only when switched on, never merged
+    /// with public stories, and its links are never fetched.
+    pub fn is_private(self) -> bool {
+        matches!(self, SourceKind::Mail | SourceKind::WhatsApp)
     }
 }
 
@@ -113,6 +123,9 @@ pub struct SourceConfig {
     /// Mail: the Gmail search that selects what is read.
     #[serde(default)]
     pub query: Option<String>,
+    /// WhatsApp: also read group chats.
+    #[serde(default)]
+    pub groups: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -280,6 +293,12 @@ pub struct Item {
     pub opp_status: Option<OppStatus>,
     pub brief_id: Option<i64>,
     pub mail: Option<MailRef>,
+    /// The WhatsApp chat this row stands for.
+    pub chat: Option<String>,
+    /// Whether this needs the owner: their own mark if they set one, else the verdict.
+    pub important: bool,
+    /// The owner's own mark, when they overruled the verdict.
+    pub important_set: Option<bool>,
 }
 
 /// Which items a list shows. Everything set must match.
@@ -293,6 +312,10 @@ pub struct ItemFilter {
     pub query: Option<String>,
     /// Only stories judged worth attention (a lane other than none).
     pub relevant_only: bool,
+    /// Only mail conversations and WhatsApp chats.
+    pub private_only: bool,
+    /// Only rows that count as important.
+    pub important_only: bool,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
 }
@@ -387,7 +410,21 @@ pub struct RunReport {
     /// Why something was skipped or failed as a whole, in words for the owner.
     pub note: Option<String>,
     pub usage: Usage,
+    /// Messages found important for the first time in this run, for a notification.
+    pub important: Vec<Notice>,
 }
+
+/// Who an important message is from. No message text.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Notice {
+    pub item_id: i64,
+    pub from: String,
+    pub source_kind: String,
+}
+
+/// A message scored at least this much, in any lane but none, counts as important.
+pub const IMPORTANT_SCORE: u32 = 7;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -402,6 +439,8 @@ pub struct RunStatus {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum RunWhat {
+    /// Read only the WhatsApp chats that arrived, and judge what is new.
+    Messages,
     /// Collect from sources that are due and judge what is new.
     Collect,
     /// Collect from every enabled source, judge, and write today's brief (replacing it if there is one).

@@ -60,7 +60,7 @@ pub(super) async fn collect(ctx: &Ctx<'_>, source: &Source, state: &Value) -> Re
             },
             text: text::clip(body.trim(), MAIL_TEXT),
             published_ms: Some(last.date_ms),
-            extra: json!({ "accountId": account, "threadId": thread.id }),
+            extra: json!({ "accountId": account, "threadId": thread.id, "thread": thread.id }),
         });
     }
     // Keep the memory of read conversations bounded to what the query still returns.
