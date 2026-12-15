@@ -94,7 +94,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
         {showClientForm ? (
           <form className="section" onSubmit={(e) => void save(e)}>
             <p>
-              Mailroom signs in to Gmail through a Google Cloud project that belongs to you. You set it up
+              Envoy signs in to Gmail through a Google Cloud project that belongs to you. You set it up
               once, and it works for all your accounts.
             </p>
             <ol className="steps">
@@ -179,7 +179,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
                     Keep
                   </button>
                   <button className="btn danger" onClick={() => void remove(a.id)}>
-                    Remove from Mailroom
+                    Remove from Envoy
                   </button>
                 </>
               ) : (

@@ -82,7 +82,7 @@ struct Page {
 impl MailService {
     pub fn open(config: Config) -> Result<Self> {
         let http = reqwest::Client::builder()
-            .user_agent("Mailroom")
+            .user_agent("Envoy")
             .connect_timeout(std::time::Duration::from_secs(10))
             .timeout(std::time::Duration::from_secs(30))
             .build()

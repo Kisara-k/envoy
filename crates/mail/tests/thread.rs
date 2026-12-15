@@ -4,7 +4,7 @@ mod support;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use mailroom_core::View;
+use envoy_mail::View;
 use serde_json::json;
 use support::{FakeGoogle, FakeMessage, FakeThread, ready};
 

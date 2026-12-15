@@ -264,7 +264,7 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String> {
             continue;
         }
         if let Some(err) = param("error") {
-            respond(&mut sock, "200 OK", "Sign-in was not completed. You can close this tab and return to Mailroom.")
+            respond(&mut sock, "200 OK", "Sign-in was not completed. You can close this tab and return to Envoy.")
                 .await;
             return Err(if err == "access_denied" {
                 Error::Cancelled
@@ -273,7 +273,7 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String> {
             });
         }
         if let Some(code) = param("code") {
-            respond(&mut sock, "200 OK", "Account connected. You can close this tab and return to Mailroom.").await;
+            respond(&mut sock, "200 OK", "Account connected. You can close this tab and return to Envoy.").await;
             return Ok(code);
         }
         respond(&mut sock, "400 Bad Request", "Missing code.").await;
@@ -282,7 +282,7 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String> {
 
 async fn respond(sock: &mut tokio::net::TcpStream, status: &str, text: &str) {
     let body = format!(
-        "<!doctype html><meta charset=utf-8><title>Mailroom</title>\
+        "<!doctype html><meta charset=utf-8><title>Envoy</title>\
          <body style=\"font:16px 'Segoe UI',system-ui,sans-serif;background:#131514;color:#f3f6f4;\
          display:grid;place-items:center;height:100vh;margin:0\"><p>{text}</p></body>"
     );

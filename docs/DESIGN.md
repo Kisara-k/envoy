@@ -1,5 +1,5 @@
 ---
-name: Mailroom
+name: Envoy
 description: A dark working tool with tinted glass panels, after the owner's image-translate page.
 colors:
   canvas: "#131514"

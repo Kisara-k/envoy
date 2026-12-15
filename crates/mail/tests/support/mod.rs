@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use mailroom_core::{Config, Endpoints, MailService, MemoryStore, SecretStore};
+use envoy_mail::{Config, Endpoints, MailService, MemoryStore, SecretStore};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tiny_http::{Header, Method, Response, Server};

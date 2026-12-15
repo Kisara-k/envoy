@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use mailroom_core::{Account, Action, Error, MailService, Mailbox, ThreadDetail, ThreadPage, View};
+use envoy_mail::{Account, Action, Error, MailService, Mailbox, ThreadDetail, ThreadPage, View};
 use tauri::State;
 
 type Service<'a> = State<'a, Arc<MailService>>;

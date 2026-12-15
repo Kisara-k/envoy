@@ -18,7 +18,7 @@ pub(crate) struct Store {
 impl Store {
     pub fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).map_err(crate::Error::other)?;
-        let db = Connection::open(dir.join("mailroom.db"))?;
+        let db = Connection::open(dir.join("mail.db"))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         // Removed mail must not linger in freed pages of the file.

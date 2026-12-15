@@ -3,7 +3,7 @@ status: draft
 updated: 2026-12-10
 ---
 
-# Specification: mailroom
+# Specification: envoy
 
 Required product behavior: what must be true and why, not how. Design is in
 [ARCHITECTURE.md](ARCHITECTURE.md), work in [PLAN.md](PLAN.md). Requirements and acceptance criteria
@@ -11,7 +11,7 @@ exist only here (no separate PRD or requirements document); other documents refe
 Lasting behavior only; per-change visual detail belongs in design, plan or tests.
 
 ## Objective
-The owner uses several Gmail accounts and has to switch between them in the browser to keep up. Mailroom
+The owner uses several Gmail accounts and has to switch between them in the browser to keep up. Envoy
 is one desktop window on Windows where the mail of all those accounts is read and kept tidy. Success: the
 owner opens one app, sees what is new across every account, and can read and file it without opening Gmail.
 A second aim is that the same mail operations can later be offered to an AI assistant without rewriting
@@ -83,33 +83,33 @@ after the check has been run (or reviewed independently, see [reviews/](reviews/
 server" is the local fake of Google's endpoints used by the tests.
 - [x] AC1 (R1): Given a stand-in server and an OAuth client, when sign-in is started twice for two
   different accounts, then both accounts are listed with their addresses and the authorization request
-  used PKCE and a loopback redirect. Check: `cargo test -p mailroom-core --test accounts`.
+  used PKCE and a loopback redirect. Check: `cargo test -p envoy-mail --test accounts`.
 - [x] AC2 (R2, N1): Given a connected account, when the service is recreated on the same data folder, the
   account is still listed and usable; when it is removed, its credential and cached rows are gone; the
-  database file never contains the refresh token. Check: `cargo test -p mailroom-core --test accounts`.
+  database file never contains the refresh token. Check: `cargo test -p envoy-mail --test accounts`.
 - [x] AC3 (R3): Given two accounts with interleaved dates and more than one page each, the combined list
   is strictly newest first, shows no conversation older than the oldest fully loaded point of any account
-  that still has more, and "load more" only appends. Check: `cargo test -p mailroom-core --test listing`.
+  that still has more, and "load more" only appends. Check: `cargo test -p envoy-mail --test listing`.
 - [x] AC4 (R4): Given a conversation with a multipart message (plain and HTML parts, one attachment) and a
   plain-text message, opening it returns both messages in order with headers, the HTML body, the text body
-  and the attachment's name and size. Check: `cargo test -p mailroom-core --test thread`.
+  and the attachment's name and size. Check: `cargo test -p envoy-mail --test thread`.
 - [x] AC5 (R5): Each action sends the matching label change (or bin request) for the whole conversation to
-  the server, and the next list reflects it. Check: `cargo test -p mailroom-core --test actions`. A refused
+  the server, and the next list reflects it. Check: `cargo test -p envoy-mail --test actions`. A refused
   action restores the row and shows a message. Check: `pnpm test` (store test).
 - [ ] AC6 (R6): Given a message containing a script, an event handler, a `javascript:` link, a remote
   image and a remote CSS background, the prepared body has no script, handler or `javascript:` URL, and no
-  remote URL that loads by itself unless images were asked for. Check: `cargo test -p mailroom-core sanitize`.
+  remote URL that loads by itself unless images were asked for. Check: `cargo test -p envoy-mail sanitize`.
   In the window the body is shown in a frame that cannot run scripts. Check: inspect the running app.
 - [x] AC7 (R7, R8): Choosing an account, a label or a search sends that label or query for only the chosen
-  accounts. Check: `cargo test -p mailroom-core --test listing`.
+  accounts. Check: `cargo test -p envoy-mail --test listing`.
 - [x] AC8 (R9, N2): A refresh with nothing changed makes one list request per account and no conversation
   requests; a conversation whose history id changed is fetched again. Check:
-  `cargo test -p mailroom-core --test listing`.
+  `cargo test -p envoy-mail --test listing`.
 - [x] AC9 (R10): Given a cached list and an unreachable server, the list is returned marked stale with the
   failing account named; given a rejected refresh token, the account is reported as needing sign-in. Check:
-  `cargo test -p mailroom-core --test listing` and `--test accounts`.
+  `cargo test -p envoy-mail --test listing` and `--test accounts`.
 - [x] AC10 (R11): The core crate builds and its tests pass without the window crate. Check:
-  `cargo test -p mailroom-core`.
+  `cargo test -p envoy-mail`.
 - [x] AC11 (N3, N4): At 900 x 600 and 1440 x 900, dark theme, with sample data: nothing is clipped or
   overlaps, the list, reader and every action work by keyboard, and focus is visible. Check: run the
   window on sample data (`pnpm dev`) and inspect at both sizes.

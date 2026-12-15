@@ -4,7 +4,7 @@ mod support;
 
 use std::collections::HashSet;
 
-use mailroom_core::{Config, Endpoints, MailService, ThreadSummary, View};
+use envoy_mail::{Config, Endpoints, MailService, ThreadSummary, View};
 use support::{FakeGoogle, FakeThread, ready};
 
 const ADA: &str = "ada@example.org";
@@ -21,7 +21,7 @@ fn seed(fake: &FakeGoogle) {
     fake.add_account(GRACE, grace.collect());
 }
 
-async fn connected(fake: &FakeGoogle) -> (MailService, tempfile::TempDir, std::sync::Arc<mailroom_core::MemoryStore>) {
+async fn connected(fake: &FakeGoogle) -> (MailService, tempfile::TempDir, std::sync::Arc<envoy_mail::MemoryStore>) {
     seed(fake);
     let (service, dir, secrets) = ready(fake);
     fake.connect(&service, ADA).await;

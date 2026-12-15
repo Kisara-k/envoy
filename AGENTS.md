@@ -1,6 +1,6 @@
-# mailroom
+# envoy
 
-Desktop mail client for several Gmail accounts: Tauri 2 shell (`src-tauri`), React front end (`src`), Rust core (`crates/core`).
+Desktop mail client for several Gmail accounts: Tauri 2 shell (`src-tauri`), React front end (`src`), Rust core (`crates/mail`).
 
 <!-- Maintainer notes (block comments are not loaded into Claude's context):
      - Always-loaded core budget: 500 estimated tokens (this file, its imports, unconditional

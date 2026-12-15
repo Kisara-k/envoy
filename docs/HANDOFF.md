@@ -21,7 +21,7 @@ triage. The code for M1 exists; what is left is the first run against real Gmail
   owner can create (README, "Connect Gmail").
 
 ## State
-- [verified] Core (`crates/core`): sign-in flow, token renewal, combined paged list, conversation
+- [verified] Core (`crates/mail`): sign-in flow, token renewal, combined paged list, conversation
   parsing, HTML sanitizing, actions, cache. Checked against the stand-in server by `pnpm rust:test`.
 - [verified] Front end on sample data in a browser at 900 x 600 and 1440 x 900: list, reader, narrow
   layout, Accounts dialog, first-run state, expired sign-in banner, refused action undone with a notice.
@@ -58,5 +58,5 @@ Last verification run: 2026-12-10, `pnpm verify`.
 ## Gotchas
 - Futures returned by `MailService` must stay `Send` (Tauri commands need it). Closures that borrow inside
   `stream::iter(..).map(..)` or `join_all(iter.map(..))` break this with "FnOnce is not general enough";
-  build the list of futures in a plain loop first. Only `cargo check -p mailroom` shows the error.
+  build the list of futures in a plain loop first. Only `cargo check -p envoy` shows the error.
 - `rustfmt` and `prettier` rewrite files; run `cargo fmt --all` and `pnpm format` before `pnpm verify`.

@@ -4,7 +4,7 @@ mod support;
 
 use std::sync::Arc;
 
-use mailroom_core::{Error, MemoryStore, View};
+use envoy_mail::{Error, MemoryStore, View};
 use support::{CLIENT_ID, FakeGoogle, FakeThread, browser, ready, secret};
 
 fn two_accounts(fake: &FakeGoogle) {
@@ -123,7 +123,7 @@ async fn accounts_survive_a_restart_and_removal_leaves_nothing() {
     let page = service.list_threads(&View::inbox(), None).await.unwrap();
     assert!(page.threads.iter().all(|t| t.account_id == "grace@example.org"));
     drop(service);
-    let db = std::fs::read(dir.path().join("mailroom.db")).unwrap();
+    let db = std::fs::read(dir.path().join("mail.db")).unwrap();
     assert!(!String::from_utf8_lossy(&db).contains("Hello Ada"), "removed account's mail is still cached");
 }
 

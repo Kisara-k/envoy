@@ -36,7 +36,7 @@ const people = [
 const subjects = [
   "Quarterly planning notes and the open questions we still need to settle before Friday",
   "Re: Dinner on Saturday?",
-  "[mailroom] Pull request #42: cache summaries by history id",
+  "[envoy] Pull request #42: cache summaries by history id",
   "Draft of the brochure, second pass",
   "Invoice 2026-1187 for October deliveries",
   "Photos from the lake",
@@ -86,7 +86,7 @@ function build(accounts: Account[]): Stored[] {
           bodyText: html
             ? null
             : mine
-              ? "Sounds good, see you then.\n\nSent from Mailroom"
+              ? "Sounds good, see you then.\n\nSent from Envoy"
               : `Hi,\n\nThanks for getting back to me so quickly. I had a look and it all seems fine, with one small thing: the figures on page 3 do not add up to the total in the summary.\n\nThe working copy is at https://docs.example/d/1a2b3c if you want to check it.\n\nBest,\n${name}`,
           remoteBlocked: html,
           attachments:

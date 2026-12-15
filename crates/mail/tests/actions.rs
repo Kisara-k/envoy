@@ -2,7 +2,7 @@
 
 mod support;
 
-use mailroom_core::{Action, View};
+use envoy_mail::{Action, View};
 use support::{FakeGoogle, FakeThread, ready};
 
 const ADA: &str = "ada@example.org";
@@ -20,7 +20,7 @@ async fn actions_change_the_conversation_on_the_server() {
     fake.connect(&service, ADA).await;
 
     let inbox = View::inbox();
-    let row = |page: &mailroom_core::ThreadPage, id: &str| page.threads.iter().find(|t| t.id == id).cloned();
+    let row = |page: &envoy_mail::ThreadPage, id: &str| page.threads.iter().find(|t| t.id == id).cloned();
     let page = service.list_threads(&inbox, None).await.unwrap();
     assert!(row(&page, "t1").unwrap().unread);
     assert_eq!(service.mailbox(ADA).await.unwrap().inbox_unread, 2);

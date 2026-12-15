@@ -1,6 +1,6 @@
 [package]
-name = "mailroom-core"
-description = "Mail operations for Mailroom: Gmail accounts, lists, conversations and actions, independent of any window"
+name = "envoy-mail"
+description = "Mail operations for Envoy: Gmail accounts, lists, conversations and actions, independent of any window"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

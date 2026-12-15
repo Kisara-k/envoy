@@ -25,7 +25,7 @@ only that task may edit) and a frozen shared interface. Tick a task only after i
 Built and checked against the stand-in server and sample data; what remains needs the owner's Google
 project.
 - [ ] T1 First real sign-in - needs: the owner's OAuth client (README "Connect Gmail"); done when: two real accounts are connected and the combined inbox, reading and each action work; verify: SPEC AC12 by hand in `pnpm app:dev` or the release build
-- [ ] T2 Confirm history ids move on changes made elsewhere - needs: T1; done when: marking a conversation read in Gmail's web page shows in Mailroom within a minute; verify: by hand; if it does not, add a `users.history.list` check per refresh (record the finding)
+- [ ] T2 Confirm history ids move on changes made elsewhere - needs: T1; done when: marking a conversation read in Gmail's web page shows in Envoy within a minute; verify: by hand; if it does not, add a `users.history.list` check per refresh (record the finding)
 - [ ] T3 Inspect message display in the packaged window - needs: T1; done when: an HTML newsletter keeps its inline styles, images stay blocked until asked for (WebView2 developer tools, Network), and links open in the browser; verify: by hand, then tick the window part of AC6
 - [ ] T4 Check real header encoding - needs: T1; done when: a subject and sender with non-ASCII characters read correctly in list and reader; verify: by hand
 

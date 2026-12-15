@@ -96,7 +96,7 @@ export function App() {
           <span className="brand-icon">
             <Mail size={20} />
           </span>
-          <h1>Mailroom</h1>
+          <h1>Envoy</h1>
         </div>
         {hasAccounts && (
           <form className="search" role="search" onSubmit={submit}>

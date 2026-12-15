@@ -1,4 +1,4 @@
-//! Mail operations for Mailroom, independent of any window.
+//! Mail operations for Envoy, independent of any window.
 //!
 //! [`MailService`] is the one interface: the desktop shell calls it today, and an MCP server or
 //! command-line tool can call it later. Everything it returns is plain serializable data.

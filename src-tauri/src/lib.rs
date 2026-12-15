@@ -1,15 +1,15 @@
-//! The desktop shell: a window over `mailroom-core`. No mail logic lives here.
+//! The desktop shell: a window over `envoy-mail`. No mail logic lives here.
 
 mod commands;
 
 use std::sync::Arc;
 
-use mailroom_core::{Config, Endpoints, KeyringStore, MailService, paths};
+use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
 use tauri::Manager;
 
 /// Debug builds keep their own data folder and credentials, apart from the real ones.
-const APP_NAME: &str = if cfg!(debug_assertions) { "Mailroom Dev" } else { "Mailroom" };
-const SECRET_SERVICE: &str = if cfg!(debug_assertions) { "mailroom-dev" } else { "mailroom" };
+const APP_NAME: &str = if cfg!(debug_assertions) { "Envoy Dev" } else { "Envoy" };
+const SECRET_SERVICE: &str = if cfg!(debug_assertions) { "envoy-dev" } else { "envoy" };
 
 pub fn run() {
     tauri::Builder::default()
@@ -43,5 +43,5 @@ pub fn run() {
             commands::open_link,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Mailroom");
+        .expect("error while running Envoy");
 }

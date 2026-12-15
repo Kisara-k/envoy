@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mailroom",
-  "mainBinaryName": "mailroom",
+  "productName": "Envoy",
+  "mainBinaryName": "envoy",
   "version": "0.1.0",
-  "identifier": "dev.local.mailroom",
+  "identifier": "dev.local.envoy",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1440",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Mailroom",
+        "title": "Envoy",
         "width": 1360,
         "height": 860,
         "minWidth": 900,

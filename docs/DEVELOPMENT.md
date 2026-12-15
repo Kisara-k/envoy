@@ -517,19 +517,19 @@ procedures are always sufficient; tools only automate them and are not stored in
 
 ## This project
 
-- **Stand-in server.** `crates/core/tests/support/mod.rs` fakes Google's sign-in and Gmail endpoints
+- **Stand-in server.** `crates/mail/tests/support/mod.rs` fakes Google's sign-in and Gmail endpoints
   (PKCE and bearer tokens are checked). Core tests never call Google and never use a real token.
 - **Front end on sample data.** `pnpm dev` serves the page at http://localhost:1440 with
   `src/core/sample.ts` as the backend (`?empty` first run, `?trouble` expired sign-in and a failing
   archive). This is how UI criteria (SPEC AC11) are checked: open it in a browser at 900 x 600 and
   1440 x 900. The sample is not part of release builds.
-- **Real window.** `pnpm app:dev` uses its own data folder (`%LOCALAPPDATA%\Mailroom Dev`) and its own
-  Credential Manager entries (`mailroom-dev`), apart from the release build's. `MAILROOM_HOME` overrides
+- **Real window.** `pnpm app:dev` uses its own data folder (`%LOCALAPPDATA%\Envoy Dev`) and its own
+  Credential Manager entries (`envoy-dev`), apart from the release build's. `ENVOY_HOME` overrides
   the data folder. To inspect the running window, start it with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9225` and attach a browser's developer
   tools.
-- **Release shortcut.** After `pnpm app:build`, refresh the git-ignored `Mailroom.lnk` in the repository
-  root so it points at `target\release\mailroom.exe`.
+- **Release shortcut.** After `pnpm app:build`, refresh the git-ignored `Envoy.lnk` in the repository
+  root so it points at `target\release\envoy.exe`.
 - **Integrations considered (2026-12-10).** rust-analyzer language server plugin: deferred, `pnpm verify`
   type-checks in seconds; revisit if the core grows past a few thousand lines. Browser automation for UI
   checks: the built-in browser pane on `pnpm dev` is enough; no test runner such as Playwright until a UI

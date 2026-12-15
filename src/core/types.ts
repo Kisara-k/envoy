@@ -1,4 +1,4 @@
-// Mirrors crates/core/src/model.rs. Change both together.
+// Mirrors crates/mail/src/model.rs. Change both together.
 
 export interface Account {
   id: string;

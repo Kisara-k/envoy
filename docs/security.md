@@ -13,13 +13,13 @@ strangers, and calls an external service. Reviewed 2026-12-10 at version 0.1.0.
 ## What is in place
 | Area | Protection | Enforced by | Status |
 |---|---|---|---|
-| Credentials at rest | Refresh tokens and the OAuth client only in Windows Credential Manager; access tokens only in memory | `crates/core/src/vault.rs`, `auth.rs` | verified: `cargo test -p mailroom-core --test accounts` scans the data folder for tokens |
-| Permission | One scope, `gmail.modify`: no permanent deletion, no settings or filters | `GMAIL_SCOPE` in `crates/core/src/model.rs` | verified in the same test |
+| Credentials at rest | Refresh tokens and the OAuth client only in Windows Credential Manager; access tokens only in memory | `crates/mail/src/vault.rs`, `auth.rs` | verified: `cargo test -p envoy-mail --test accounts` scans the data folder for tokens |
+| Permission | One scope, `gmail.modify`: no permanent deletion, no settings or filters | `GMAIL_SCOPE` in `crates/mail/src/model.rs` | verified in the same test |
 | Sign-in | PKCE (S256), random `state`, loopback listener on `127.0.0.1` at a random port; requests without the right `state` are ignored; five-minute limit | `auth.rs` | verified: `a_request_with_the_wrong_state_does_not_end_sign_in` |
-| Message HTML | Sanitized to an allow list (no scripts, handlers, forms, frames, `<style>`); only `http`, `https`, `mailto` URLs | `crates/core/src/sanitize.rs` | verified: `cargo test -p mailroom-core sanitize` |
+| Message HTML | Sanitized to an allow list (no scripts, handlers, forms, frames, `<style>`); only `http`, `https`, `mailto` URLs | `crates/mail/src/sanitize.rs` | verified: `cargo test -p envoy-mail sanitize` |
 | Message display | Shown in an `iframe` with `sandbox="allow-same-origin"` (no scripts), with its own policy `default-src 'none'` | `src/app/Reader.tsx` (`HtmlBody`) | verified in a browser on sample data; not yet inspected in the packaged window |
 | Remote content | Image sources and CSS `url()` removed until the owner chooses Show images for that conversation | `sanitize.rs`, `Reader.tsx` | verified by test and in a browser |
-| Links | Opened by the shell in the system browser, and only `http`, `https` or `mailto` | `open_link` in `src-tauri/src/commands.rs` | verified: `cargo test -p mailroom` |
+| Links | Opened by the shell in the system browser, and only `http`, `https` or `mailto` | `open_link` in `src-tauri/src/commands.rs` | verified: `cargo test -p envoy` |
 | Window | Content security policy without inline or remote scripts; the front end has no Tauri permissions beyond `core:default` | `src-tauri/tauri.conf.json`, `capabilities/default.json` | reported |
 | Removed accounts | Credential deleted, Google asked to revoke it, cached rows deleted with `secure_delete` | `service.rs`, `store.rs` | verified by test |
 
@@ -27,7 +27,7 @@ strangers, and calls an external service. Reviewed 2026-12-10 at version 0.1.0.
 - Google only: `accounts.google.com` (sign-in page in the browser), `oauth2.googleapis.com` (tokens),
   `gmail.googleapis.com` (mail). Nothing is sent anywhere else. With Show images, the message's own image
   hosts are contacted.
-- Stored locally in `%LOCALAPPDATA%\Mailroom\mailroom.db`: account addresses, and a cache of list rows
+- Stored locally in `%LOCALAPPDATA%\Envoy\mail.db`: account addresses, and a cache of list rows
   and opened conversations, including message bodies, unencrypted. It is rebuilt from Gmail on demand
   and removed per account when the account is removed.
 
@@ -39,7 +39,7 @@ not need Google's verification.
 ## How to re-check
 - `pnpm verify` (all tests above).
 - Search the data folder for a token: none of the files may contain the refresh token shown in
-  Credential Manager under `mailroom`.
+  Credential Manager under `envoy`.
 - In the running window, open a message with images: no request leaves until Show images is chosen
   (WebView2 developer tools, Network).
 
