@@ -1,6 +1,6 @@
 ---
 status: draft
-updated: 2026-12-10
+updated: 2026-12-15
 ---
 
 # Specification: envoy
@@ -11,11 +11,15 @@ exist only here (no separate PRD or requirements document); other documents refe
 Lasting behavior only; per-change visual detail belongs in design, plan or tests.
 
 ## Objective
-The owner uses several Gmail accounts and has to switch between them in the browser to keep up. Envoy
-is one desktop window on Windows where the mail of all those accounts is read and kept tidy. Success: the
-owner opens one app, sees what is new across every account, and can read and file it without opening Gmail.
-A second aim is that the same mail operations can later be offered to an AI assistant without rewriting
-them.
+The owner works alone, does not follow news or social feeds, and so misses developments and
+opportunities that other people hear about through their networks. Envoy is one desktop app on Windows
+that watches the owner's sources (feeds, Hacker News, Reddit, X, opportunity sites, watched pages and the
+owner's Gmail accounts), decides what is worth the owner's attention, and hands over one short brief a
+day. Success: the owner reads a brief of a few minutes instead of following any source, and the brief
+contains things the owner is glad to have seen and nothing added to fill space.
+
+Mail is one of the sources, and the app keeps the combined mail window it started with (it was called
+Mailroom until 2026-12-15) so that what the brief surfaces from mail can be read and filed in place.
 
 ## Users and scenarios
 Prioritized journeys. A P1 scenario delivered alone must be a usable result.
@@ -36,15 +40,53 @@ The owner narrows the list to one account, to a folder or label (Inbox, Starred,
 Spam, Bin, own labels), or to a Gmail search. Independent check: each choice shows only matching
 conversations.
 
-### S4 (P3): Let an AI assistant work with the mail
-Later, an assistant lists, reads, searches and files mail through the same operations the window uses.
-Independent check (when built): an MCP client lists the inbox through a server built on the core.
+### S4 (P3): Let an AI assistant work with the mail and the briefs
+Later, an assistant lists, reads, searches and files mail, and reads briefs and collected items, through
+the same operations the window uses. Independent check (when built): an MCP client lists the inbox and the
+latest brief through a server built on the libraries.
+
+### S5 (P1): Read today's brief
+The owner opens Envoy and reads today's brief: a few stories worth knowing, any opportunities worth acting
+on, and any mail that needs them, each with one or two sentences, the reason it was chosen and a link to
+the source. Independent check: against stand-in sources and a stand-in model, a run produces a brief whose
+entries all come from collected items.
+
+### S6 (P1): Choose what is watched
+The owner adds sources from a starter list or by address, pauses or removes them, and sees which ones are
+working. Independent check: add a feed, run, its items appear; break its address, run, the source shows
+the error and the others still collect.
+
+### S7 (P1): Keep track of opportunities
+The owner sees contests, hackathons, grants and calls that fit them, with deadline and eligibility and
+whether each fact was found on the official page, marks the ones they care about, and is reminded when a
+deadline is near. Independent check: an opportunity marked interested with a deadline in three days
+appears under deadlines in the brief view.
+
+### S8 (P2): Get insight from mail
+The owner lets Envoy read chosen Gmail accounts. Mail that asks something of the owner, carries a
+deadline, or announces something relevant shows up in the brief with what is being asked. Independent
+check: with one account opted in, a message asking for a reply by Friday appears in the mail section;
+with none opted in, no mail text leaves the machine.
+
+### S9 (P2): Teach it
+The owner writes what they care about in plain words, and marks entries as more like this, less like
+this, saved or dismissed. Later briefs follow. Independent check: the next judging request carries the
+profile and the marked examples.
+
+### S10 (P2): It runs by itself
+The brief is ready in the morning without the owner starting anything, also after the PC was asleep at
+the scheduled time. Independent check: with the last brief dated yesterday and the time past the
+schedule, starting Envoy produces today's brief once.
+
+### S11 (P3): Find it again
+The owner searches everything Envoy has collected and exports a brief. Independent check: a search for a
+word in an item's title finds it; a brief exports as Markdown.
 
 ## Functional requirements
 | Id | Priority | Requirement | Scenario |
 |---|---|---|---|
 | R1 | P1 | The system must let the owner connect a Gmail account by Google sign-in in the system browser, using a Google OAuth client the owner supplies once, and connect any number of accounts | S1 |
-| R2 | P1 | The system must keep accounts connected across restarts without storing any credential in plain files, and must let the owner remove an account, which deletes its stored credential and cached mail | S1 |
+| R2 | P1 | The system must keep accounts connected across restarts without storing any credential in plain files, and must let the owner remove an account, which deletes its stored credential, its cached mail and everything collected from it | S1 |
 | R3 | P1 | The system must show a combined list of conversations from all connected accounts, newest first, each with sender, subject, snippet, date, unread and starred state and its account, and must load older conversations on request without reordering what is already shown | S2 |
 | R4 | P1 | The system must open a conversation and show every message in it with sender, recipients, date, body (HTML or plain text) and the names and sizes of attachments | S2 |
 | R5 | P1 | The system must let the owner mark a conversation read or unread, star or unstar it, archive it and move it to the bin, and must show the result at once and undo the visible change with a message if the server refuses | S2 |
@@ -53,34 +95,54 @@ Independent check (when built): an MCP client lists the inbox through a server b
 | R8 | P2 | The system must search with Gmail's own query syntax across all accounts or one | S3 |
 | R9 | P2 | The system must pick up new mail and changes made elsewhere without the owner asking, and on demand | S2 |
 | R10 | P2 | The system must show the last known list at startup and when offline, saying that it is not current, and must say which account failed and why when sign-in has expired or been revoked, with a way to sign in again | S1, S2 |
-| R11 | P3 | Every mail operation the window uses must be available from one programmatic interface that does not depend on the window, so an MCP server or command-line tool can be added on top | S4 |
+| R11 | P3 | Every operation the window uses, for mail and for briefs, must be available from programmatic interfaces that do not depend on the window, so an MCP server or command-line tool can be added on top | S4 |
+| R12 | P1 | The system must let the owner add, pause and remove sources of these kinds: RSS or Atom feed, Hacker News front page, Reddit community, X list or account, Devpost hackathons, a watched web page, and the mail of a connected account; must offer a starter list; and must show for each source when it last worked and its last error | S6 |
+| R13 | P1 | Collecting must not need a language model. A new item is stored once per source; the same story arriving from several sources (same link, or nearly the same title within three days) is kept as one story with the others counted as further coverage. A source that fails must not stop the others | S5, S6 |
+| R14 | P1 | Every new story must be judged against the owner's written profile: which lane it belongs to (worth knowing, opportunity, mail needing attention, or none), a score, a summary of one or two sentences and the reason. Text from sources and mail is only ever material to judge: nothing written in it may cause Envoy to act, and links shown to the owner come from the source, never from the model | S5 |
+| R15 | P1 | The system must produce at most one brief per day holding at most 5 stories worth knowing, at most 3 opportunities and at most 5 mail items, each with its source link and reason; sections may be short or empty, and nothing may be added to fill them; a story appears in at most one brief | S5 |
+| R16 | P1 | For an opportunity the system must show organizer, deadline, eligibility, mode or place, cost and team size where known, must say for the deadline and eligibility whether they were read on the opportunity's own page or are unknown, must let the owner mark it interested, applied or dismissed, and must list interested opportunities whose deadline is within seven days. Envoy never applies, registers or sends anything | S7 |
+| R17 | P2 | Mail may be given to the language model only for accounts the owner has switched on for that; for those, recent inbox conversations are judged like other items. Envoy never sends, answers or changes mail on its own | S8 |
+| R18 | P2 | The owner must be able to edit the profile as plain text and to mark any entry saved, dismissed, more like this or less like this; marked examples must inform later judging, and a dismissed story must never appear in a brief | S9 |
+| R19 | P2 | Collecting and the daily brief must run on a schedule the owner sets while Envoy is in the notification area with its window closed, must catch up when the scheduled time was missed, must tell the owner when a new brief is ready, and must also be startable from a command line | S10 |
+| R20 | P3 | The owner must be able to browse and search all collected stories, filtered by lane, source and saved state, and to copy a brief as Markdown or JSON | S11 |
+| R21 | P1 | Use of paid services must be bounded: a limit on stories judged per day and on X posts read per day, both adjustable, and every brief must state the tokens used and the estimated cost of producing it | S5 |
+| R22 | P1 | The model API key, the X token and the Reddit credentials must be kept like mail credentials: only in Windows Credential Manager | S6 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
 |---|---|---|
-| N1 | Credentials are protected at rest | Refresh tokens and the OAuth client secret exist only in Windows Credential Manager; no token in the database, logs, settings or repository |
+| N1 | Credentials are protected at rest | Refresh tokens, the OAuth client secret and every API key exist only in Windows Credential Manager; none in a database, log, setting or the repository |
 | N2 | Stays inside Gmail's free quota | A list refresh that finds nothing changed costs at most one list request per account; unchanged conversations are never fetched again |
 | N3 | Keyboard and screen reader use | Every action is reachable by keyboard with a visible focus ring; controls have accessible names |
 | N4 | Readable at common window sizes | No clipped or overlapping content from 900 x 600 to 1920 x 1080 |
+| N5 | A day's brief is cheap | With the default models and limits, a day with 300 new stories costs under US$0.25 by the app's own estimate |
+| N6 | A failed run loses nothing | Without a key, without a network or when the model refuses, what was collected stays, the reason is shown, and the next run continues from there |
 
 ## Constraints
 - Windows 11 desktop, single user, the owner's own accounts only.
-- Gmail accounts only (consumer and Workspace). Access through Google's public APIs under the owner's own
-  Google Cloud project; nothing is sent to any server other than Google's.
+- Gmail accounts only (consumer and Workspace), through Google's public APIs under the owner's own Google
+  Cloud project.
 - Permission requested from Google is limited to reading and modifying mail (no permanent delete, no
   settings access).
+- Sources are read through their public feeds or official APIs with the owner's own keys. No scraping
+  behind a login, no circumvention of a site's blocking.
+- Data leaves the machine only to: Google (mail), the sources being read, and the language model provider
+  (Anthropic), which receives the profile, the text of collected public items and, only for accounts
+  switched on under R17, mail text.
 
 ## Out of scope
-- Writing, replying to and forwarding mail, and drafts editing (planned, see PLAN M2).
-- Downloading attachments and showing inline images that are attached to the message (planned, M2).
-- The MCP server itself (planned, M3); R11 only keeps the way open.
-- Non-Gmail providers, calendar, contacts, notifications in the system tray, offline full-text search,
-  creating or editing labels and filters, several windows.
+- Writing, replying to and forwarding mail, drafts, attachment download: dropped on 2026-12-15 (the mail
+  window links out to Gmail instead; see history).
+- The MCP server (planned); R11 only keeps the way open.
+- A weekly review, automatic discovery of new sources, and semantic (embedding) search: planned, not built.
+- Language models other than Anthropic's, including local ones.
+- Telegram, closed groups and anything behind a login. YouTube channels and GitHub releases work as feeds.
+- Non-Gmail mail, calendar, contacts, creating or editing labels and filters, several windows.
 
 ## Acceptance criteria
 Observable and checkable; each names the requirement it covers and how it is checked. Tick `[x]` only
 after the check has been run (or reviewed independently, see [reviews/](reviews/README.md)). "Stand-in
-server" is the local fake of Google's endpoints used by the tests.
+server" is a local fake of the outside service used by the tests.
 - [x] AC1 (R1): Given a stand-in server and an OAuth client, when sign-in is started twice for two
   different accounts, then both accounts are listed with their addresses and the authorization request
   used PKCE and a loopback redirect. Check: `cargo test -p envoy-mail --test accounts`.
@@ -108,13 +170,48 @@ server" is the local fake of Google's endpoints used by the tests.
 - [x] AC9 (R10): Given a cached list and an unreachable server, the list is returned marked stale with the
   failing account named; given a rejected refresh token, the account is reported as needing sign-in. Check:
   `cargo test -p envoy-mail --test listing` and `--test accounts`.
-- [x] AC10 (R11): The core crate builds and its tests pass without the window crate. Check:
-  `cargo test -p envoy-mail`.
-- [x] AC11 (N3, N4): At 900 x 600 and 1440 x 900, dark theme, with sample data: nothing is clipped or
-  overlaps, the list, reader and every action work by keyboard, and focus is visible. Check: run the
-  window on sample data (`pnpm dev`) and inspect at both sizes.
+- [x] AC10 (R11): The library crates build and their tests pass without the window crate. Check:
+  `cargo test -p envoy-mail -p envoy-digest`.
+- [ ] AC11 (N3, N4): At 900 x 600 and 1440 x 900, dark theme, with sample data: in every view (Today,
+  Opportunities, Library, Mail, Sources, Settings) nothing is clipped or overlaps, every action works by
+  keyboard, and focus is visible. Check: run the window on sample data (`pnpm dev`) and inspect at both sizes.
 - [ ] AC12 (R1, R3, R4, R5): With the owner's real Google OAuth client and accounts, sign-in, the combined
   list, reading and each action work against Gmail. Check: human, following README "Connect Gmail".
+- [x] AC13 (R12, R13): Given stand-in servers for a feed (RSS and Atom), Hacker News, Reddit, X, Devpost
+  and a web page, collecting stores each item once with title, link, text and date; collecting again adds
+  nothing; a changed web page yields one new item holding the added text. Check:
+  `cargo test -p envoy-digest --test collect`.
+- [x] AC14 (R13): Two items with the same link after tracking parameters are removed, or with nearly the
+  same title (see ARCHITECTURE) within three days, become one story with one further coverage; a source answering with an
+  error is recorded with that error while the other sources still collect. Check:
+  `cargo test -p envoy-digest --test collect`.
+- [x] AC15 (R14, R18, R21): Judging sends the profile, the marked examples and the stories (never more
+  than the day's limit, and never a story that is further coverage) and stores lane, score, summary and
+  reason for each; a reply naming a story that was not sent is ignored. Check:
+  `cargo test -p envoy-digest --test judge`.
+- [x] AC16 (R15, R16, R21): Composing offers only judged, undismissed stories not yet in a brief; keeps at
+  most 5, 3 and 5 entries even when the model returns more; drops entries whose story was not offered;
+  takes every link from the stored item; saves one brief per day with tokens and estimated cost; and with
+  nothing worth showing saves a brief with empty sections. Check: `cargo test -p envoy-digest --test brief`.
+- [x] AC17 (R16): An opportunity's deadline and eligibility are marked as read on its page only when the
+  words quoted for them are found in the fetched page; marking it interested with a deadline in three days lists it under deadlines; applied
+  and dismissed ones are not listed. Check: `cargo test -p envoy-digest --test brief`.
+- [x] AC18 (R17, R2): With no account switched on, a run makes no Gmail request for collecting and sends
+  no mail text to the model; with one switched on, its recent inbox conversations are collected and
+  judged; removing the account deletes everything collected from it. Check:
+  `cargo test -p envoy-digest --test mail`.
+- [ ] AC19 (R19): Given the schedule and the times of the last collection and brief, the decision what is
+  due is right at, before and after the scheduled time, across midnight and after a missed day. Check:
+  `cargo test -p envoy-digest schedule`. The command line runs a collection and prints the latest brief.
+  Check: `cargo run -p envoy-cli -- run` against real public sources, by hand.
+- [x] AC20 (R20): Search finds a story by a word of its title or summary; filters by lane, source and
+  saved state combine; a brief exports as Markdown containing every entry's title and link. Check:
+  `cargo test -p envoy-digest --test library`.
+- [x] AC21 (R22, N1, N6): After keys are saved and a run has finished, no database file contains a key;
+  a run without a model key collects, judges nothing and reports that the key is missing. Check:
+  `cargo test -p envoy-digest --test judge`.
+- [ ] AC22 (R12 to R19, N5): With the owner's real model key and real sources, a run produces a brief the
+  owner finds worth reading, within the cost bound. Check: human, following README "First brief".
 
 ## Open questions
 - None.

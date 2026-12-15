@@ -1,6 +1,6 @@
 ---
 name: Envoy
-description: A dark working tool with tinted glass panels, after the owner's image-translate page.
+description: A dark reading and working tool with tinted glass panels, after the owner's image-translate page.
 colors:
   canvas: "#131514"
   baseTint: "#1e3a30"
@@ -20,7 +20,8 @@ motion:
 
 # Design
 
-Tokens live in `src/design/app.css` (`.workspace` custom properties); this file records the decisions.
+Tokens live in `src/design/app.css` (`.workspace` custom properties); the views outside mail are styled in
+`src/design/views.css` from the same tokens. This file records the decisions.
 
 ## Direction
 Given by the owner: the glass look of the image-translate page. A deep dark canvas lit by two soft radial
@@ -31,12 +32,34 @@ three-pane mail layout itself is the common one. Selected states have an accent 
 at 35%. Message cards and banners have no border.
 
 ## Layout
-Top bar (brand, search, check for mail, Accounts) over three panes: a 224 px sidebar (accounts, folders,
+Top bar: brand, a switch between the views (Today, Opportunities, Library, Mail, Sources), the state of a
+running collection, Settings. Below 1100 px only the current view keeps its label; the others show their
+icon with a hover box.
+
+Today, Opportunities, Library, Sources and Settings are one scrolling page with a centred glass panel (900
+px at most, 760 px for Settings). Today adds a 296 px side column (deadlines this week, collection state,
+earlier briefs) that moves below the brief under 1100 px.
+
+Mail adds search, check for mail and Accounts to the top bar, over three panes: a 224 px sidebar (accounts, folders,
 labels of the chosen account), the conversation list (30% of the width, at least 340 px) and the reader.
 Below 1100 px the list and the reader share one pane, and the reader gets a back button. The window does
 not go below 900 x 600.
 
 ## Components
+- Brief entry: a borderless card with the title (opens the source), one or two sentences, a muted line
+  led by a small mint WHY, then the source tag and signals. Save, more like this, less like this and
+  dismiss are icon buttons at the top right of every story, here and in the Library. The next step of an
+  opportunity or a message is one accent-filled button at the end of the foot.
+- Opportunity facts: a two-column well. The deadline shows the date, how far it is (amber within a week)
+  and whether Envoy read it on the opportunity's own page or it is not confirmed.
+- Lanes are named in colour only as text in Library rows (blue knowledge, amber opportunity, mint mail);
+  stories set aside are outlined instead of filled and say why.
+- Section labels are small uppercase muted text with a count chip; choices among a few (which
+  opportunities, which stories, a decision) are segmented buttons with the selected state of nav items.
+- Sources are rows: switch, name with the state of the last read (red with an icon when it failed), kind,
+  interval, story count, remove.
+- Settings saves the form as a whole from a bar that stays at the bottom of the panel; keys are stored one
+  at a time and never shown again.
 - Buttons: shaded fill (`.btn`), one primary per area with an accent fill, quiet text buttons for lesser
   actions, transparent icon buttons in rows and toolbars. The icon sits in a square start slot.
 - List row: two lines. Sender, message count, star and date above; subject and snippet on one line below,

@@ -1,6 +1,10 @@
 # envoy
 
-Desktop mail client for viewing and managing several Gmail accounts in one place.
+A personal digest for someone who does not follow feeds. Envoy reads the sources you choose (feeds, Hacker
+News, Devpost, pages you watch, Reddit, X, and the Gmail accounts you switch on), has Claude judge every
+story against a description of what you care about, and writes one short brief a day: what is worth
+knowing, what you could take part in, and which mail needs you. The mail window is still there for
+acting on what the brief surfaces.
 
 ## Quick start
 
@@ -15,6 +19,34 @@ pnpm app:dev
 `pnpm app:dev` opens the window with its own development data. `pnpm dev` serves only the front end on
 sample data at http://localhost:1440 (add `?empty` or `?trouble` for the first-run and error states).
 `pnpm app:build` produces `target\release\envoy.exe`.
+
+## First brief
+
+1. In **Settings**, store an Anthropic API key (create one at https://console.anthropic.com/). It is kept
+   in Windows Credential Manager. Judging uses a small model and the brief one request to a strong one;
+   the limits in Settings bound what a day can cost, and each brief shows what it cost.
+2. In **Settings**, describe what you care about in a few lines. This decides what reaches you.
+3. In **Sources**, add the suggested sources, then your own: any RSS or Atom feed, a page to watch for
+   new text (an events or announcements page), Hacker News or Devpost searches.
+4. On **Today**, choose **Write today's brief**. After that Envoy writes one each day at the time set in
+   Settings, as long as it is running; closing the window leaves it in the notification area.
+
+Mark stories with save, more like this, less like this or dismiss: the marks are shown to the model as
+examples the next time it judges.
+
+Optional sources that need your own keys:
+- **Reddit**: an API client of type script from https://www.reddit.com/prefs/apps, stored in Settings as
+  `client-id:client-secret`. Reddit refuses anonymous reading. Not yet tried against the real service.
+- **X**: a bearer token from https://developer.x.com/. X charges per post read; the daily limit in
+  Settings bounds it. Not yet tried against the real service.
+- **Mail**: connect Gmail (below), then switch the account on under Sources. Only then is its recent
+  inbox mail sent to Claude.
+
+The same operations work without the window:
+
+```powershell
+cargo run --release -p envoy-cli -- help
+```
 
 ## Connect Gmail
 

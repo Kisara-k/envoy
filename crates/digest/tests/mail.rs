@@ -46,6 +46,7 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
 
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
     let bodies = |w: &support::World| w.fake.seen("/v1/messages").iter().map(|s| s.body.clone()).collect::<Vec<_>>();
+    assert_eq!(w.google.lock().count("/threads"), 0, "no Gmail request for collecting while off");
     assert!(bodies(&w).iter().all(|b| !b.contains("Thursday") && !b.contains("claim today")), "no mail while off");
     assert!(w.digest.list_items(&ItemFilter { source_id: Some(mail.id), ..Default::default() }).unwrap().is_empty());
 

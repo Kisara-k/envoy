@@ -118,8 +118,9 @@ async fn a_quiet_day_gives_an_empty_brief_without_asking_the_model() {
 async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
     let w = world();
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    let soon = (chrono::Local::now() + chrono::TimeDelta::days(3)).format("%Y-%m-%d").to_string();
     let filler = "The organisers describe the tracks, judging and prizes at length. ".repeat(5);
-    w.fake.set("/open", format!("<html><body><h1>Open Agents Challenge</h1><p>{filler}</p><p>Submissions close on  20 January 2027 at noon.</p><p>Open to university students worldwide.</p></body></html>"));
+    w.fake.set("/open", format!("<html><body><h1>Open Agents Challenge</h1><p>{filler}</p><p>Submissions close on  {soon} at noon.</p><p>Open to university students worldwide.</p></body></html>"));
     w.fake.set(
         "/vague",
         format!("<html><body><h1>Vague Cup</h1><p>{filler}</p><p>Dates will be announced.</p></body></html>"),
@@ -134,7 +135,8 @@ async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
     let mut opp = source(SourceKind::Feed, "Contests", &w.fake.url("/o.xml"));
     opp.lane_hint = Some(Lane::Opportunity);
     w.digest.save_source(&opp).unwrap();
-    w.fake.model(|asked| {
+    let day = soon.clone();
+    w.fake.model(move |asked| {
         let mut answer = default_model(asked);
         if is_judging(asked) {
             return answer;
@@ -147,8 +149,8 @@ async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
         {
             assert!(candidate["page_text"].as_str().unwrap().len() > 100, "the page was read: {candidate}");
             if candidate["title"].as_str().unwrap().starts_with("Open") {
-                entry["deadline"] = json!("2027-01-20");
-                entry["deadline_quote"] = json!("submissions close on 20 January 2027");
+                entry["deadline"] = json!(day);
+                entry["deadline_quote"] = json!(format!("submissions close on {day}"));
                 entry["eligibility"] = json!("University students");
                 entry["eligibility_quote"] = json!("Open to university students worldwide.");
             } else {
@@ -178,21 +180,29 @@ async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
     let open = facts("Open Agents");
     assert_eq!(
         (open.deadline.as_deref(), open.checked, open.eligibility.as_str()),
-        (Some("2027-01-20"), true, "University students")
+        (Some(soon.as_str()), true, "University students")
     );
     let vague = facts("Vague Cup");
     assert_eq!((vague.deadline, vague.checked, vague.eligibility.as_str()), (None, false, ""));
     let markdown = w.digest.brief_markdown(brief.id).unwrap();
-    assert!(markdown.contains("Deadline: 2027-01-20 (read on its page)"), "{markdown}");
+    assert!(markdown.contains(&format!("Deadline: {soon} (read on its page)")), "{markdown}");
 
-    // A checked deadline within the week shows on the overview until the owner dismisses it.
-    let overview = w.digest.overview().unwrap();
-    assert!(overview.deadlines.is_empty(), "2027-01-20 is more than a week away");
+    // An opportunity the owner is interested in, due within the week, is listed under deadlines;
+    // one they applied to or dismissed is not.
+    use envoy_digest::OppStatus;
     let listed = w.digest.list_items(&ItemFilter { lane: Some(Lane::Opportunity), ..Default::default() }).unwrap();
     assert_eq!(listed.len(), 2);
-    w.digest.set_opportunity_status(listed[0].id, Some(envoy_digest::OppStatus::Applied)).unwrap();
+    let open = listed.iter().find(|i| i.title.starts_with("Open")).unwrap().id;
+    assert!(w.digest.overview().unwrap().deadlines.is_empty(), "not marked yet");
+    w.digest.set_opportunity_status(open, Some(OppStatus::Interested)).unwrap();
+    let deadlines = w.digest.overview().unwrap().deadlines;
+    assert_eq!(deadlines.iter().map(|i| i.id).collect::<Vec<_>>(), vec![open]);
+    for status in [OppStatus::Applied, OppStatus::Dismissed] {
+        w.digest.set_opportunity_status(open, Some(status)).unwrap();
+        assert!(w.digest.overview().unwrap().deadlines.is_empty());
+    }
     let again = w.digest.list_items(&ItemFilter { lane: Some(Lane::Opportunity), ..Default::default() }).unwrap();
-    assert_eq!(again.iter().find(|i| i.id == listed[0].id).unwrap().opp_status, Some(envoy_digest::OppStatus::Applied));
+    assert_eq!(again.iter().find(|i| i.id == open).unwrap().opp_status, Some(OppStatus::Dismissed));
 }
 
 #[tokio::test]
