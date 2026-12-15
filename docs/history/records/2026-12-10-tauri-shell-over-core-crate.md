@@ -5,6 +5,7 @@ date: 2026-12-10
 kind: decision
 summary: All mail logic lives in a window-independent Rust core crate; the Tauri 2 and React window is a thin shell, so an MCP server can reuse the core.
 tags: [architecture, mcp]
+decided-by: agent
 ---
 
 # Tauri shell over a core crate
