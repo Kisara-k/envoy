@@ -1,10 +1,10 @@
 // Mirrors crates/digest/src/model.rs by hand; change both together.
 
-export type SourceKind = "feed" | "hacker_news" | "reddit" | "x" | "devpost" | "page" | "mail";
+export type SourceKind = "feed" | "hacker_news" | "reddit" | "x" | "devpost" | "page" | "mail" | "whatsapp";
 export type Lane = "knowledge" | "opportunity" | "mail" | "none";
 export type Mark = "none" | "saved" | "dismissed" | "more" | "less";
 export type OppStatus = "interested" | "applied" | "dismissed";
-export type RunWhat = "collect" | "brief";
+export type RunWhat = "messages" | "collect" | "brief";
 export type KeyName = "anthropic" | "x" | "reddit";
 
 export interface SourceConfig {
@@ -12,6 +12,8 @@ export interface SourceConfig {
   minPoints?: number | null;
   limit?: number | null;
   query?: string | null;
+  /** WhatsApp: also read group chats. */
+  groups?: boolean;
 }
 
 export interface Source {
@@ -66,6 +68,11 @@ export interface Item {
   oppStatus: OppStatus | null;
   briefId: number | null;
   mail: { accountId: string; threadId: string } | null;
+  /** The WhatsApp chat this row stands for. */
+  chat: string | null;
+  /** Whether this needs the owner: their own mark if they set one, else the verdict. */
+  important: boolean;
+  importantSet: boolean | null;
 }
 
 export interface ItemFilter {
@@ -74,6 +81,9 @@ export interface ItemFilter {
   mark?: Mark | null;
   query?: string | null;
   relevantOnly?: boolean;
+  /** Only mail conversations and WhatsApp chats. */
+  privateOnly?: boolean;
+  importantOnly?: boolean;
   limit?: number | null;
   offset?: number | null;
 }
@@ -127,6 +137,29 @@ export interface RunReport {
   errors: { source: string; message: string }[];
   note: string | null;
   usage: Usage;
+  important: { itemId: number; from: string; sourceKind: string }[];
+}
+
+// Mirrors crates/whatsapp/src/model.rs.
+export type LinkState = "off" | "starting" | "pairing" | "connected" | "unavailable";
+
+export interface LinkStatus {
+  state: LinkState;
+  /** A session exists (it may be reconnecting). */
+  linked: boolean;
+  /** The code to scan, as rows of 1 (dark) and 0, while pairing. */
+  code: string[] | null;
+  message: string | null;
+  chats: number;
+  messages: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderName: string;
+  tsMs: number;
+  text: string;
+  fromMe: boolean;
 }
 
 export interface RunStatus {
@@ -184,6 +217,8 @@ export interface DigestApi {
   listItems(filter: ItemFilter): Promise<Item[]>;
   markItem(id: number, mark: Mark): Promise<void>;
   setOpportunityStatus(id: number, status: OppStatus | null): Promise<void>;
+  /** The owner's own word on a message; null goes back to Envoy's verdict. */
+  setImportant(id: number, important: boolean | null): Promise<void>;
   listSources(): Promise<Source[]>;
   starterSources(): Promise<Source[]>;
   saveSource(source: Source): Promise<Source>;
@@ -195,4 +230,12 @@ export interface DigestApi {
   setKey(name: KeyName, value: string): Promise<void>;
   /** Calls back with the progress of runs, whoever started them. Returns how to stop listening. */
   onRun(listener: (status: RunStatus) => void): Promise<() => void>;
+
+  whatsappStatus(): Promise<LinkStatus>;
+  whatsappLink(): Promise<LinkStatus>;
+  whatsappUnlink(): Promise<LinkStatus>;
+  whatsappMessages(chat: string): Promise<ChatMessage[]>;
+  whatsappSend(chat: string, text: string): Promise<void>;
+  /** Calls back when the link's state changed or a message was stored. */
+  onWhatsApp(listener: () => void): Promise<() => void>;
 }

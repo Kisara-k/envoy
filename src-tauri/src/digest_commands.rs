@@ -64,6 +64,11 @@ pub fn mark_item(service: Service<'_>, id: i64, mark: Mark) -> Result<()> {
 }
 
 #[tauri::command]
+pub fn set_important(service: Service<'_>, id: i64, important: Option<bool>) -> Result<()> {
+    service.set_important(id, important)
+}
+
+#[tauri::command]
 pub fn set_opportunity_status(service: Service<'_>, id: i64, status: Option<OppStatus>) -> Result<()> {
     service.set_opportunity_status(id, status)
 }

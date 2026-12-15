@@ -5,7 +5,7 @@ import type { Item, Mark, Overview, RunStatus, RunWhat } from "./digest-types";
 import { useMail } from "./store";
 import { messageOf } from "./types";
 
-export type ViewName = "today" | "opportunities" | "library" | "mail" | "sources" | "settings";
+export type ViewName = "today" | "inbox" | "opportunities" | "library" | "mail" | "sources" | "settings";
 
 interface State {
   view: ViewName;

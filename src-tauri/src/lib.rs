@@ -3,16 +3,18 @@
 
 mod commands;
 mod digest_commands;
+mod whatsapp_commands;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use envoy_digest::DigestService;
+use envoy_digest::{DigestService, RunReport};
 use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
+use tokio::sync::Notify;
 
 /// Debug builds keep their own data folder and credentials, apart from the real ones.
 const DEV: bool = cfg!(debug_assertions);
@@ -27,21 +29,51 @@ fn show(app: &AppHandle) {
     }
 }
 
-/// Once a minute, runs whatever the schedule says is due, and says so when a brief is ready.
-fn keep_time(app: AppHandle, digest: Arc<DigestService>) {
+/// Tells the owner what a background run found: a new brief, and messages that need them. Names
+/// who wrote, never what they wrote.
+fn tell(app: &AppHandle, digest: &DigestService, report: &RunReport) {
+    if !digest.settings().is_ok_and(|s| s.notify) {
+        return;
+    }
+    if report.brief_made
+        && let Ok(overview) = digest.overview()
+        && let Some(brief) = overview.brief
+    {
+        let _ = app.notification().builder().title("Your brief is ready").body(brief.headline).show();
+    }
+    if !report.important.is_empty() {
+        let mut from: Vec<&str> = report.important.iter().map(|n| n.from.as_str()).filter(|f| !f.is_empty()).collect();
+        from.dedup();
+        let count = report.important.len();
+        let title = if count == 1 { "1 message needs you".to_string() } else { format!("{count} messages need you") };
+        let more = from.len().saturating_sub(3);
+        let mut body = format!("From {}", from.iter().take(3).copied().collect::<Vec<_>>().join(", "));
+        if more > 0 {
+            body.push_str(&format!(" and {more} more"));
+        }
+        let _ = app.notification().builder().title(title).body(body).show();
+    }
+}
+
+/// Once a minute, runs whatever the schedule says is due. A WhatsApp message that arrives wakes
+/// it sooner: half a minute later (so a burst is read together) the chats are looked at.
+fn keep_time(app: AppHandle, digest: Arc<DigestService>, arrived: Arc<Notify>) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(15)).await;
         loop {
-            let report = digest.run_if_due(&digest_commands::announce(&app)).await;
-            if let Ok(Some(report)) = report
-                && report.brief_made
-                && digest.settings().is_ok_and(|s| s.notify)
-                && let Ok(overview) = digest.overview()
-                && let Some(brief) = overview.brief
-            {
-                let _ = app.notification().builder().title("Your brief is ready").body(brief.headline).show();
+            let on = digest_commands::announce(&app);
+            if let Ok(Some(report)) = digest.run_if_due(&on).await {
+                tell(&app, &digest, &report);
             }
-            tokio::time::sleep(Duration::from_secs(60)).await;
+            tokio::select! {
+                () = tokio::time::sleep(Duration::from_secs(60)) => {}
+                () = arrived.notified() => {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    if let Ok(Some(report)) = digest.run_messages(&on).await {
+                        tell(&app, &digest, &report);
+                    }
+                }
+            }
         }
     });
 }
@@ -61,11 +93,30 @@ pub fn run() {
                 endpoints: Endpoints::default(),
                 secrets: secrets.clone(),
             })?);
+            let chats = Arc::new(envoy_whatsapp::Store::open(&data_dir)?);
+            let arrived = Arc::new(Notify::new());
+            let link = {
+                let (handle, arrived) = (app.handle().clone(), arrived.clone());
+                Arc::new(envoy_whatsapp::Link::new(&data_dir, chats.clone(), move || {
+                    let _ = handle.emit(whatsapp_commands::EVENT, ());
+                    arrived.notify_one();
+                }))
+            };
+            // A linked account reconnects by itself; an unlinked one waits for the owner.
+            if chats.linked().unwrap_or(false) {
+                let link = link.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = link.connect().await;
+                });
+            }
+            app.manage(chats.clone());
+            app.manage(link);
             let digest = Arc::new(DigestService::open(envoy_digest::Config {
                 data_dir,
                 endpoints: envoy_digest::Endpoints::default(),
                 secrets,
                 mail: mail.clone(),
+                whatsapp: chats,
             })?);
             app.manage(mail);
             app.manage(digest.clone());
@@ -99,7 +150,7 @@ pub fn run() {
             {
                 let _ = window.hide();
             }
-            keep_time(app.handle().clone(), digest);
+            keep_time(app.handle().clone(), digest, arrived);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -133,6 +184,7 @@ pub fn run() {
             digest_commands::list_items,
             digest_commands::mark_item,
             digest_commands::set_opportunity_status,
+            digest_commands::set_important,
             digest_commands::list_sources,
             digest_commands::starter_sources,
             digest_commands::save_source,
@@ -142,6 +194,11 @@ pub fn run() {
             digest_commands::save_settings,
             digest_commands::key_status,
             digest_commands::set_key,
+            whatsapp_commands::whatsapp_status,
+            whatsapp_commands::whatsapp_link,
+            whatsapp_commands::whatsapp_unlink,
+            whatsapp_commands::whatsapp_messages,
+            whatsapp_commands::whatsapp_send,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Envoy");

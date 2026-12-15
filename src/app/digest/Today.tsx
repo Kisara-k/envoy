@@ -8,6 +8,7 @@ import { Deadline, Facts, Marks, StoryTitle, open } from "./Story";
 
 function EntryCard({ entry, kind }: { entry: Entry; kind: "knowledge" | "opportunity" | "mail" }) {
   const item = entry.item;
+  const show = useDigest((s) => s.show);
   return (
     <li className="entry">
       <div className="entry-head">
@@ -33,7 +34,7 @@ function EntryCard({ entry, kind }: { entry: Entry; kind: "knowledge" | "opportu
           </span>
         )}
         {entry.action && (
-          <button className="btn next" onClick={() => open(entry.url)}>
+          <button className="btn next" onClick={() => (item?.chat ? show("inbox") : open(entry.url))}>
             {entry.action}
           </button>
         )}
@@ -200,7 +201,7 @@ export function Today() {
               <p className="headline">{brief.headline}</p>
               <Section title="Worth knowing" entries={brief.knowledge} kind="knowledge" />
               <Section title="Opportunities" entries={brief.opportunities} kind="opportunity" />
-              <Section title="Mail that needs you" entries={brief.mail} kind="mail" />
+              <Section title="Messages that need you" entries={brief.mail} kind="mail" />
               {total === 0 && (
                 <p className="muted quiet-day">
                   Envoy leaves a brief empty when nothing scored well enough. Everything it collected is in

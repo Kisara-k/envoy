@@ -2,10 +2,12 @@
 // the dev server (see api.ts). `?empty` gives the first-run state; `?trouble` a failing run.
 import type {
   Brief,
+  ChatMessage,
   DigestApi,
   Entry,
   Item,
   Lane,
+  LinkStatus,
   Opportunity,
   RunStatus,
   Settings,
@@ -74,6 +76,7 @@ export function sampleDigest(): DigestApi {
           lastOkMs: null,
           itemCount: 0,
         }),
+        source("whatsapp", "WhatsApp", "", { everyMin: 15, itemCount: 4, lastOkMs: now - 4 * 60_000 }),
       ];
 
   const item = (
@@ -87,7 +90,7 @@ export function sampleDigest(): DigestApi {
   ): Item => {
     const from = sources[sourceIndex];
     const id = nextId++;
-    return {
+    const made: Item = {
       id,
       sourceId: from.id,
       sourceName: from.name,
@@ -112,8 +115,14 @@ export function sampleDigest(): DigestApi {
       oppStatus: null,
       briefId: null,
       mail: from.kind === "mail" ? { accountId: from.config.target, threadId: `t${id}` } : null,
+      chat: null,
+      important: false,
+      importantSet: null,
       ...more,
     };
+    if (from.kind === "whatsapp") made.url = null;
+    made.important = made.importantSet ?? (lane !== "none" && score >= 7);
+    return made;
   };
   const opp = (more: Partial<Opportunity>): Opportunity => ({
     organizer: "",
@@ -279,6 +288,75 @@ export function sampleDigest(): DigestApi {
           "A list of general prompting tips.",
           "Generic, and nothing you do not already know.",
         ),
+        item(
+          9,
+          "mail",
+          9,
+          "Priya Raman",
+          "Priya asks whether you can take over tomorrow's 9:00 demo slot, and needs an answer tonight so she can tell the organisers.",
+          "A direct question with a deadline tonight.",
+          {
+            author: "Priya Raman",
+            chat: "15550001@s.whatsapp.net",
+            foundMs: now - 6 * 60_000,
+            publishedMs: now - 7 * 60_000,
+          },
+        ),
+        item(
+          9,
+          "mail",
+          8,
+          "Amma",
+          "Your mother says the courier needs someone at home between 2 and 4 on Saturday and asks if you will be there.",
+          "Family asking you to confirm a time.",
+          {
+            author: "Amma",
+            chat: "15550002@s.whatsapp.net",
+            foundMs: now - 50 * 60_000,
+            publishedMs: now - 52 * 60_000,
+          },
+        ),
+        item(
+          9,
+          "none",
+          2,
+          "Kavin",
+          "Kavin sent a meme and a laughing reply to yesterday's joke.",
+          "Small talk, nothing to answer.",
+          {
+            author: "Kavin",
+            chat: "15550003@s.whatsapp.net",
+            foundMs: now - 2 * HOUR,
+            publishedMs: now - 2 * HOUR,
+          },
+        ),
+        item(
+          9,
+          "none",
+          3,
+          "Batch of 2024, the group with the very long name that nobody ever shortened",
+          "Several people are discussing where to have dinner on Friday; nobody has asked you anything.",
+          "Group chatter that does not need you.",
+          { author: "Nila", chat: "1203630@g.us", foundMs: now - 3 * HOUR, publishedMs: now - 3 * HOUR },
+        ),
+        item(
+          7,
+          "none",
+          1,
+          "Your statement for November is ready",
+          "A monthly notice that a statement can be downloaded.",
+          "A routine notification.",
+          { author: "Northfield Bank <no-reply@northfield.example>", foundMs: now - 5 * HOUR },
+        ),
+        item(
+          7,
+          "none",
+          2,
+          "Last chance: 40% off annual plans",
+          "A promotion for a subscription you do not use.",
+          "Promotion.",
+          { author: "Notely <offers@notely.example>", foundMs: now - 9 * HOUR, importantSet: null },
+        ),
       ];
 
   const entry = (index: number, title: string, blurb: string, action = ""): Entry => {
@@ -400,6 +478,7 @@ export function sampleDigest(): DigestApi {
             },
           ],
           note: null,
+          important: [],
           usage: {
             judgeIn: 21_000,
             judgeOut: 3_400,
@@ -411,6 +490,73 @@ export function sampleDigest(): DigestApi {
           },
         },
   };
+  // WhatsApp: linked in the sample, not linked on the empty one; "?pairing" keeps the code up.
+  const link: LinkStatus = {
+    state: empty ? "off" : "connected",
+    linked: !empty,
+    code: null,
+    message: null,
+    chats: empty ? 0 : 4,
+    messages: empty ? 0 : 31,
+  };
+  const chatListeners = new Set<() => void>();
+  const chatChanged = () => chatListeners.forEach((l) => l());
+  // Not a real code: the three corner marks and noise, enough to check the layout.
+  const sampleCode = (): string[] => {
+    const n = 33;
+    const corner = (r: number, c: number) => {
+      for (const [r0, c0] of [
+        [0, 0],
+        [0, n - 7],
+        [n - 7, 0],
+      ]) {
+        const y = r - r0;
+        const x = c - c0;
+        if (y >= 0 && y < 7 && x >= 0 && x < 7)
+          return y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)
+            ? "1"
+            : "0";
+      }
+      return null;
+    };
+    return Array.from({ length: n }, (_, r) =>
+      Array.from(
+        { length: n },
+        (_, c) => corner(r, c) ?? ((r * 7 + c * 13 + r * c) % 5 < 2 ? "1" : "0"),
+      ).join(""),
+    );
+  };
+  const m = (id: string, senderName: string, minutesAgo: number, text: string): ChatMessage => ({
+    id,
+    senderName,
+    tsMs: now - minutesAgo * 60_000,
+    text,
+    fromMe: senderName === "",
+  });
+  const chats: Record<string, ChatMessage[]> = {
+    "15550001@s.whatsapp.net": [
+      m("p1", "Priya Raman", 190, "Rehearsal went fine, slides are in the shared folder"),
+      m("p2", "", 185, "Great, I will look tonight"),
+      m("p3", "Priya Raman", 9, "Small problem: I have a clash tomorrow morning."),
+      m(
+        "p4",
+        "Priya Raman",
+        7,
+        "Could you take the 9:00 demo slot instead of me? I need to tell the organisers tonight, so please let me know either way.",
+      ),
+    ],
+    "15550002@s.whatsapp.net": [
+      m("a1", "Amma", 55, "The courier called. They come Saturday between 2 and 4."),
+      m("a2", "Amma", 52, "Will you be home then? Someone has to sign."),
+    ],
+    "15550003@s.whatsapp.net": [m("k1", "Kavin", 121, "[image]"), m("k2", "Kavin", 120, "hahaha I cannot")],
+    "1203630@g.us": [
+      m("g1", "Nila", 200, "Friday dinner, where?"),
+      m("g2", "Arun", 195, "The usual place?"),
+      m("g3", "Nila", 180, "Fine by me"),
+    ],
+  };
+
   const listeners = new Set<(s: RunStatus) => void>();
   const tell = (step: string, detail: string) => {
     Object.assign(status, { running: step !== "", step, detail });
@@ -502,14 +648,28 @@ export function sampleDigest(): DigestApi {
         .filter((i) => !filter.sourceId || i.sourceId === filter.sourceId)
         .filter((i) => (filter.mark ? i.mark === filter.mark : i.mark !== "dismissed"))
         .filter((i) => !filter.relevantOnly || (i.lane !== null && i.lane !== "none"))
+        .filter((i) => !filter.privateOnly || i.sourceKind === "mail" || i.sourceKind === "whatsapp")
+        .filter((i) => !filter.privateOnly || sources.some((src) => src.id === i.sourceId && src.enabled))
+        .filter((i) => !filter.importantOnly || i.important)
         .filter((i) => words.every((w) => `${i.title} ${i.summary}`.toLowerCase().includes(w)))
-        .sort((a, b) => b.foundMs - a.foundMs);
+        .sort((a, b) =>
+          filter.privateOnly
+            ? (b.publishedMs ?? b.foundMs) - (a.publishedMs ?? a.foundMs)
+            : b.foundMs - a.foundMs,
+        );
       const from = filter.offset ?? 0;
       return found.slice(from, from + (filter.limit ?? 50)).map((i) => ({ ...i }));
     },
     async markItem(id, mark) {
       const found = items.find((i) => i.id === id);
       if (found) found.mark = mark;
+    },
+    async setImportant(id, important) {
+      const found = items.find((i) => i.id === id);
+      if (!found) return;
+      found.importantSet = important;
+      found.important =
+        important ?? (found.lane !== null && found.lane !== "none" && (found.score ?? 0) >= 7);
     },
     async setOpportunityStatus(id, value) {
       const found = items.find((i) => i.id === id);
@@ -568,6 +728,58 @@ export function sampleDigest(): DigestApi {
     async onRun(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+
+    async whatsappStatus() {
+      return { ...link };
+    },
+    async whatsappLink() {
+      await wait(500);
+      Object.assign(link, { state: "pairing", code: sampleCode(), message: null });
+      if (!params.has("pairing"))
+        setTimeout(() => {
+          Object.assign(link, { state: "connected", linked: true, code: null });
+          if (!sources.some((src) => src.kind === "whatsapp"))
+            sources.push(
+              source("whatsapp", "WhatsApp", "", {
+                enabled: false,
+                everyMin: 15,
+                itemCount: 0,
+                lastOkMs: null,
+              }),
+            );
+          chatChanged();
+        }, 6000);
+      return { ...link };
+    },
+    async whatsappUnlink() {
+      await wait();
+      Object.assign(link, { state: "off", linked: false, code: null, chats: 0, messages: 0 });
+      const at = sources.findIndex((src) => src.kind === "whatsapp");
+      if (at >= 0) {
+        const gone = sources.splice(at, 1)[0];
+        for (let i = items.length - 1; i >= 0; i--) if (items[i].sourceId === gone.id) items.splice(i, 1);
+      }
+      return { ...link };
+    },
+    async whatsappMessages(chat) {
+      await wait();
+      return (chats[chat] ?? []).map((message) => ({ ...message }));
+    },
+    async whatsappSend(chat, text) {
+      await wait(400);
+      (chats[chat] ??= []).push({
+        id: `s${Date.now()}`,
+        senderName: "",
+        tsMs: Date.now(),
+        text,
+        fromMe: true,
+      });
+      chatChanged();
+    },
+    async onWhatsApp(listener) {
+      chatListeners.add(listener);
+      return () => chatListeners.delete(listener);
     },
   };
 }

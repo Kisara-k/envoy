@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CircleAlert,
+  Inbox as InboxIcon,
   LibraryBig,
   Mail,
   Newspaper,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useDigest, type ViewName } from "../core/digest";
+import { Inbox } from "./digest/Inbox";
 import { Library } from "./digest/Library";
 import { Opportunities } from "./digest/Opportunities";
 import { Settings } from "./digest/Settings";
@@ -31,6 +33,7 @@ const REFRESH_EVERY = 60_000;
 
 const VIEWS: [ViewName, string, typeof Mail][] = [
   ["today", "Today", Newspaper],
+  ["inbox", "Inbox", InboxIcon],
   ["opportunities", "Opportunities", Target],
   ["library", "Library", LibraryBig],
   ["mail", "Mail", Mail],
@@ -201,6 +204,8 @@ export function App() {
 
       {view === "today" ? (
         <Today />
+      ) : view === "inbox" ? (
+        <Inbox />
       ) : view === "opportunities" ? (
         <Opportunities />
       ) : view === "library" ? (

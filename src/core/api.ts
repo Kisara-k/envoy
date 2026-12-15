@@ -1,5 +1,5 @@
-// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs and
-// src-tauri/src/digest_commands.rs; change them together.
+// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs,
+// digest_commands.rs and whatsapp_commands.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { RunStatus } from "./digest-types";
@@ -27,6 +27,7 @@ const tauri: Api = {
   listItems: (filter) => invoke("list_items", { filter }),
   markItem: (id, mark) => invoke("mark_item", { id, mark }),
   setOpportunityStatus: (id, status) => invoke("set_opportunity_status", { id, status }),
+  setImportant: (id, important) => invoke("set_important", { id, important }),
   listSources: () => invoke("list_sources"),
   starterSources: () => invoke("starter_sources"),
   saveSource: (source) => invoke("save_source", { source }),
@@ -37,6 +38,13 @@ const tauri: Api = {
   keyStatus: () => invoke("key_status"),
   setKey: (name, value) => invoke("set_key", { name, value }),
   onRun: (listener) => listen<RunStatus>("envoy://run", (event) => listener(event.payload)),
+
+  whatsappStatus: () => invoke("whatsapp_status"),
+  whatsappLink: () => invoke("whatsapp_link"),
+  whatsappUnlink: () => invoke("whatsapp_unlink"),
+  whatsappMessages: (chat) => invoke("whatsapp_messages", { chat }),
+  whatsappSend: (chat, text) => invoke("whatsapp_send", { chat, text }),
+  onWhatsApp: (listener) => listen("envoy://whatsapp", () => listener()),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

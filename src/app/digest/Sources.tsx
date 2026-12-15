@@ -18,6 +18,7 @@ const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs
   devpost: { name: "Devpost", ask: "Search words (optional)", hint: "Leave empty for all open hackathons" },
   page: { name: "Web page", ask: "Page address", hint: "https://example.org/events" },
   mail: { name: "Mail", ask: "", hint: "" },
+  whatsapp: { name: "WhatsApp", ask: "", hint: "" },
 };
 const ADDABLE: SourceKind[] = ["feed", "page", "hacker_news", "devpost", "reddit", "x"];
 const EVERY = [60, 180, 360, 720, 1440];
@@ -188,8 +189,8 @@ export function Sources() {
 
   const kind = KINDS[draft.kind];
   const missingKey = kind.needs && keys && !keys[kind.needs];
-  const publicSources = sources?.filter((s) => s.kind !== "mail") ?? [];
-  const mail = sources?.filter((s) => s.kind === "mail") ?? [];
+  const publicSources = sources?.filter((s) => s.kind !== "mail" && s.kind !== "whatsapp") ?? [];
+  const mail = sources?.filter((s) => s.kind === "mail" || s.kind === "whatsapp") ?? [];
 
   return (
     <div className="page">
@@ -343,11 +344,14 @@ export function Sources() {
           </section>
 
           <section className="brief-section">
-            <h3>Mail</h3>
+            <h3>Mail and WhatsApp</h3>
             <p className="muted note">
-              Switch an account on to let Envoy send its recent inbox mail to Claude and bring what needs you
-              into the brief. Off means that account's mail never leaves this computer. Links inside mail are
-              never opened.
+              Switch an account on to let Envoy send its recent messages to Claude, show what needs you in the
+              Inbox and bring it into the brief. Off means its messages never leave this computer. Links
+              inside messages are never opened.{" "}
+              <button className="link" onClick={() => show("inbox")}>
+                WhatsApp is linked under Inbox
+              </button>
             </p>
             {mail.length === 0 ? (
               <p className="muted note">
