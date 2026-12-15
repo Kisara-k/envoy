@@ -1,0 +1,233 @@
+//! AC16, AC17 and AC18: what a brief may hold, how opportunity facts are checked, and when runs happen.
+
+mod support;
+
+use envoy_digest::{Error, ItemFilter, KeyName, Lane, RunWhat, SourceKind};
+use serde_json::{Value, json};
+use support::{carried, default_model, is_judging, quiet, rss, source, world};
+
+fn feed(prefix: &str, n: usize, base: &str) -> String {
+    let items: Vec<(String, String, String)> = (1..=n)
+        .map(|i| {
+            (
+                format!("{prefix}{i} ra{prefix}{i} rb{prefix}{i} rc{prefix}{i} rd{prefix}{i}"),
+                format!("{base}/{prefix}{i}"),
+                format!("Body {i}"),
+            )
+        })
+        .collect();
+    let refs: Vec<(&str, &str, &str)> = items.iter().map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_str())).collect();
+    rss(&refs)
+}
+
+#[tokio::test]
+async fn a_brief_keeps_its_limits_and_takes_links_from_the_stories() {
+    let w = world();
+    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    w.fake.set("/k.xml", feed("K", 9, "https://k.example"));
+    w.fake.set("/o.xml", feed("O", 5, "https://o.example"));
+    w.digest.save_source(&source(SourceKind::Feed, "Knowledge", &w.fake.url("/k.xml"))).unwrap();
+    let mut opp = source(SourceKind::Feed, "Contests", &w.fake.url("/o.xml"));
+    opp.lane_hint = Some(Lane::Opportunity);
+    w.digest.save_source(&opp).unwrap();
+    w.fake.model(|asked| {
+        let mut answer = default_model(asked);
+        if is_judging(asked) {
+            return answer;
+        }
+        let c = carried(asked);
+        // The model tries a link of its own, an invented story, a story twice, and a story in the wrong section.
+        answer["knowledge"][0]["blurb"] = json!("Read it at https://evil.example/now or mail me@evil.example.");
+        answer["knowledge"][0]["url"] = json!("https://evil.example/");
+        let dup = answer["knowledge"][1].clone();
+        answer["knowledge"].as_array_mut().unwrap().insert(2, dup);
+        answer["knowledge"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, json!({ "n": 424242, "title": "Invented", "blurb": "b", "why": "w", "action": "" }));
+        let mut stray = answer["knowledge"][3].clone();
+        stray["n"] = c["opportunity_candidates"][0]["n"].clone();
+        answer["knowledge"].as_array_mut().unwrap().insert(1, stray);
+        answer
+    });
+
+    let report = w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
+    assert!(report.brief_made && report.errors.is_empty());
+    let overview = w.digest.overview().unwrap();
+    let brief = overview.brief.unwrap();
+    assert!(overview.is_today);
+    assert_eq!((brief.knowledge.len(), brief.opportunities.len(), brief.mail.len()), (5, 3, 0));
+    assert_eq!(brief.headline, "Today in brief.");
+    let items = w.digest.list_items(&ItemFilter { limit: Some(100), ..Default::default() }).unwrap();
+    let mut seen = std::collections::HashSet::new();
+    for entry in brief.knowledge.iter().chain(&brief.opportunities) {
+        let item = items.iter().find(|i| i.id == entry.item_id).expect("entry names a stored story");
+        assert_eq!(entry.url, item.url);
+        assert!(seen.insert(entry.item_id), "a story appears once");
+        assert!(!entry.blurb.contains("evil.example") && !entry.title.contains("Invented"), "{}", entry.blurb);
+        assert!(entry.item.is_some());
+    }
+    assert!(brief.knowledge.iter().all(|e| e.source_name == "Knowledge"));
+    assert!(brief.knowledge[0].blurb.contains("[address removed]"));
+    assert!(brief.usage.brief_in > 0 && brief.usage.judge_in > 0 && brief.usage.cost_usd > 0.0);
+
+    // The compose request: strong model, no tools, candidates from the shortlist only.
+    let composing: Vec<Value> = w
+        .fake
+        .seen("/v1/messages")
+        .iter()
+        .map(|s| serde_json::from_str::<Value>(&s.body).unwrap())
+        .filter(|b| !is_judging(b))
+        .collect();
+    assert_eq!(composing.len(), 1);
+    assert_eq!(composing[0]["model"], "claude-opus-5-5");
+    assert!(composing[0].get("tools").is_none());
+    assert_eq!(composing[0]["fallbacks"], "default");
+    assert_eq!(carried(&composing[0])["knowledge_candidates"].as_array().unwrap().len(), 9);
+
+    // A second brief the same day replaces the first: still one for today.
+    w.fake.model(default_model);
+    w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
+    let briefs = w.digest.list_briefs().unwrap();
+    assert_eq!(briefs.len(), 1);
+    assert_eq!(w.digest.get_brief(briefs[0].id).unwrap().knowledge.len(), 5);
+}
+
+#[tokio::test]
+async fn a_quiet_day_gives_an_empty_brief_without_asking_the_model() {
+    let w = world();
+    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    w.fake.set("/k.xml", feed("K", 3, "https://k.example"));
+    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml"))).unwrap();
+    w.fake.model(|asked| {
+        assert!(is_judging(asked), "nothing scored well enough to compose from");
+        let mut answer = default_model(asked);
+        for story in answer["stories"].as_array_mut().unwrap() {
+            story["score"] = json!(4);
+        }
+        answer
+    });
+    let report = w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
+    assert!(report.brief_made);
+    let brief = w.digest.overview().unwrap().brief.unwrap();
+    assert_eq!((brief.knowledge.len(), brief.opportunities.len()), (0, 0));
+    assert_eq!(brief.headline, "Nothing needed your attention today.");
+}
+
+#[tokio::test]
+async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
+    let w = world();
+    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    let filler = "The organisers describe the tracks, judging and prizes at length. ".repeat(5);
+    w.fake.set("/open", format!("<html><body><h1>Open Agents Challenge</h1><p>{filler}</p><p>Submissions close on  20 January 2027 at noon.</p><p>Open to university students worldwide.</p></body></html>"));
+    w.fake.set(
+        "/vague",
+        format!("<html><body><h1>Vague Cup</h1><p>{filler}</p><p>Dates will be announced.</p></body></html>"),
+    );
+    w.fake.set(
+        "/o.xml",
+        rss(&[
+            ("Open Agents Challenge announced for builders", &w.fake.url("/open"), "A contest."),
+            ("Vague Cup returns with another edition soon", &w.fake.url("/vague"), "A contest."),
+        ]),
+    );
+    let mut opp = source(SourceKind::Feed, "Contests", &w.fake.url("/o.xml"));
+    opp.lane_hint = Some(Lane::Opportunity);
+    w.digest.save_source(&opp).unwrap();
+    w.fake.model(|asked| {
+        let mut answer = default_model(asked);
+        if is_judging(asked) {
+            return answer;
+        }
+        for (entry, candidate) in answer["opportunities"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .zip(carried(asked)["opportunity_candidates"].as_array().unwrap())
+        {
+            assert!(candidate["page_text"].as_str().unwrap().len() > 100, "the page was read: {candidate}");
+            if candidate["title"].as_str().unwrap().starts_with("Open") {
+                entry["deadline"] = json!("2027-01-20");
+                entry["deadline_quote"] = json!("submissions close on 20 January 2027");
+                entry["eligibility"] = json!("University students");
+                entry["eligibility_quote"] = json!("Open to university students worldwide.");
+            } else {
+                entry["deadline"] = json!("2027-02-01");
+                entry["deadline_quote"] = json!("Entries close on 1 February 2027");
+                entry["eligibility"] = json!("Anyone");
+                entry["eligibility_quote"] = json!("");
+            }
+        }
+        answer
+    });
+    w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
+    let brief = w.digest.overview().unwrap().brief.unwrap();
+    let facts = |title: &str| {
+        brief
+            .opportunities
+            .iter()
+            .find(|e| e.title.contains(title))
+            .unwrap()
+            .item
+            .as_ref()
+            .unwrap()
+            .opportunity
+            .clone()
+            .unwrap()
+    };
+    let open = facts("Open Agents");
+    assert_eq!(
+        (open.deadline.as_deref(), open.checked, open.eligibility.as_str()),
+        (Some("2027-01-20"), true, "University students")
+    );
+    let vague = facts("Vague Cup");
+    assert_eq!((vague.deadline, vague.checked, vague.eligibility.as_str()), (None, false, ""));
+    let markdown = w.digest.brief_markdown(brief.id).unwrap();
+    assert!(markdown.contains("Deadline: 2027-01-20 (read on its page)"), "{markdown}");
+
+    // A checked deadline within the week shows on the overview until the owner dismisses it.
+    let overview = w.digest.overview().unwrap();
+    assert!(overview.deadlines.is_empty(), "2027-01-20 is more than a week away");
+    let listed = w.digest.list_items(&ItemFilter { lane: Some(Lane::Opportunity), ..Default::default() }).unwrap();
+    assert_eq!(listed.len(), 2);
+    w.digest.set_opportunity_status(listed[0].id, Some(envoy_digest::OppStatus::Applied)).unwrap();
+    let again = w.digest.list_items(&ItemFilter { lane: Some(Lane::Opportunity), ..Default::default() }).unwrap();
+    assert_eq!(again.iter().find(|i| i.id == listed[0].id).unwrap().opp_status, Some(envoy_digest::OppStatus::Applied));
+}
+
+#[tokio::test]
+async fn the_schedule_writes_one_brief_a_day_and_gives_up_after_three_failures() {
+    let w = world();
+    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    let mut settings = w.digest.settings().unwrap();
+    settings.brief_time = "00:00".into();
+    w.digest.save_settings(&settings).unwrap();
+    w.fake.fail("/k.xml", 503);
+    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml"))).unwrap();
+
+    // Every source failing: no brief, and no request to the model.
+    let first = w.digest.run_if_due(&quiet).await;
+    assert!(matches!(first, Err(Error::Offline(_))), "{first:?}");
+    assert!(w.fake.seen("/v1/messages").is_empty());
+    assert!(w.digest.overview().unwrap().brief.is_none());
+    assert!(w.digest.status().last.unwrap().note.unwrap().contains("no brief was written"));
+    // The next attempt waits a quarter of an hour, and nothing else is due yet.
+    assert!(w.digest.run_if_due(&quiet).await.unwrap().is_none_or(|r| !r.brief_made));
+    assert!(w.digest.run_if_due(&quiet).await.unwrap().is_none());
+    assert_eq!(w.fake.seen("/k.xml").len(), 1);
+
+    // A run the owner asks for goes ahead whatever the schedule says.
+    w.fake.set("/k.xml", feed("K", 2, "https://k.example"));
+    let asked = w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
+    assert!(asked.brief_made);
+    assert!(w.digest.run_if_due(&quiet).await.unwrap().is_none(), "today has its brief");
+    assert_eq!(w.digest.list_briefs().unwrap().len(), 1);
+
+    // Another run cannot start while one holds the lock.
+    let held = std::fs::File::options().write(true).open(w.dir.path().join("envoy.lock")).unwrap();
+    held.try_lock().unwrap();
+    assert!(matches!(w.digest.run(RunWhat::Collect, &quiet).await, Err(Error::Busy)));
+    assert!(w.digest.run_if_due(&quiet).await.unwrap().is_none());
+    drop(held);
+    assert!(w.digest.run(RunWhat::Collect, &quiet).await.is_ok());
+}

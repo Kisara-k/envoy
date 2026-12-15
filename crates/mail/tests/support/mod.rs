@@ -301,7 +301,16 @@ fn gmail(
         }
         (Method::Get, ["threads"]) => {
             let label = param("labelIds");
-            let text = param("q").map(|q| q.to_lowercase());
+            // Search operators (in:, newer_than:, -category:) are Gmail's business; only plain words are matched here.
+            let text = param("q")
+                .map(|q| {
+                    q.split_whitespace()
+                        .filter(|w| !w.contains(':') && !w.starts_with('-'))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .to_lowercase()
+                })
+                .filter(|q| !q.is_empty());
             let mut found: Vec<&FakeThread> = state.threads[account]
                 .iter()
                 .filter(|t| label.as_deref().is_none_or(|l| t.has(l)))
