@@ -5,6 +5,7 @@
 //! history or media, or send anything but a text the owner typed.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use whatsapp_rust::features::PresencePolicy;
@@ -32,6 +33,9 @@ pub struct Link {
     shared: Arc<Mutex<Shared>>,
     bot: tokio::sync::Mutex<Option<BotHandle>>,
     changed: Changed,
+    /// While set, `send_text` refuses. Starts set, so a fault in reading the owner's setting sends
+    /// nothing.
+    read_only: AtomicBool,
 }
 
 fn set(
@@ -101,7 +105,17 @@ impl Link {
             shared: Arc::new(Mutex::new(Shared::default())),
             bot: tokio::sync::Mutex::new(None),
             changed: Arc::new(changed),
+            read_only: AtomicBool::new(true),
         }
+    }
+
+    /// Read-only mode: while on, nothing is sent to WhatsApp.
+    pub fn set_read_only(&self, on: bool) {
+        self.read_only.store(on, Ordering::SeqCst);
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.read_only.load(Ordering::SeqCst)
     }
 
     pub fn status(&self) -> Result<LinkStatus> {
@@ -257,6 +271,9 @@ impl Link {
 
     /// Sends a text the owner typed to a chat Envoy has messages from, and stores it.
     pub async fn send_text(&self, chat: &str, text: &str) -> Result<()> {
+        if self.read_only() {
+            return Err(Error::ReadOnly);
+        }
         let text = text.trim();
         if text.is_empty() {
             return Err(Error::Other("There is nothing to send".into()));

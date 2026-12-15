@@ -110,7 +110,7 @@ pub fn run() {
                 });
             }
             app.manage(chats.clone());
-            app.manage(link);
+            app.manage(link.clone());
             let digest = Arc::new(DigestService::open(envoy_digest::Config {
                 data_dir,
                 endpoints: envoy_digest::Endpoints::default(),
@@ -118,6 +118,10 @@ pub fn run() {
                 mail: mail.clone(),
                 whatsapp: chats,
             })?);
+            // Both start read-only; they open up only if the owner's saved setting says so.
+            let read_only = digest.settings().map_or(true, |s| s.read_only);
+            mail.set_read_only(read_only);
+            link.set_read_only(read_only);
             app.manage(mail);
             app.manage(digest.clone());
 

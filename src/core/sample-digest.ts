@@ -458,6 +458,7 @@ export function sampleDigest(): DigestApi {
     autostart: false,
     notify: true,
     keepDays: 60,
+    readOnly: true,
   };
   const keys = { anthropic: false, model: false, x: !empty, reddit: false };
   const status: RunStatus = {

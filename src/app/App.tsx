@@ -95,7 +95,7 @@ export function App() {
         return;
       }
       const thread = s.threads.find((t) => keyOf(t) === s.openKey);
-      if (!thread) return;
+      if (!thread || s.readOnly) return;
       const key = e.key.toLowerCase();
       if (key === "e" && s.view.label === "INBOX") void s.act(thread, "archive");
       else if (e.key === "Delete") void s.act(thread, "trash");

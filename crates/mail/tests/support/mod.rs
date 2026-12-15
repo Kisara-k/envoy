@@ -181,6 +181,8 @@ pub fn ready(fake: &FakeGoogle) -> (MailService, tempfile::TempDir, Arc<MemorySt
     let secrets = Arc::new(MemoryStore::default());
     let service = fake.service(dir.path(), secrets.clone());
     service.set_oauth_client(CLIENT_ID, Some("test-secret")).unwrap();
+    // The service starts read-only; most tests exercise the actions, so they open it up.
+    service.set_read_only(false);
     (service, dir, secrets)
 }
 

@@ -60,3 +60,35 @@ async fn actions_change_the_conversation_on_the_server() {
     let gone = service.modify_thread(ADA, "missing", Action::Star).await.unwrap_err();
     assert_eq!(gone.kind(), "not_found");
 }
+
+/// AC28: in read-only mode no action reaches Gmail, and the service starts that way.
+#[tokio::test]
+async fn read_only_mode_refuses_every_action_before_it_reaches_gmail() {
+    let fake = FakeGoogle::start();
+    fake.add_account(ADA, vec![FakeThread::simple("t1", 2_000, "Bob <bob@x.org>", "Lunch")]);
+    let (service, dir, secrets) = ready(&fake);
+    let fresh = fake.service(dir.path(), secrets);
+    assert!(fresh.read_only(), "a new service is read-only until told otherwise");
+
+    fake.connect(&service, ADA).await;
+    service.set_read_only(true);
+    let before = fake.lock().thread_mut(ADA, "t1").messages[0].labels.clone();
+    for action in [
+        Action::MarkRead,
+        Action::MarkUnread,
+        Action::Star,
+        Action::Unstar,
+        Action::Archive,
+        Action::MoveToInbox,
+        Action::Trash,
+    ] {
+        let err = service.modify_thread(ADA, "t1", action).await.unwrap_err();
+        assert_eq!(err.kind(), "read_only");
+    }
+    assert_eq!(fake.lock().count("POST /gmail"), 0, "nothing was sent to Gmail");
+    assert_eq!(fake.lock().thread_mut(ADA, "t1").messages[0].labels, before);
+
+    // Reading still works.
+    let page = service.list_threads(&View::inbox(), None).await.unwrap();
+    assert!(page.threads.iter().any(|t| t.id == "t1" && t.unread));
+}

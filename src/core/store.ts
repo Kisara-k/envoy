@@ -38,6 +38,8 @@ interface State {
   showRemote: boolean;
 
   signingIn: boolean;
+  /** Read-only mode: nothing in Gmail is changed. True until the saved setting says otherwise. */
+  readOnly: boolean;
   /** A short message about something that did not work, shown until dismissed. */
   notice: string | null;
 
@@ -114,12 +116,20 @@ export const useMail = create<State>((set, get) => {
     detailError: null,
     showRemote: false,
     signingIn: false,
+    readOnly: true,
     notice: null,
 
     async init() {
       try {
-        const [clientReady, accounts] = await Promise.all([api.clientReady(), api.listAccounts()]);
-        set({ clientReady, accounts, ready: true });
+        const [clientReady, accounts, readOnly] = await Promise.all([
+          api.clientReady(),
+          api.listAccounts(),
+          api.getSettings().then(
+            (s) => s.readOnly,
+            () => true,
+          ),
+        ]);
+        set({ clientReady, accounts, readOnly, ready: true });
         if (accounts.length > 0) await Promise.all([loadList(false), loadMailboxes()]);
         else set({ list: "ready" });
       } catch (e) {
@@ -161,7 +171,8 @@ export const useMail = create<State>((set, get) => {
         const detail = await api.getThread(thread.accountId, thread.id, false);
         if (get().openKey !== key) return;
         set({ detail });
-        if (thread.unread) void get().act(thread, "mark_read");
+        // Opening marks it read in Gmail, unless read-only mode is on.
+        if (thread.unread && !get().readOnly) void get().act(thread, "mark_read");
       } catch (e) {
         if (get().openKey === key) set({ detailError: messageOf(e) });
       }
@@ -183,6 +194,10 @@ export const useMail = create<State>((set, get) => {
     },
 
     async act(thread, action) {
+      if (get().readOnly) {
+        set({ notice: "Read-only mode is on, so Envoy does not change your mail. Turn it off in Settings" });
+        return;
+      }
       const key = keyOf(thread);
       const before = {
         threads: get().threads,

@@ -3,6 +3,7 @@ import { CircleCheck, UsersRound } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
 import type { Engine, KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
+import { useMail } from "../../core/store";
 import { messageOf } from "../../core/types";
 
 const ENGINES: [Engine, string, string][] = [
@@ -151,6 +152,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
       setSaved(next);
       setDraft(next);
       setDone(true);
+      useMail.setState({ readOnly: next.readOnly });
       void reload();
     } catch (err) {
       setError(messageOf(err));
@@ -170,7 +172,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
       </span>
     </label>
   );
-  const toggle = (key: "keepInTray" | "autostart" | "notify", label: string, text: string) => (
+  const toggle = (key: "keepInTray" | "autostart" | "notify" | "readOnly", label: string, text: string) => (
     <div className="toggle">
       <button
         className="switch"
@@ -198,6 +200,15 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
           </header>
 
           <form className="settings" onSubmit={(e) => void save(e)}>
+            <section className="brief-section">
+              <h3>Safety</h3>
+              {toggle(
+                "readOnly",
+                "Read-only mode",
+                "Envoy only reads. It does not mark mail as read, star, archive or delete it, and it does not send WhatsApp messages.",
+              )}
+            </section>
+
             <section className="brief-section">
               <h3>What you care about</h3>
               <p className="muted note">

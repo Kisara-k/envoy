@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Mailbox, ThreadPage, ThreadSummary } from "./types";
+import type { Settings } from "./digest-types";
+import type { Mailbox, ThreadDetail, ThreadPage, ThreadSummary } from "./types";
 
 vi.mock("./api", () => ({
   api: {
@@ -9,6 +10,7 @@ vi.mock("./api", () => ({
     listThreads: vi.fn(),
     getThread: vi.fn(),
     modifyThread: vi.fn(),
+    getSettings: vi.fn(),
   },
 }));
 
@@ -42,6 +44,10 @@ beforeEach(async () => {
     .mockReset()
     .mockResolvedValue(page([row("a"), row("b")], "next"));
   vi.mocked(api.modifyThread).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.getSettings)
+    .mockReset()
+    .mockResolvedValue({ readOnly: false } as Settings);
+  vi.mocked(api.getThread).mockReset();
   useMail.setState({ view: INBOX, threads: [], openKey: null, detail: null, notice: null, mailboxes: {} });
   await useMail.getState().init();
 });
@@ -96,5 +102,41 @@ describe("list", () => {
     expect(s.stale).toBe(true);
     expect(s.errors[0].accountId).toBe("ada@x.org");
     expect(s.threads).toHaveLength(1);
+  });
+});
+
+describe("read-only mode", () => {
+  const detail = { accountId: "ada@x.org", id: "a", messages: [] } as unknown as ThreadDetail;
+
+  it("is on when the setting says so, and then changes nothing in Gmail", async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({ readOnly: true } as Settings);
+    await useMail.getState().init();
+    expect(useMail.getState().readOnly).toBe(true);
+    const [a] = useMail.getState().threads;
+    await useMail.getState().act(a, "archive");
+    expect(api.modifyThread).not.toHaveBeenCalled();
+    expect(useMail.getState().threads.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(useMail.getState().notice).toMatch(/Read-only mode is on/);
+  });
+
+  it("opens an unread conversation without marking it read", async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({ readOnly: true } as Settings);
+    await useMail.getState().init();
+    vi.mocked(api.getThread).mockResolvedValue(detail);
+    await useMail.getState().open(useMail.getState().threads[0]);
+    expect(api.modifyThread).not.toHaveBeenCalled();
+    expect(useMail.getState().threads[0].unread).toBe(true);
+  });
+
+  it("stays on when the setting cannot be read", async () => {
+    vi.mocked(api.getSettings).mockRejectedValue(new Error("no settings"));
+    await useMail.getState().init();
+    expect(useMail.getState().readOnly).toBe(true);
+  });
+
+  it("marks read on open when it is off", async () => {
+    vi.mocked(api.getThread).mockResolvedValue(detail);
+    await useMail.getState().open(useMail.getState().threads[0]);
+    expect(api.modifyThread).toHaveBeenCalledWith("ada@x.org", "a", "mark_read");
   });
 });

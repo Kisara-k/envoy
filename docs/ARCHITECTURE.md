@@ -204,6 +204,7 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D8 | Three model engines behind `llm`; the Claude plan is used only through the owner's own Claude Code program, never by handling its sign-in; no shared model service across apps | accepted | 2026-12-15-model-engines-and-no-shared-service |
 | D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |
+| D9 | Read-only mode, on by default: `MailService` and `Link` each hold a flag that starts set and refuse changes while it is; the shell copies the `read_only` setting into both at start and on save, because neither crate can see the digest settings | accepted | 2026-12-15-read-only-mode |
 
 ## Risks and open questions
 - WhatsApp: the client is unofficial and against WhatsApp's terms; the account can be restricted, and a

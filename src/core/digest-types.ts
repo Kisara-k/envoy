@@ -185,6 +185,8 @@ export interface Settings {
   autostart: boolean;
   notify: boolean;
   keepDays: number;
+  /** Read-only mode: nothing changed in Gmail, nothing sent to WhatsApp. */
+  readOnly: boolean;
 }
 
 export interface KeyStatus {

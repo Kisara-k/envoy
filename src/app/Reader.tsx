@@ -80,7 +80,12 @@ export function Reader() {
             </span>
           )}
         </div>
-        {thread && (
+        {thread && s.readOnly && (
+          <span className="tag" data-tip="Envoy only reads your mail. Change this in Settings">
+            <span>Read-only</span>
+          </span>
+        )}
+        {thread && !s.readOnly && (
           <div className="reader-tools">
             {inInbox ? (
               <button

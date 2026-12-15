@@ -91,7 +91,15 @@ export type Action = "mark_read" | "mark_unread" | "star" | "unstar" | "archive"
 
 /** What a failed call rejects with. `kind` is stable; `message` is written for the owner. */
 export interface AppError {
-  kind: "needs_client" | "needs_sign_in" | "offline" | "rate_limited" | "not_found" | "cancelled" | "other";
+  kind:
+    | "needs_client"
+    | "needs_sign_in"
+    | "offline"
+    | "rate_limited"
+    | "not_found"
+    | "cancelled"
+    | "read_only"
+    | "other";
   message: string;
 }
 

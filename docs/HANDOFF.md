@@ -61,6 +61,10 @@ the first run against real services and a real phone.
 - Added model engines (Claude plan through Claude Code, OpenAI-compatible endpoint, Anthropic API);
   decided against a shared model service or library for now (history record).
 
+- Added read-only mode (R29, AC28), on by default: `MailService` and `Link` refuse every Gmail change and
+  WhatsApp send while it is on; the window hides the actions and the reply box. Verified by tests, on
+  sample data in a browser, and the switch seen on in the rebuilt release window.
+
 ## In progress
 - Nothing.
 
@@ -90,7 +94,7 @@ the first run against real services and a real phone.
 
 ## Run and verify
 Commands are listed under Commands in [../AGENTS.md](../AGENTS.md); they are not repeated here.
-Last verification run: 2026-12-15, `pnpm verify` (passed) and `pnpm app:build` (built).
+Last verification run: 2026-12-15, `pnpm verify` (passed) and `pnpm app:build` (built), after read-only mode.
 
 ## Gotchas
 - Futures returned by `MailService` and `DigestService` must stay `Send` (Tauri commands need it).

@@ -115,6 +115,7 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
   const inInbox = useMail((s) => s.view.label === "INBOX");
   const inBin = useMail((s) => s.view.label === "TRASH");
   const current = useMail((s) => s.openKey === keyOf(t));
+  const readOnly = useMail((s) => s.readOnly);
   const open = useMail((s) => s.open);
   const act = useMail((s) => s.act);
 
@@ -147,45 +148,47 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
         </span>
         {t.unread && <span className="sr-only">Unread</span>}
       </button>
-      <div className="row-actions">
-        <button
-          className="icon-btn"
-          aria-pressed={t.starred}
-          aria-label={t.starred ? "Remove star" : "Star"}
-          data-tip={t.starred ? "Remove star" : "Star"}
-          onClick={() => void act(t, t.starred ? "unstar" : "star")}
-        >
-          <Star size={16} />
-        </button>
-        <button
-          className="icon-btn"
-          aria-label={t.unread ? "Mark as read" : "Mark as unread"}
-          data-tip={t.unread ? "Mark as read" : "Mark as unread"}
-          onClick={() => void act(t, t.unread ? "mark_read" : "mark_unread")}
-        >
-          {t.unread ? <MailOpen size={16} /> : <Mail size={16} />}
-        </button>
-        {inInbox && (
+      {!readOnly && (
+        <div className="row-actions">
           <button
             className="icon-btn"
-            aria-label="Archive"
-            data-tip="Archive"
-            onClick={() => void act(t, "archive")}
+            aria-pressed={t.starred}
+            aria-label={t.starred ? "Remove star" : "Star"}
+            data-tip={t.starred ? "Remove star" : "Star"}
+            onClick={() => void act(t, t.starred ? "unstar" : "star")}
           >
-            <Archive size={16} />
+            <Star size={16} />
           </button>
-        )}
-        {!inBin && (
           <button
             className="icon-btn"
-            aria-label="Move to bin"
-            data-tip="Move to bin"
-            onClick={() => void act(t, "trash")}
+            aria-label={t.unread ? "Mark as read" : "Mark as unread"}
+            data-tip={t.unread ? "Mark as read" : "Mark as unread"}
+            onClick={() => void act(t, t.unread ? "mark_read" : "mark_unread")}
           >
-            <Trash2 size={16} />
+            {t.unread ? <MailOpen size={16} /> : <Mail size={16} />}
           </button>
-        )}
-      </div>
+          {inInbox && (
+            <button
+              className="icon-btn"
+              aria-label="Archive"
+              data-tip="Archive"
+              onClick={() => void act(t, "archive")}
+            >
+              <Archive size={16} />
+            </button>
+          )}
+          {!inBin && (
+            <button
+              className="icon-btn"
+              aria-label="Move to bin"
+              data-tip="Move to bin"
+              onClick={() => void act(t, "trash")}
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

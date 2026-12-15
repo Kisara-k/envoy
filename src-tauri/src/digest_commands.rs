@@ -104,9 +104,18 @@ pub fn get_settings(service: Service<'_>) -> Result<Settings> {
 }
 
 #[tauri::command]
-pub fn save_settings(app: AppHandle, service: Service<'_>, settings: Settings) -> Result<Settings> {
+pub fn save_settings(
+    app: AppHandle,
+    service: Service<'_>,
+    mail: State<'_, Arc<envoy_mail::MailService>>,
+    link: State<'_, Arc<envoy_whatsapp::Link>>,
+    settings: Settings,
+) -> Result<Settings> {
     service.save_settings(&settings)?;
     let saved = service.settings()?;
+    // Read-only mode is enforced by the mail service and the WhatsApp link themselves.
+    mail.set_read_only(saved.read_only);
+    link.set_read_only(saved.read_only);
     // Starting with Windows is the operating system's setting; keep it in step with ours.
     let launcher = app.autolaunch();
     let _ = if saved.autostart { launcher.enable() } else { launcher.disable() };

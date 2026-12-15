@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
+import { useMail } from "../../core/store";
 import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
@@ -215,6 +216,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const readOnly = useMail((s) => s.readOnly);
   const end = useRef<HTMLLIElement>(null);
   const load = () => api.whatsappMessages(chat).then(setMessages, say);
   useEffect(() => {
@@ -258,35 +260,43 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
           <li ref={end} className="end" aria-hidden="true" />
         </ol>
       )}
-      <form
-        className="reply"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <textarea
-          value={text}
-          rows={1}
-          disabled={!connected}
-          aria-label="Reply"
-          placeholder={connected ? "Write a reply" : "WhatsApp is reconnecting"}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+      {readOnly ? (
+        <p className="muted fine">
+          Read-only mode is on, so you cannot reply from Envoy. Turn it off in Settings to reply.
+        </p>
+      ) : (
+        <>
+          <form
+            className="reply"
+            onSubmit={(e) => {
               e.preventDefault();
               void send();
-            }
-          }}
-        />
-        <button className="btn primary" disabled={!connected || sending || !text.trim()}>
-          <Send size={15} />
-          {sending ? "Sending" : "Send"}
-        </button>
-      </form>
-      <p className="muted fine">
-        Sent from your WhatsApp account exactly as typed. Envoy never sends on its own.
-      </p>
+            }}
+          >
+            <textarea
+              value={text}
+              rows={1}
+              disabled={!connected}
+              aria-label="Reply"
+              placeholder={connected ? "Write a reply" : "WhatsApp is reconnecting"}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <button className="btn primary" disabled={!connected || sending || !text.trim()}>
+              <Send size={15} />
+              {sending ? "Sending" : "Send"}
+            </button>
+          </form>
+          <p className="muted fine">
+            Sent from your WhatsApp account exactly as typed. Envoy never sends on its own.
+          </p>
+        </>
+      )}
     </div>
   );
 }

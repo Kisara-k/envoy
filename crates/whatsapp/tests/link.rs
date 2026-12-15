@@ -1,4 +1,4 @@
-//! Needs the network and WhatsApp's servers, so it only runs when asked:
+//! The test that talks to WhatsApp needs the network, so it only runs when asked:
 //! `cargo test -p envoy-whatsapp --features link --test link -- --ignored`.
 #![cfg(feature = "link")]
 
@@ -30,4 +30,19 @@ async fn a_new_link_gets_a_code_to_scan_and_leaves_nothing_behind() {
     link.unlink().await.unwrap();
     assert_eq!(link.status().unwrap().state, LinkState::Off);
     assert!(!dir.path().join("whatsapp-session.db").exists());
+}
+
+/// AC28: a new link is read-only, and while it is, nothing is sent, whatever the chat.
+#[tokio::test]
+async fn read_only_mode_refuses_to_send() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(dir.path()).unwrap());
+    let link = Link::new(dir.path(), store, || {});
+    assert!(link.read_only(), "a new link is read-only until told otherwise");
+    let err = link.send_text("123@s.whatsapp.net", "hello").await.unwrap_err();
+    assert!(matches!(err, envoy_whatsapp::Error::ReadOnly), "{err}");
+
+    link.set_read_only(false);
+    let err = link.send_text("123@s.whatsapp.net", "hello").await.unwrap_err();
+    assert!(!matches!(err, envoy_whatsapp::Error::ReadOnly), "with it off, the usual checks apply: {err}");
 }

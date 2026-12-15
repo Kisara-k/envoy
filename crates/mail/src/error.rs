@@ -18,6 +18,8 @@ pub enum Error {
     NotFound,
     #[error("Sign-in was cancelled")]
     Cancelled,
+    #[error("Read-only mode is on, so Envoy does not change your mail. Turn it off in Settings")]
+    ReadOnly,
     /// The access token was rejected; the service refreshes it and retries once.
     #[error("Google rejected the access token")]
     Unauthorized,
@@ -34,6 +36,7 @@ impl Error {
             Error::RateLimited => "rate_limited",
             Error::NotFound => "not_found",
             Error::Cancelled => "cancelled",
+            Error::ReadOnly => "read_only",
             Error::Unauthorized | Error::Other(_) => "other",
         }
     }

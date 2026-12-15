@@ -10,6 +10,8 @@ pub enum Error {
     NotConnected,
     #[error("That chat is not known")]
     UnknownChat,
+    #[error("Read-only mode is on, so Envoy does not send messages. Turn it off in Settings")]
+    ReadOnly,
     #[error("{0}")]
     Other(String),
 }

@@ -18,6 +18,7 @@ written by strangers, gives collected text to a language model, and fetches web 
 - WhatsApp restricts or bans the owner's account because Envoy is an unofficial client.
 - Envoy sends a WhatsApp message the owner did not write, or shows the owner as online or as having read
   a message.
+- Envoy changes the owner's mail or sends a WhatsApp message while the owner wants it only to read.
 - The WhatsApp session keys are copied from the data folder: whoever has them can act as a linked device
   of the account until the owner removes that device on the phone.
 
@@ -25,6 +26,7 @@ written by strangers, gives collected text to a language model, and fetches web 
 | Area | Protection | Enforced by | Status |
 |---|---|---|---|
 | Credentials at rest | Refresh tokens and the OAuth client only in Windows Credential Manager; access tokens only in memory | `crates/mail/src/vault.rs`, `auth.rs` | verified: `cargo test -p envoy-mail --test accounts` scans the data folder for tokens |
+| Read-only mode | A setting, on by default and for older settings. While on, `MailService::modify_thread` and `Link::send_text` refuse before any request leaves; both start read-only and the shell opens them up only from the saved setting (at start and on save). The window also skips mark-read on open, hides mail actions, their keys and the reply box | `crates/mail/src/service.rs`, `crates/whatsapp/src/link.rs`, `src-tauri/src/lib.rs`, `digest_commands.rs::save_settings`, `src/core/store.ts` | verified: `cargo test -p envoy-mail --test actions`, `cargo test -p envoy-whatsapp --features link --test link`, `pnpm test` |
 | Permission | One scope, `gmail.modify`: no permanent deletion, no settings or filters | `GMAIL_SCOPE` in `crates/mail/src/model.rs` | verified in the same test |
 | Sign-in | PKCE (S256), random `state`, loopback listener on `127.0.0.1` at a random port; requests without the right `state` are ignored; five-minute limit | `auth.rs` | verified: `a_request_with_the_wrong_state_does_not_end_sign_in` |
 | Message HTML | Sanitized to an allow list (no scripts, handlers, forms, frames, `<style>`); only `http`, `https`, `mailto` URLs | `crates/mail/src/sanitize.rs` | verified: `cargo test -p envoy-mail sanitize` |
@@ -76,7 +78,8 @@ written by strangers, gives collected text to a language model, and fetches web 
 
 ## Permissions requested and why
 `https://www.googleapis.com/auth/gmail.modify`: read mail, change labels (read state, star, archive), move
-to the bin, and (not used yet) send. Google classes it as restricted; an app used only by its owner does
+to the bin, and (not used yet) send. Read-only mode keeps Envoy from using anything but reading; Google
+still grants the wider permission, so read-only mode is Envoy's own guard, not Google's. Google classes it as restricted; an app used only by its owner does
 not need Google's verification.
 
 ## How to re-check

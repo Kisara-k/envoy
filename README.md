@@ -57,6 +57,13 @@ The same operations work without the window:
 cargo run --release -p envoy-cli -- help
 ```
 
+## Read-only mode
+
+Envoy starts in **read-only mode**: it only reads. It does not mark mail as read, star, archive or delete
+it, and it does not send WhatsApp messages. The mail and WhatsApp parts of Envoy refuse those changes
+themselves, so the window cannot make them by mistake. Turn it off in **Settings**, under Safety, when you
+want Envoy to act on mail or to reply.
+
 ## WhatsApp
 
 Envoy can join your own WhatsApp account as a linked device, keep the text of messages that arrive from

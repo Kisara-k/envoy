@@ -115,6 +115,7 @@ as important with the reason; a group's small talk does not.
 | R26 | P2 | When a collection finds new important messages, the system must notify the owner (if notifications are on), naming how many and from whom, without message text | S12, S10 |
 | R28 | P1 | The owner must be able to choose how a model is reached: their Claude plan through the Claude Code program on this computer (the default, no key), an OpenAI-compatible endpoint such as OpenRouter or a local Ollama, or Anthropic's API with a key | S6 |
 | R27 | P3 | The owner must be able to read the stored messages of a WhatsApp chat and send a text reply to it. Envoy sends only what the owner typed and sent; nothing is sent by the model or on a schedule | S12 |
+| R29 | P1 | The system must have a read-only mode, on for a new install and for settings saved before it existed, that the owner can switch in Settings. While it is on, Envoy changes nothing in Gmail (no read state, star, archive or bin, including when a conversation is opened) and sends nothing to WhatsApp; the mail and WhatsApp services refuse such requests themselves, whatever the window asks, and the window hides the controls for them. Reading, judging and briefs are unaffected. R5 and R27 apply only while it is off | S2, S12 |
 | R18 | P2 | The owner must be able to edit the profile as plain text and to mark any entry saved, dismissed, more like this or less like this; marked examples must inform later judging, and a dismissed story must never appear in a brief | S9 |
 | R19 | P2 | Collecting and the daily brief must run on a schedule the owner sets while Envoy is in the notification area with its window closed, must catch up when the scheduled time was missed, must tell the owner when a new brief is ready, and must also be startable from a command line | S10 |
 | R20 | P3 | The owner must be able to browse and search all collected stories, filtered by lane, source and saved state, and to copy a brief as Markdown or JSON | S11 |
@@ -245,6 +246,14 @@ server" is a local fake of the outside service used by the tests.
 - [x] AC26 (R25, R27, N3, N4): The Inbox view at 900 x 600 and 1440 x 900 on sample data shows the rows,
   the reason, the filter, a WhatsApp chat with its reply box and the linking steps without clipped or
   overlapping content. Check: browser on sample data.
+
+- [x] AC28 (R29): A new mail service and a new WhatsApp link are read-only; while read-only, every mail
+  action is refused with kind `read_only` and the stand-in Google receives no change request, sending a
+  WhatsApp message is refused before any other check, settings without the field read as read-only, and
+  the window neither marks an opened conversation read nor changes anything while the setting is on or
+  unreadable. Check: `cargo test -p envoy-mail --test actions`, `cargo test -p envoy-whatsapp --features
+  link --test link`, `cargo test -p envoy-digest --lib model`, `pnpm test` (`store.test.ts`), and the
+  window on sample data (no mail action buttons, no reply box, the switch in Settings).
 
 ## Open questions
 - None.

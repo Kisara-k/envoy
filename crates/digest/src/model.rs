@@ -500,6 +500,9 @@ pub struct Settings {
     pub notify: bool,
     /// Days after which stories that were not kept are deleted.
     pub keep_days: u32,
+    /// Read-only mode: Envoy changes nothing in Gmail and sends nothing to WhatsApp. On unless the
+    /// owner turns it off.
+    pub read_only: bool,
 }
 
 impl Default for Settings {
@@ -518,6 +521,7 @@ impl Default for Settings {
             autostart: false,
             notify: true,
             keep_days: 60,
+            read_only: true,
         }
     }
 }
@@ -580,4 +584,19 @@ pub struct Overview {
 pub struct Trial {
     pub count: u32,
     pub titles: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Settings;
+
+    /// AC28: read-only mode is on for a new install and for settings saved before it existed.
+    #[test]
+    fn read_only_mode_is_on_unless_the_owner_turned_it_off() {
+        assert!(Settings::default().read_only);
+        let older: Settings = serde_json::from_str(r#"{"profile":"x","keepInTray":true}"#).unwrap();
+        assert!(older.read_only);
+        let off: Settings = serde_json::from_str(r#"{"readOnly":false}"#).unwrap();
+        assert!(!off.read_only);
+    }
 }

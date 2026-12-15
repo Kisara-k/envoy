@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures::StreamExt;
@@ -34,6 +35,9 @@ pub struct MailService {
     auth: Auth,
     gmail: Gmail,
     store: Store,
+    /// While set, nothing in the owner's mail is changed. Starts set, so a fault in reading the
+    /// owner's setting leaves mail untouched.
+    read_only: AtomicBool,
 }
 
 /// A list row as cached: the summary plus each message's date and labels, from which the date
@@ -91,7 +95,17 @@ impl MailService {
             gmail: Gmail::new(http.clone(), &config.endpoints.api_base),
             auth: Auth::new(http, config.endpoints, config.secrets),
             store: Store::open(&config.data_dir)?,
+            read_only: AtomicBool::new(true),
         })
+    }
+
+    /// Read-only mode: while on, `modify_thread` refuses before anything reaches Gmail.
+    pub fn set_read_only(&self, on: bool) {
+        self.read_only.store(on, Ordering::SeqCst);
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.read_only.load(Ordering::SeqCst)
     }
 
     // Accounts
@@ -349,6 +363,9 @@ impl MailService {
 
     /// Applies an action to every message of a conversation.
     pub async fn modify_thread(&self, account_id: &str, thread_id: &str, action: Action) -> Result<()> {
+        if self.read_only() {
+            return Err(Error::ReadOnly);
+        }
         let (add, remove): (&[&str], &[&str]) = match action {
             Action::MarkRead => (&[], &["UNREAD"]),
             Action::MarkUnread => (&["UNREAD"], &[]),
