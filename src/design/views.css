@@ -37,7 +37,8 @@
   background: var(--pressed);
 }
 .views button[aria-current="true"],
-.tabs button[aria-selected="true"] {
+.tabs button[aria-selected="true"],
+.tabs button[aria-checked="true"] {
   background: var(--accent-fill);
   border-color: var(--selected-line);
   color: var(--text);

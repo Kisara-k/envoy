@@ -2,11 +2,31 @@ import { useEffect, useState } from "react";
 import { CircleCheck, UsersRound } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
-import type { KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
+import type { Engine, KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
 import { messageOf } from "../../core/types";
 
+const ENGINES: [Engine, string, string][] = [
+  [
+    "claude",
+    "Claude plan",
+    "Runs Claude Code on this computer, signed in with your Claude subscription. No key, nothing billed per request; it counts against your plan's limits. Install Claude Code and sign in once by running claude in a terminal.",
+  ],
+  [
+    "compatible",
+    "OpenRouter or Ollama",
+    "Any OpenAI-compatible endpoint. OpenRouter: https://openrouter.ai/api/v1 with a key. Ollama on this computer: http://localhost:11434/v1 with no key, and nothing leaves the machine.",
+  ],
+  ["anthropic", "Anthropic API key", "Anthropic's API, billed per request to the key stored below."],
+];
+
 const KEYS: [KeyName, string, string, string][] = [
-  ["anthropic", "Anthropic API key", "Needed. Judges stories and writes the brief.", "sk-ant-..."],
+  ["anthropic", "Anthropic API key", "Only for the Anthropic API engine.", "sk-ant-..."],
+  [
+    "model",
+    "Endpoint key",
+    "Only for the OpenRouter or Ollama engine. A local Ollama needs none.",
+    "sk-or-...",
+  ],
   ["x", "X API bearer token", "Only for X sources. X bills you for each post read.", "Bearer token"],
   [
     "reddit",
@@ -108,6 +128,18 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
   if (!draft || !saved) return <div className="page" aria-busy="true" />;
   const set = <K extends keyof SettingsData>(key: K, value: SettingsData[K]) => {
     setDraft({ ...draft, [key]: value });
+    setDone(false);
+  };
+  // Model names belong to an engine: switching offers that engine's usual ones.
+  const choose = (engine: Engine) => {
+    if (engine === draft.engine) return;
+    const claude = engine !== "compatible";
+    setDraft({
+      ...draft,
+      engine,
+      judgeModel: claude ? "claude-haiku-5-5" : "",
+      briefModel: claude ? "claude-opus-5-5" : "",
+    });
     setDone(false);
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -219,8 +251,33 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
             </section>
 
             <section className="brief-section">
-              <h3>Models</h3>
+              <h3>Model</h3>
+              <div className="tabs" role="radiogroup" aria-label="Model engine">
+                {ENGINES.map(([engine, label]) => (
+                  <button
+                    key={engine}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.engine === engine}
+                    onClick={() => choose(engine)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted note">{ENGINES.find(([engine]) => engine === draft.engine)?.[2]}</p>
               <div className="field-row">
+                {draft.engine === "compatible" && (
+                  <label className="field model">
+                    Endpoint address
+                    <input
+                      value={draft.endpoint}
+                      spellCheck={false}
+                      placeholder="http://localhost:11434/v1"
+                      onChange={(e) => set("endpoint", e.target.value)}
+                    />
+                  </label>
+                )}
                 <label className="field model">
                   Judging
                   <input
@@ -239,8 +296,8 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
                 </label>
               </div>
               <p className="muted note">
-                Judging runs on every story, so a small model keeps the cost down. The brief is one request a
-                day.
+                Judging runs on every story, so a small model keeps it cheap and quick. The brief is one
+                request a day.
               </p>
             </section>
 

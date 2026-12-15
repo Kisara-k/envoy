@@ -44,6 +44,7 @@ written by strangers, gives collected text to a language model, and fetches web 
 | WhatsApp and the model | Chats are collected for judging only when the owner switched the source on, direct chats only unless groups are switched on; switching off deletes what was collected; links inside messages are never fetched | `crates/digest/src/sources/whatsapp.rs`, `service.rs` | verified: `cargo test -p envoy-digest --test messages` |
 | Unlinking | Removes the device from the account, deletes the session files and every stored message, and removes the source with what was collected | `Link::unlink`, `Store::clear` | verified in part: `cargo test -p envoy-whatsapp --features link --test link -- --ignored` (session file gone), `--test messages` (source and items gone) |
 | Notifications | Name who wrote, never what | `tell` in `src-tauri/src/lib.rs` | reported |
+| Claude plan | Envoy never sees or stores the plan's sign-in: it starts the installed Claude Code program, which holds its own credentials. The program gets no tools (`--tools ""`), no settings, skills or MCP servers, no saved session, an empty working folder, and `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` removed from its environment | `claude_code` in `crates/digest/src/llm.rs` | verified by one live request (the ignored test); the flags are read from `claude --help` 2.1.330 |
 | Removed accounts | Credential deleted, Google asked to revoke it, cached rows deleted with `secure_delete` | `service.rs`, `store.rs` | verified by test |
 
 ## Data flows and external services
@@ -56,7 +57,9 @@ written by strangers, gives collected text to a language model, and fetches web 
   owner's keys `oauth.reddit.com` and `api.x.com`. They receive ordinary requests with the user agent
   `envoy-digest`, and nothing about the owner.
 - The pages of stories shortlisted for a brief (at most 20 a day), fetched the same way.
-- Anthropic (`api.anthropic.com`), with the owner's key: the interest profile, titles of up to 20 stories
+- The model, reached the way the owner chose in Settings: Anthropic through the Claude Code program and
+  the owner's plan (the default), the endpoint the owner named (OpenRouter, or Ollama on this computer, in
+  which case nothing leaves it), or Anthropic's API with the owner's key. It receives: the interest profile, titles of up to 20 stories
   the owner marked, and for each story being judged its title, source name and up to 700 characters of
   text. For mail accounts switched on, that includes sender, subject and up to 1,500 characters of recent
   inbox messages, and with the WhatsApp source on, the name of each chat with news and its latest twelve
@@ -95,6 +98,12 @@ not need Google's verification.
 - The WhatsApp session keys are not in Credential Manager, because the client library keeps them in its
   own SQLite file. They rely on the Windows account, like WhatsApp Desktop's own files. Unlinking, or
   removing the device on the phone, ends what a copy could do.
+- With the Claude plan engine the prompt (profile, story text, message text when switched on) passes to
+  another program on the command line and standard input. Other programs of the same Windows user could
+  read a command line; accepted, as they could read the data folder too.
+- Anthropic's terms allow a plan's sign-in for ordinary individual use of Claude Code and ask developers
+  of products to use API keys. Envoy runs the unmodified program for its one owner. If Envoy were ever
+  given to others, they must use their own sign-in or a key, and heavy automated use can hit plan limits.
 - Prompt injection cannot be ruled out: a story can still talk the model into misjudging it or describing
   it wrongly. What it cannot do is add a link, make Envoy fetch an address, or act on mail.
 - The private-address check looks at the host as written; a public name that resolves to a private

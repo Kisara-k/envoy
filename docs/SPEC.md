@@ -113,6 +113,7 @@ as important with the reason; a group's small talk does not.
 | R24 | P2 | WhatsApp chats may be given to the language model only after the owner switches the WhatsApp source on, direct chats only unless groups are also switched on; each chat with new messages from others is judged like a mail conversation. Links inside messages are never fetched | S12 |
 | R25 | P2 | The system must show one Inbox of mail conversations and WhatsApp chats from the sources switched on, one row per conversation, each with the verdict (important or not) and its reason, filterable to important ones; the owner must be able to mark any row important or not important, which overrules the verdict and is shown to the model as an example | S12, S9 |
 | R26 | P2 | When a collection finds new important messages, the system must notify the owner (if notifications are on), naming how many and from whom, without message text | S12, S10 |
+| R28 | P1 | The owner must be able to choose how a model is reached: their Claude plan through the Claude Code program on this computer (the default, no key), an OpenAI-compatible endpoint such as OpenRouter or a local Ollama, or Anthropic's API with a key | S6 |
 | R27 | P3 | The owner must be able to read the stored messages of a WhatsApp chat and send a text reply to it. Envoy sends only what the owner typed and sent; nothing is sent by the model or on a schedule | S12 |
 | R18 | P2 | The owner must be able to edit the profile as plain text and to mark any entry saved, dismissed, more like this or less like this; marked examples must inform later judging, and a dismissed story must never appear in a brief | S9 |
 | R19 | P2 | Collecting and the daily brief must run on a schedule the owner sets while Envoy is in the notification area with its window closed, must catch up when the scheduled time was missed, must tell the owner when a new brief is ready, and must also be startable from a command line | S10 |
@@ -148,7 +149,6 @@ as important with the reason; a group's small talk does not.
   window links out to Gmail instead; see history).
 - The MCP server (planned); R11 only keeps the way open.
 - A weekly review, automatic discovery of new sources, and semantic (embedding) search: planned, not built.
-- Language models other than Anthropic's, including local ones.
 - WhatsApp media, voice messages, calls, status updates, message history from before linking, starting
   new chats, and more than one WhatsApp account.
 - Telegram, closed groups and anything else behind a login. YouTube channels and GitHub releases work as feeds.
@@ -241,6 +241,7 @@ server" is a local fake of the outside service used by the tests.
   once for notification; marking a row not important removes it from the important list, marking a low
   row important adds it, and both marks reach the next judging request as examples. Check:
   `cargo test -p envoy-digest --test messages`.
+- [x] AC27 (R28, R22): With the endpoint engine chosen, judging goes to that endpoint in the OpenAI shape with its own key and never to Anthropic; an endpoint without an address or model names cannot be saved; with the Claude plan engine one request is answered through the schema by the signed-in Claude Code program (`cargo test -p envoy-digest --test judge`, and by hand `cargo test -p envoy-digest --lib -- --ignored`).
 - [x] AC26 (R25, R27, N3, N4): The Inbox view at 900 x 600 and 1440 x 900 on sample data shows the rows,
   the reason, the filter, a WhatsApp chat with its reply box and the linking steps without clipped or
   overlapping content. Check: browser on sample data.

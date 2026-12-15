@@ -115,19 +115,64 @@ impl DigestService {
         for model in [&mut clean.judge_model, &mut clean.brief_model] {
             *model = model.trim().to_string();
         }
-        let defaults = Settings::default();
+        clean.endpoint = clean.endpoint.trim().trim_end_matches('/').to_string();
+        if clean.engine == Engine::Compatible {
+            let ok = url::Url::parse(&clean.endpoint).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
+            if !ok {
+                return Err(Error::Other("Give the address of the model endpoint, starting with http".into()));
+            }
+            if clean.judge_model.is_empty() || clean.brief_model.is_empty() {
+                return Err(Error::Other("Name the models the endpoint should use".into()));
+            }
+        }
+        let (judge, brief) = clean.engine.models();
         if clean.judge_model.is_empty() {
-            clean.judge_model = defaults.judge_model;
+            clean.judge_model = judge.into();
         }
         if clean.brief_model.is_empty() {
-            clean.brief_model = defaults.brief_model;
+            clean.brief_model = brief.into();
         }
         self.store.put("settings", &clean)
     }
 
+    /// The model client for the chosen engine, or what is still missing for it.
+    fn client(&self, settings: &Settings) -> Result<Client> {
+        match settings.engine {
+            Engine::Claude => self
+                .endpoints
+                .claude_program
+                .clone()
+                .or_else(llm::find_claude)
+                .map(|program| Client::ClaudeCode { program })
+                .ok_or_else(|| {
+                    Error::NeedsSetup(
+                        "Claude Code is not installed. Install it and sign in with your Claude plan, or choose another model engine in Settings".into(),
+                    )
+                }),
+            Engine::Compatible if settings.endpoint.is_empty() => {
+                Err(Error::NeedsSetup("Give the address of the model endpoint in Settings".into()))
+            }
+            Engine::Compatible => Ok(Client::compatible(
+                self.http.clone(),
+                &settings.endpoint,
+                self.secrets.get(KeyName::Model.entry())?,
+            )),
+            Engine::Anthropic => self
+                .secrets
+                .get(KeyName::Anthropic.entry())?
+                .map(|key| Client::anthropic(self.http.clone(), &self.endpoints.anthropic, key))
+                .ok_or(Error::NeedsKey),
+        }
+    }
+
     pub fn key_status(&self) -> Result<KeyStatus> {
         let has = |name: KeyName| self.secrets.get(name.entry()).map(|v| v.is_some());
-        Ok(KeyStatus { anthropic: has(KeyName::Anthropic)?, x: has(KeyName::X)?, reddit: has(KeyName::Reddit)? })
+        Ok(KeyStatus {
+            anthropic: has(KeyName::Anthropic)?,
+            model: has(KeyName::Model)?,
+            x: has(KeyName::X)?,
+            reddit: has(KeyName::Reddit)?,
+        })
     }
 
     /// Stores a key in the credential store, or removes it when `value` is empty.
@@ -386,6 +431,8 @@ impl DigestService {
             deadlines: self.store.deadlines(&day, &until)?,
             status: self.status(),
             keys: self.key_status()?,
+            engine: settings.engine,
+            model_ready: self.client(&settings).is_ok(),
             profile_set: !settings.profile.trim().is_empty(),
             sources_enabled: self.store.sources()?.iter().filter(|s| s.enabled).count() as u32,
             last_collect_ms: self.store.get("last_collect_ms")?,
@@ -520,8 +567,7 @@ impl DigestService {
         }
 
         // 2. Judge what is new, within the day's limit.
-        let key = self.secrets.get(KeyName::Anthropic.entry())?;
-        let client = key.map(|k| Client::new(self.http.clone(), &self.endpoints.anthropic, k));
+        let client = self.client(&settings);
         let mut usage: Usage = self.store.get("usage_pending")?.unwrap_or_default();
         if report.usage.x_posts > 0 {
             let charged = f64::from(report.usage.x_posts) * X_POST_USD;
@@ -531,8 +577,8 @@ impl DigestService {
             self.store.put("usage_pending", &usage)?;
         }
         match &client {
-            None => report.note = Some(Error::NeedsKey.to_string()),
-            Some(client) => {
+            Err(missing) => report.note = Some(missing.to_string()),
+            Ok(client) => {
                 let spent = self.judge_all(client, &settings, report, on).await;
                 let (spent, stopped) = match spent {
                     Ok(spent) => (spent, None),
@@ -540,11 +586,12 @@ impl DigestService {
                 };
                 usage.judge_in += spent.input;
                 usage.judge_out += spent.output;
-                usage.cost_usd += llm::cost(&settings.judge_model, spent);
-                usage.cost_unknown |= llm::price(&settings.judge_model).is_none();
+                let (cost, unknown) = client.cost(&settings.judge_model, spent);
+                usage.cost_usd += cost;
+                usage.cost_unknown |= unknown;
                 report.usage.judge_in = spent.input;
                 report.usage.judge_out = spent.output;
-                report.usage.cost_usd += llm::cost(&settings.judge_model, spent);
+                report.usage.cost_usd += cost;
                 self.store.put("usage_pending", &usage)?;
                 if let Some(e) = stopped {
                     report.note = Some(format!("Judging stopped: {e}"));
@@ -560,12 +607,12 @@ impl DigestService {
         if what == RunWhat::Brief {
             let day = today();
             let outcome = match &client {
-                None => Err(Error::NeedsKey),
+                Err(missing) => Err(Error::NeedsSetup(missing.to_string())),
                 // Every source failing means no network: a brief made now would be made of nothing.
-                Some(_) if report.sources_read > 0 && reached == 0 => {
+                Ok(_) if report.sources_read > 0 && reached == 0 => {
                     Err(Error::Offline("any source, so no brief was written".into()))
                 }
-                Some(client) => self.compose(client, &settings, &day, asked, usage, report, on).await,
+                Ok(client) => self.compose(client, &settings, &day, asked, usage, report, on).await,
             };
             match outcome {
                 Ok(()) => {
@@ -790,11 +837,12 @@ impl DigestService {
                 client.json(&settings.brief_model, "medium", &system, &brief::user(&offer), &brief::schema()).await?;
             usage.brief_in += spent.input;
             usage.brief_out += spent.output;
-            usage.cost_usd += llm::cost(&settings.brief_model, spent);
-            usage.cost_unknown |= llm::price(&settings.brief_model).is_none();
+            let (cost, unknown) = client.cost(&settings.brief_model, spent);
+            usage.cost_usd += cost;
+            usage.cost_unknown |= unknown;
             report.usage.brief_in = spent.input;
             report.usage.brief_out = spent.output;
-            report.usage.cost_usd += llm::cost(&settings.brief_model, spent);
+            report.usage.cost_usd += cost;
             brief::finish(&reply, &offer)
         };
         for (id, facts) in &composed.facts {

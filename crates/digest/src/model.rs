@@ -9,6 +9,8 @@ pub struct Endpoints {
     pub x_api: String,
     pub devpost: String,
     pub anthropic: String,
+    /// The Claude Code program. `None` looks for the installed one.
+    pub claude_program: Option<std::path::PathBuf>,
     /// Tests fetch from 127.0.0.1; real runs never fetch local or private addresses.
     pub allow_local: bool,
 }
@@ -22,6 +24,7 @@ impl Default for Endpoints {
             x_api: "https://api.x.com".into(),
             devpost: "https://devpost.com".into(),
             anthropic: "https://api.anthropic.com".into(),
+            claude_program: None,
             allow_local: false,
         }
     }
@@ -447,6 +450,29 @@ pub enum RunWhat {
     Brief,
 }
 
+/// How Envoy reaches a language model.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Engine {
+    /// The owner's Claude Code program, signed in with their Claude plan.
+    #[default]
+    Claude,
+    /// An OpenAI-compatible endpoint: OpenRouter, a local Ollama and the like.
+    Compatible,
+    /// Anthropic's API with an API key, billed per request.
+    Anthropic,
+}
+
+impl Engine {
+    /// The models used when the owner names none: (judging, writing the brief).
+    pub fn models(self) -> (&'static str, &'static str) {
+        match self {
+            Engine::Claude | Engine::Anthropic => ("claude-haiku-5-5", "claude-opus-5-5"),
+            Engine::Compatible => ("", ""),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -460,6 +486,10 @@ pub struct Settings {
     pub judge_limit: u32,
     /// Most X posts read in one day.
     pub x_daily_reads: u32,
+    pub engine: Engine,
+    /// Base address of the OpenAI-compatible endpoint, for example `https://openrouter.ai/api/v1` or
+    /// `http://localhost:11434/v1`. Used only by that engine.
+    pub endpoint: String,
     pub judge_model: String,
     pub brief_model: String,
     /// Keep running in the notification area when the window is closed.
@@ -480,6 +510,8 @@ impl Default for Settings {
             collect_every_min: 180,
             judge_limit: 300,
             x_daily_reads: 100,
+            engine: Engine::Claude,
+            endpoint: String::new(),
             judge_model: "claude-haiku-5-5".into(),
             brief_model: "claude-opus-5-5".into(),
             keep_in_tray: true,
@@ -494,6 +526,8 @@ impl Default for Settings {
 #[serde(rename_all = "camelCase")]
 pub struct KeyStatus {
     pub anthropic: bool,
+    /// The key for the OpenAI-compatible endpoint.
+    pub model: bool,
     pub x: bool,
     pub reddit: bool,
 }
@@ -503,6 +537,7 @@ pub struct KeyStatus {
 #[serde(rename_all = "snake_case")]
 pub enum KeyName {
     Anthropic,
+    Model,
     X,
     Reddit,
 }
@@ -511,6 +546,7 @@ impl KeyName {
     pub(crate) fn entry(self) -> &'static str {
         match self {
             KeyName::Anthropic => "anthropic-key",
+            KeyName::Model => "model-key",
             KeyName::X => "x-bearer",
             KeyName::Reddit => "reddit-client",
         }
@@ -528,6 +564,9 @@ pub struct Overview {
     pub deadlines: Vec<Item>,
     pub status: RunStatus,
     pub keys: KeyStatus,
+    pub engine: Engine,
+    /// Whether the chosen engine has what it needs to be tried: the program, the address or the key.
+    pub model_ready: bool,
     pub profile_set: bool,
     pub sources_enabled: u32,
     pub last_collect_ms: Option<i64>,

@@ -450,6 +450,8 @@ export function sampleDigest(): DigestApi {
     collectEveryMin: 180,
     judgeLimit: 300,
     xDailyReads: 100,
+    engine: "claude",
+    endpoint: "",
     judgeModel: "claude-haiku-5-5",
     briefModel: "claude-opus-5-5",
     keepInTray: true,
@@ -457,7 +459,7 @@ export function sampleDigest(): DigestApi {
     notify: true,
     keepDays: 60,
   };
-  const keys = { anthropic: !empty, x: !empty, reddit: false };
+  const keys = { anthropic: false, model: false, x: !empty, reddit: false };
   const status: RunStatus = {
     running: false,
     step: "",
@@ -585,10 +587,12 @@ export function sampleDigest(): DigestApi {
         }),
         status: { ...status },
         keys: { ...keys },
+        engine: settings.engine,
+        modelReady: !empty,
         profileSet: settings.profile.trim() !== "",
         sourcesEnabled: sources.filter((s) => s.enabled).length,
         lastCollectMs: empty ? null : now - HOUR,
-        waiting: keys.anthropic ? 0 : items.length,
+        waiting: empty ? items.length : 0,
       };
     },
     async listBriefs() {

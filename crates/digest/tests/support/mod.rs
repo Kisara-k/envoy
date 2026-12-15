@@ -129,6 +129,7 @@ impl Fake {
             x_api: self.base.clone(),
             devpost: self.base.clone(),
             anthropic: self.base.clone(),
+            claude_program: None,
             allow_local: true,
         }
     }
@@ -219,6 +220,9 @@ pub fn world() -> World {
         whatsapp: whatsapp.clone(),
     })
     .unwrap();
+    // Tests stand in for Anthropic's API; the default engine would start a program.
+    let settings = envoy_digest::Settings { engine: envoy_digest::Engine::Anthropic, ..Default::default() };
+    digest.save_settings(&settings).unwrap();
     World { fake, google, mail, digest, secrets, dir, whatsapp }
 }
 

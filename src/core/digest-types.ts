@@ -5,7 +5,9 @@ export type Lane = "knowledge" | "opportunity" | "mail" | "none";
 export type Mark = "none" | "saved" | "dismissed" | "more" | "less";
 export type OppStatus = "interested" | "applied" | "dismissed";
 export type RunWhat = "messages" | "collect" | "brief";
-export type KeyName = "anthropic" | "x" | "reddit";
+export type KeyName = "anthropic" | "model" | "x" | "reddit";
+/** How Envoy reaches a model: Claude Code on a Claude plan, an OpenAI-compatible endpoint, or Anthropic's API. */
+export type Engine = "claude" | "compatible" | "anthropic";
 
 export interface SourceConfig {
   target: string;
@@ -175,6 +177,8 @@ export interface Settings {
   collectEveryMin: number;
   judgeLimit: number;
   xDailyReads: number;
+  engine: Engine;
+  endpoint: string;
   judgeModel: string;
   briefModel: string;
   keepInTray: boolean;
@@ -185,6 +189,7 @@ export interface Settings {
 
 export interface KeyStatus {
   anthropic: boolean;
+  model: boolean;
   x: boolean;
   reddit: boolean;
 }
@@ -195,6 +200,8 @@ export interface Overview {
   deadlines: Item[];
   status: RunStatus;
   keys: KeyStatus;
+  engine: Engine;
+  modelReady: boolean;
   profileSet: boolean;
   sourcesEnabled: number;
   lastCollectMs: number | null;

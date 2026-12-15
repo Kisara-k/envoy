@@ -22,9 +22,18 @@ sample data at http://localhost:1440 (add `?empty` or `?trouble` for the first-r
 
 ## First brief
 
-1. In **Settings**, store an Anthropic API key (create one at https://console.anthropic.com/). It is kept
-   in Windows Credential Manager. Judging uses a small model and the brief one request to a strong one;
-   the limits in Settings bound what a day can cost, and each brief shows what it cost.
+1. In **Settings**, under Model, choose how Envoy reaches a model:
+   - **Claude plan** (the default): Envoy runs Claude Code on this computer, signed in with your Claude
+     subscription. Install [Claude Code](https://code.claude.com/docs/en/setup), run `claude` once in a
+     terminal and sign in. No key is stored and nothing is billed per request; requests count against
+     your plan's limits.
+   - **OpenRouter or Ollama**: any OpenAI-compatible endpoint. Give the address
+     (`https://openrouter.ai/api/v1`, or `http://localhost:11434/v1` for Ollama on this computer), the
+     model names, and for OpenRouter a key. With Ollama nothing leaves the computer.
+   - **Anthropic API key**: billed per request; the key is kept in Windows Credential Manager.
+
+   Judging uses a small model and the brief one request to a strong one; the limits in Settings bound
+   what a day can use.
 2. In **Settings**, describe what you care about in a few lines. This decides what reaches you.
 3. In **Sources**, add the suggested sources, then your own: any RSS or Atom feed, a page to watch for
    new text (an events or announcements page), Hacker News or Devpost searches.

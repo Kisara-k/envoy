@@ -19,7 +19,7 @@ Usage: envoy-cli [--dev] <command>
   sources           List sources and how their last collection went
   starters          Add the starter sources that are not there yet
   profile <file>    Set the interest profile from a text file
-  key <name> <VAR>  Store a key (anthropic, x, reddit) read from the environment variable VAR
+  key <name> <VAR>  Store a key (anthropic, model, x, reddit) read from the environment variable VAR
 
   --dev             Use the development data and credentials instead of the real ones
   ENVOY_HOME        Environment variable: use this folder for data
@@ -37,7 +37,7 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
         ["status"] => {
             let overview = service.overview()?;
             let yes = |b: bool| if b { "set" } else { "not set" };
-            println!("Anthropic key: {}", yes(overview.keys.anthropic));
+            println!("Model ({:?}): {}", overview.engine, yes(overview.model_ready));
             println!("X key: {}   Reddit key: {}", yes(overview.keys.x), yes(overview.keys.reddit));
             println!("Profile: {}", if overview.profile_set { "written" } else { "not written" });
             println!("Sources switched on: {}", overview.sources_enabled);
@@ -115,9 +115,10 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
         ["key", name, var] => {
             let key = match *name {
                 "anthropic" => KeyName::Anthropic,
+                "model" => KeyName::Model,
                 "x" => KeyName::X,
                 "reddit" => KeyName::Reddit,
-                _ => return Err("The key is one of: anthropic, x, reddit".into()),
+                _ => return Err("The key is one of: anthropic, model, x, reddit".into()),
             };
             let value = std::env::var(var).map_err(|_| format!("The environment variable {var} is not set"))?;
             service.set_key(key, &value)?;

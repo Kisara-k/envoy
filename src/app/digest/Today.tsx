@@ -73,9 +73,9 @@ function Setup() {
   const show = useDigest((s) => s.show);
   const steps: [boolean, string, string, () => void, string][] = [
     [
-      overview.keys.anthropic,
-      "Add an Anthropic API key",
-      "Envoy uses Claude to judge stories and write the brief.",
+      overview.modelReady,
+      "Choose how Envoy reaches a model",
+      "Your Claude plan through Claude Code, OpenRouter, a local Ollama, or an API key.",
       () => show("settings"),
       "Open Settings",
     ],
@@ -136,7 +136,7 @@ export function Today() {
 
   const brief = older ?? overview.brief;
   const showingToday = !older && overview.isToday;
-  const ready = overview.keys.anthropic && overview.sourcesEnabled > 0;
+  const ready = overview.modelReady && overview.sourcesEnabled > 0;
   const total = brief ? brief.knowledge.length + brief.opportunities.length + brief.mail.length : 0;
   const last = run.last;
 

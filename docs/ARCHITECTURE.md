@@ -44,7 +44,7 @@ is fetched, stored, shown and linked.
 | `sources` | One collector per source kind behind `collect(source) -> Vec<Found>`: `feed` (RSS/Atom), `hn`, `reddit`, `x`, `devpost`, `page`, `mail`, `whatsapp`. The only modules that know a source's wire format | `crates/digest/src/sources/` |
 | `text` | HTML to text, link canonicalizing, title similarity, safe page fetch (size, time and host limits) | `crates/digest/src/text.rs` |
 | `store` | SQLite `envoy.db`: sources, items, briefs, settings | `crates/digest/src/store.rs` |
-| `llm` | `Client::json(model, effort, system, user, schema) -> value + tokens` over Anthropic's Messages API with structured output, and the price table. The only module that knows a model provider | `crates/digest/src/llm.rs` |
+| `llm` | `Client::json(model, effort, system, user, schema) -> value + tokens`, with three ways to reach a model chosen by the `engine` setting: the installed Claude Code program run once per request (`claude -p`, no tools, no settings, API keys removed from its environment, so the owner's plan answers), an OpenAI-compatible `chat/completions` endpoint (OpenRouter, Ollama), or Anthropic's Messages API. All ask for JSON by schema. The only module that knows how a model is reached | `crates/digest/src/llm.rs` |
 | `judge` | Prompt, schema and batching for judging stories; turns replies into verdicts | `crates/digest/src/judge.rs` |
 | `brief` | Shortlisting, page reading for the shortlist, the compose prompt and schema, enforcing limits, Markdown | `crates/digest/src/brief.rs` |
 | `schedule` | Pure decision: what is due given the schedule, the clock and the last runs | `crates/digest/src/schedule.rs` |
@@ -119,7 +119,7 @@ groups)`, `tidy`, `clear`.
 - Nothing in `envoy.db` is a credential. Items from mail hold mail text (see [security.md](security.md));
   `forget_account` deletes them with `secure_delete` on.
 - Secrets in Credential Manager under service `envoy` (`envoy-dev` in debug builds): the OAuth client, one
-  refresh token per account, `anthropic-key`, `x-bearer`, `reddit-client` (id and secret).
+  refresh token per account, `anthropic-key`, `model-key` (the endpoint's), `x-bearer`, `reddit-client` (id and secret).
 - Same-story merging happens when an item is stored: same `canon_url` (scheme, `www.`, tracking
   parameters and fragment removed), else a title of at least four words whose word set is at least 0.7
   alike (shared words over all words) to a story found in the last three days. Mail and watched pages are
@@ -201,6 +201,7 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D3 | No local mail replica: fetch on demand, cache by history id | accepted | 2026-12-10-cache-by-history-id |
 | D4 | The mail client becomes the digest app Envoy; mail is one source; writing mail is dropped | accepted | 2026-12-15-mail-client-becomes-digest-app |
 | D5 | A fixed pipeline with two model steps and no tools for the model, instead of an agent that browses; collected items are kept in an own store | accepted | 2026-12-15-fixed-pipeline-with-two-model-steps |
+| D8 | Three model engines behind `llm`; the Claude plan is used only through the owner's own Claude Code program, never by handling its sign-in; no shared model service across apps | accepted | 2026-12-15-model-engines-and-no-shared-service |
 | D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |
 

@@ -17,6 +17,7 @@ mod text;
 
 pub use brief::markdown;
 pub use error::{Error, Result};
+pub use llm::find_claude;
 pub use model::*;
 pub use service::{Config, DigestService};
 

@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-15
 branch: main
-history: [2026-12-15-mail-client-becomes-digest-app, 2026-12-15-fixed-pipeline-with-two-model-steps, 2026-12-15-social-sources-through-official-apis, 2026-12-15-whatsapp-as-a-linked-device]
+history: [2026-12-15-mail-client-becomes-digest-app, 2026-12-15-fixed-pipeline-with-two-model-steps, 2026-12-15-social-sources-through-official-apis, 2026-12-15-whatsapp-as-a-linked-device, 2026-12-15-model-engines-and-no-shared-service]
 plan: docs/PLAN.md
 ---
 
@@ -20,7 +20,7 @@ the first run against real services and a real phone.
 ## Constraints
 - Requirements and criteria are in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Tests never call Google, a source or a model. Real use needs things only the owner can supply: an
-  Anthropic API key, optionally X and Reddit keys, and for mail a Google Cloud OAuth client.
+  model engine (default: Claude Code signed in with the owner's plan; no key), optionally X and Reddit keys, and for mail a Google Cloud OAuth client.
 - A real model request costs the owner money: ask before making one.
 - WhatsApp is an unofficial client against WhatsApp's terms. Only the owner links an account (it needs
   their phone). Never add automatic sending, presence or read receipts.
@@ -58,6 +58,9 @@ the first run against real services and a real phone.
   Inbox view with importance marks and chat replies, a run that looks at chats as they arrive, and
   `rusqlite` 0.43 everywhere.
 
+- Added model engines (Claude plan through Claude Code, OpenAI-compatible endpoint, Anthropic API);
+  decided against a shared model service or library for now (history record).
+
 ## In progress
 - Nothing.
 
@@ -65,7 +68,8 @@ the first run against real services and a real phone.
 - Branch `main`, no remote. Clean apart from the excluded `docs_temp/`.
 
 ## Next steps
-1. Owner: store an Anthropic key and write the profile in Settings (README "First brief"), add the
+1. Owner: check Claude Code is signed in (the default engine; the owner wants plan usage, not an API
+   key), write the profile in Settings (README "First brief"), add the
    suggested sources, write the first brief. Then judge AC22 and tune the prompts in
    `crates/digest/src/judge.rs` and `brief.rs` from what the brief gets wrong.
 2. In the real window: check tray, close-to-tray, the notification and autostart; do the keyboard pass
@@ -103,4 +107,5 @@ Last verification run: 2026-12-15, `pnpm verify` (passed) and `pnpm app:build` (
 - Newer browsers return a promise from `scrollIntoView`; an effect that returns it crashes React on
   unmount. Wrap such calls in braces.
 - The link test needs the network and is `#[ignore]`: run it with `--features link -- --ignored`.
+- `claude -p` needs `--tools ""` for no tools; `--bare` would skip the plan sign-in and need an API key.
 - The arXiv feed is empty for part of each day; "ok, 0 stories" is not a fault.

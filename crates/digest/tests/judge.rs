@@ -2,7 +2,7 @@
 
 mod support;
 
-use envoy_digest::{ItemFilter, KeyName, Lane, Mark, RunWhat, SourceKind};
+use envoy_digest::{Engine, ItemFilter, KeyName, Lane, Mark, RunWhat, SourceKind};
 use serde_json::{Value, json};
 use support::{carried, default_model, folder_holds, is_judging, quiet, rss, source, world};
 
@@ -165,4 +165,41 @@ async fn a_story_the_model_declines_is_set_aside_and_the_rest_are_judged() {
     let stopped = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert!(stopped.note.unwrap().contains("rejected the API key"));
     assert_eq!(w.digest.overview().unwrap().waiting, 1);
+}
+
+#[tokio::test]
+async fn the_engine_decides_where_judging_goes_and_what_is_missing() {
+    let w = world();
+    w.fake.set("/f.xml", feed(2));
+    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml"))).unwrap();
+
+    // An endpoint needs an address and model names before it can be saved.
+    let mut settings = w.digest.settings().unwrap();
+    settings.engine = Engine::Compatible;
+    assert!(w.digest.save_settings(&settings).is_err());
+    settings.endpoint = format!("{}/", w.fake.url("/v1"));
+    settings.judge_model = "qwen3:8b".into();
+    settings.brief_model = "qwen3:8b".into();
+    w.digest.save_settings(&settings).unwrap();
+    assert!(w.digest.overview().unwrap().model_ready);
+
+    // The endpoint is asked in the OpenAI shape, with its own key and never Anthropic's.
+    w.digest.set_key(KeyName::Anthropic, "sk-ant-not-for-this").unwrap();
+    w.digest.set_key(KeyName::Model, "endpoint-key-789").unwrap();
+    let answer = json!({ "choices": [{ "finish_reason": "stop", "message": { "content": "{\"verdicts\":[]}" } }] });
+    w.fake.set("/v1/chat/completions", answer.to_string());
+    w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
+    let asked = w.fake.seen("/v1/chat/completions");
+    assert!(!asked.is_empty());
+    assert!(asked.iter().all(|s| s.body.contains("json_schema") && s.body.contains("qwen3:8b")));
+    assert!(w.fake.seen("/v1/messages").is_empty());
+    assert!(!folder_holds(w.dir.path(), "endpoint-key-789"));
+
+    // The Claude plan engine reports a missing program instead of asking for a key.
+    settings.engine = Engine::Claude;
+    w.digest.save_settings(&settings).unwrap();
+    if envoy_digest::find_claude().is_none() {
+        let overview = w.digest.overview().unwrap();
+        assert!(!overview.model_ready);
+    }
 }
