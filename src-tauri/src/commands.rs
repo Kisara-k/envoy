@@ -38,8 +38,12 @@ pub fn list_accounts(service: Service<'_>) -> Result<Vec<Account>> {
 }
 
 #[tauri::command]
-pub async fn remove_account(service: Service<'_>, account: String) -> Result<()> {
-    service.remove_account(&account).await
+pub async fn remove_account(
+    digest: State<'_, Arc<envoy_digest::DigestService>>,
+    account: String,
+) -> std::result::Result<(), envoy_digest::Error> {
+    // Through the digest service, so that what was collected from the account goes with it.
+    digest.forget_account(&account).await
 }
 
 #[tauri::command]

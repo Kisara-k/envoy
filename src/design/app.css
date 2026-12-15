@@ -250,7 +250,7 @@ ul {
   align-items: center;
   gap: 10px;
   flex: none;
-  width: calc(224px - 13px);
+  padding-right: 6px;
 }
 .brand-icon {
   display: grid;
@@ -1138,9 +1138,6 @@ ul {
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: 208px minmax(0, 1fr);
-  }
-  .brand {
-    width: calc(208px - 13px);
   }
   .layout[data-open="true"] .list,
   .layout[data-open="false"] .reader {

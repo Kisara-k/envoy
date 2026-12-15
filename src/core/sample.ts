@@ -4,7 +4,7 @@
 import type {
   Account,
   Action,
-  Api,
+  MailApi,
   Mailbox,
   Message,
   ThreadDetail,
@@ -125,7 +125,7 @@ function build(accounts: Account[]): Stored[] {
   return out;
 }
 
-export function sampleApi(): Api {
+export function sampleApi(): MailApi {
   const params = new URLSearchParams(window.location.search);
   const empty = params.has("empty");
   const trouble = params.has("trouble");

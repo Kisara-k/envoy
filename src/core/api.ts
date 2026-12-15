@@ -1,5 +1,8 @@
-// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs; change both together.
+// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs and
+// src-tauri/src/digest_commands.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { RunStatus } from "./digest-types";
 import type { Api } from "./types";
 
 const tauri: Api = {
@@ -14,25 +17,44 @@ const tauri: Api = {
   getThread: (account, thread, showRemote) => invoke("get_thread", { account, thread, showRemote }),
   modifyThread: (account, thread, action) => invoke("modify_thread", { account, thread, action }),
   openLink: (url) => invoke("open_link", { url }),
+
+  overview: () => invoke("overview"),
+  listBriefs: () => invoke("list_briefs"),
+  getBrief: (id) => invoke("get_brief", { id }),
+  briefMarkdown: (id) => invoke("brief_markdown", { id }),
+  runNow: (what) => invoke("run_now", { what }),
+  runStatus: () => invoke("run_status"),
+  listItems: (filter) => invoke("list_items", { filter }),
+  markItem: (id, mark) => invoke("mark_item", { id, mark }),
+  setOpportunityStatus: (id, status) => invoke("set_opportunity_status", { id, status }),
+  listSources: () => invoke("list_sources"),
+  starterSources: () => invoke("starter_sources"),
+  saveSource: (source) => invoke("save_source", { source }),
+  deleteSource: (id) => invoke("delete_source", { id }),
+  trySource: (source) => invoke("try_source", { source }),
+  getSettings: () => invoke("get_settings"),
+  saveSettings: (settings) => invoke("save_settings", { settings }),
+  keyStatus: () => invoke("key_status"),
+  setKey: (name, value) => invoke("set_key", { name, value }),
+  onRun: (listener) => listen<RunStatus>("envoy://run", (event) => listener(event.payload)),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 // Outside the shell (the dev server opened in a browser) the page runs on sample data, so the
-// interface can be worked on and checked without Google. The sample is left out of release builds.
+// interface can be worked on and checked without Google or a model. The sample is left out of
+// release builds.
 const backend: Promise<Api> =
-  inTauri || !import.meta.env.DEV ? Promise.resolve(tauri) : import("./sample").then((m) => m.sampleApi());
+  inTauri || !import.meta.env.DEV
+    ? Promise.resolve(tauri)
+    : Promise.all([import("./sample"), import("./sample-digest")]).then(([mail, digest]) => ({
+        ...mail.sampleApi(),
+        ...digest.sampleDigest(),
+      }));
 
-export const api: Api = {
-  clientReady: () => backend.then((b) => b.clientReady()),
-  setClient: (...a) => backend.then((b) => b.setClient(...a)),
-  signIn: (...a) => backend.then((b) => b.signIn(...a)),
-  cancelSignIn: () => backend.then((b) => b.cancelSignIn()),
-  listAccounts: () => backend.then((b) => b.listAccounts()),
-  removeAccount: (...a) => backend.then((b) => b.removeAccount(...a)),
-  mailbox: (...a) => backend.then((b) => b.mailbox(...a)),
-  listThreads: (...a) => backend.then((b) => b.listThreads(...a)),
-  getThread: (...a) => backend.then((b) => b.getThread(...a)),
-  modifyThread: (...a) => backend.then((b) => b.modifyThread(...a)),
-  openLink: (...a) => backend.then((b) => b.openLink(...a)),
-};
+export const api = new Proxy({} as Api, {
+  get:
+    (_, name: keyof Api) =>
+    (...args: unknown[]) =>
+      backend.then((b) => (b[name] as (...a: unknown[]) => unknown)(...args)),
+});

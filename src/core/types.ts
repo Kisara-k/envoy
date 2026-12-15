@@ -1,3 +1,5 @@
+import type { DigestApi } from "./digest-types";
+
 // Mirrors crates/mail/src/model.rs. Change both together.
 
 export interface Account {
@@ -98,7 +100,7 @@ export function messageOf(error: unknown): string {
   return String(error);
 }
 
-export interface Api {
+export interface MailApi {
   clientReady(): Promise<boolean>;
   setClient(text: string, secret: string | null): Promise<void>;
   signIn(hint: string | null): Promise<Account>;
@@ -111,3 +113,5 @@ export interface Api {
   modifyThread(account: string, thread: string, action: Action): Promise<void>;
   openLink(url: string): Promise<void>;
 }
+
+export type Api = MailApi & DigestApi;

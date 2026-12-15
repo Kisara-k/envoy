@@ -1,0 +1,198 @@
+// Mirrors crates/digest/src/model.rs by hand; change both together.
+
+export type SourceKind = "feed" | "hacker_news" | "reddit" | "x" | "devpost" | "page" | "mail";
+export type Lane = "knowledge" | "opportunity" | "mail" | "none";
+export type Mark = "none" | "saved" | "dismissed" | "more" | "less";
+export type OppStatus = "interested" | "applied" | "dismissed";
+export type RunWhat = "collect" | "brief";
+export type KeyName = "anthropic" | "x" | "reddit";
+
+export interface SourceConfig {
+  target: string;
+  minPoints?: number | null;
+  limit?: number | null;
+  query?: string | null;
+}
+
+export interface Source {
+  /** 0 for a source that is not stored yet. */
+  id: number;
+  kind: SourceKind;
+  name: string;
+  config: SourceConfig;
+  laneHint: Lane | null;
+  enabled: boolean;
+  everyMin: number;
+  lastRunMs: number | null;
+  lastOkMs: number | null;
+  lastError: string | null;
+  itemCount: number;
+}
+
+export interface Opportunity {
+  organizer: string;
+  /** YYYY-MM-DD */
+  deadline: string | null;
+  eligibility: string;
+  mode: string;
+  cost: string;
+  team: string;
+  prize: string;
+  /** True when the deadline was found on the opportunity's own page. */
+  checked: boolean;
+}
+
+export interface Item {
+  id: number;
+  sourceId: number;
+  sourceName: string;
+  sourceKind: SourceKind;
+  url: string | null;
+  discussion: string | null;
+  title: string;
+  author: string;
+  excerpt: string;
+  publishedMs: number | null;
+  foundMs: number;
+  signals: string;
+  coverage: number;
+  lane: Lane | null;
+  score: number | null;
+  summary: string;
+  why: string;
+  tags: string[];
+  opportunity: Opportunity | null;
+  mark: Mark;
+  oppStatus: OppStatus | null;
+  briefId: number | null;
+  mail: { accountId: string; threadId: string } | null;
+}
+
+export interface ItemFilter {
+  lane?: Lane | null;
+  sourceId?: number | null;
+  mark?: Mark | null;
+  query?: string | null;
+  relevantOnly?: boolean;
+  limit?: number | null;
+  offset?: number | null;
+}
+
+export interface Entry {
+  itemId: number;
+  title: string;
+  blurb: string;
+  why: string;
+  action: string;
+  url: string | null;
+  sourceName: string;
+  item: Item | null;
+}
+
+export interface Usage {
+  judgeIn: number;
+  judgeOut: number;
+  briefIn: number;
+  briefOut: number;
+  xPosts: number;
+  costUnknown: boolean;
+  costUsd: number;
+}
+
+export interface Brief {
+  id: number;
+  day: string;
+  createdMs: number;
+  headline: string;
+  knowledge: Entry[];
+  opportunities: Entry[];
+  mail: Entry[];
+  usage: Usage;
+}
+
+export interface BriefRef {
+  id: number;
+  day: string;
+  headline: string;
+  entries: number;
+}
+
+export interface RunReport {
+  startedMs: number;
+  finishedMs: number;
+  sourcesRead: number;
+  newItems: number;
+  judged: number;
+  briefMade: boolean;
+  errors: { source: string; message: string }[];
+  note: string | null;
+  usage: Usage;
+}
+
+export interface RunStatus {
+  running: boolean;
+  step: string;
+  detail: string;
+  last: RunReport | null;
+}
+
+export interface Settings {
+  profile: string;
+  briefTime: string;
+  collectEveryMin: number;
+  judgeLimit: number;
+  xDailyReads: number;
+  judgeModel: string;
+  briefModel: string;
+  keepInTray: boolean;
+  autostart: boolean;
+  notify: boolean;
+  keepDays: number;
+}
+
+export interface KeyStatus {
+  anthropic: boolean;
+  x: boolean;
+  reddit: boolean;
+}
+
+export interface Overview {
+  brief: Brief | null;
+  isToday: boolean;
+  deadlines: Item[];
+  status: RunStatus;
+  keys: KeyStatus;
+  profileSet: boolean;
+  sourcesEnabled: number;
+  lastCollectMs: number | null;
+  waiting: number;
+}
+
+export interface Trial {
+  count: number;
+  titles: string[];
+}
+
+/** Mirrors src-tauri/src/digest_commands.rs. */
+export interface DigestApi {
+  overview(): Promise<Overview>;
+  listBriefs(): Promise<BriefRef[]>;
+  getBrief(id: number): Promise<Brief>;
+  briefMarkdown(id: number): Promise<string>;
+  runNow(what: RunWhat): Promise<RunReport>;
+  runStatus(): Promise<RunStatus>;
+  listItems(filter: ItemFilter): Promise<Item[]>;
+  markItem(id: number, mark: Mark): Promise<void>;
+  setOpportunityStatus(id: number, status: OppStatus | null): Promise<void>;
+  listSources(): Promise<Source[]>;
+  starterSources(): Promise<Source[]>;
+  saveSource(source: Source): Promise<Source>;
+  deleteSource(id: number): Promise<void>;
+  trySource(source: Source): Promise<Trial>;
+  getSettings(): Promise<Settings>;
+  saveSettings(settings: Settings): Promise<Settings>;
+  keyStatus(): Promise<KeyStatus>;
+  setKey(name: KeyName, value: string): Promise<void>;
+  /** Calls back with the progress of runs, whoever started them. Returns how to stop listening. */
+  onRun(listener: (status: RunStatus) => void): Promise<() => void>;
+}

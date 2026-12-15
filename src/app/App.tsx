@@ -1,5 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, Mail, RefreshCw, Search, UsersRound, X } from "lucide-react";
+import {
+  CircleAlert,
+  LibraryBig,
+  Mail,
+  Newspaper,
+  Radar,
+  RefreshCw,
+  Rss,
+  Search,
+  Settings as Cog,
+  Target,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { useDigest, type ViewName } from "../core/digest";
+import { Library } from "./digest/Library";
+import { Opportunities } from "./digest/Opportunities";
+import { Settings } from "./digest/Settings";
+import { Sources } from "./digest/Sources";
+import { Today } from "./digest/Today";
 import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
 import { installTips } from "../design/tips";
@@ -10,6 +29,14 @@ import { ThreadList } from "./ThreadList";
 
 const REFRESH_EVERY = 60_000;
 
+const VIEWS: [ViewName, string, typeof Mail][] = [
+  ["today", "Today", Newspaper],
+  ["opportunities", "Opportunities", Target],
+  ["library", "Library", LibraryBig],
+  ["mail", "Mail", Mail],
+  ["sources", "Sources", Rss],
+];
+
 export function App() {
   const ready = useMail((s) => s.ready);
   const accounts = useMail((s) => s.accounts);
@@ -17,12 +44,17 @@ export function App() {
   const refreshing = useMail((s) => s.refreshing);
   const notice = useMail((s) => s.notice);
   const query = useMail((s) => s.view.query);
+  const view = useDigest((s) => s.view);
+  const show = useDigest((s) => s.show);
+  const run = useDigest((s) => s.run);
+  const inMail = view === "mail";
   const [dialog, setDialog] = useState(false);
   const [search, setSearch] = useState("");
   const searchBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => installTips(), []);
   useEffect(() => void useMail.getState().init(), []);
+  useEffect(() => void useDigest.getState().init(), []);
   useEffect(() => setSearch(query ?? ""), [query]);
 
   // New mail and changes made elsewhere: look again every minute while the window is visible,
@@ -47,7 +79,8 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.ctrlKey || e.altKey || e.metaKey || el.closest("input, textarea, dialog")) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || el.closest("input, textarea, select, dialog")) return;
+      if (useDigest.getState().view !== "mail") return;
       const s = useMail.getState();
       if (e.key === "/") {
         e.preventDefault();
@@ -94,11 +127,25 @@ export function App() {
       <header className="topbar glass">
         <div className="brand">
           <span className="brand-icon">
-            <Mail size={20} />
+            <Radar size={20} />
           </span>
           <h1>Envoy</h1>
         </div>
-        {hasAccounts && (
+        <nav className="views" aria-label="Views">
+          {VIEWS.map(([name, label, Icon]) => (
+            <button
+              key={name}
+              aria-current={view === name}
+              aria-label={label}
+              data-tip={label}
+              onClick={() => show(name)}
+            >
+              <Icon size={16} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        {inMail && hasAccounts && (
           <form className="search" role="search" onSubmit={submit}>
             <Search size={16} />
             <input
@@ -117,7 +164,13 @@ export function App() {
           </form>
         )}
         <div className="top-actions">
-          {hasAccounts && (
+          {run.running && (
+            <span className="run-chip" role="status">
+              <span className="spinner" />
+              <span>{run.detail || "Working"}</span>
+            </span>
+          )}
+          {inMail && hasAccounts && (
             <button
               className="icon-btn"
               aria-label="Check for new mail"
@@ -128,14 +181,35 @@ export function App() {
               <RefreshCw size={17} className={refreshing ? "spin" : undefined} />
             </button>
           )}
-          <button className="btn" onClick={() => setDialog(true)}>
-            <UsersRound size={16} />
-            Accounts
+          {inMail && (
+            <button className="btn" onClick={() => setDialog(true)}>
+              <UsersRound size={16} />
+              Accounts
+            </button>
+          )}
+          <button
+            className="icon-btn"
+            aria-label="Settings"
+            aria-current={view === "settings"}
+            data-tip="Settings"
+            onClick={() => show("settings")}
+          >
+            <Cog size={17} />
           </button>
         </div>
       </header>
 
-      {!ready ? (
+      {view === "today" ? (
+        <Today />
+      ) : view === "opportunities" ? (
+        <Opportunities />
+      ) : view === "library" ? (
+        <Library />
+      ) : view === "sources" ? (
+        <Sources />
+      ) : view === "settings" ? (
+        <Settings onAccounts={() => setDialog(true)} />
+      ) : !ready ? (
         <main className="layout setup" />
       ) : hasAccounts ? (
         <main className="layout" data-open={openKey !== null}>
@@ -148,10 +222,11 @@ export function App() {
           <section className="pane glass">
             <div className="empty">
               <Mail size={34} />
-              <h2>All your Gmail accounts in one place</h2>
+              <h2>Your Gmail accounts, read here</h2>
               <p>
                 Connect each account once by signing in with Google. Your mail stays with Google, and sign-in
-                details are kept in Windows Credential Manager.
+                details are kept in Windows Credential Manager. Mail reaches the brief only for accounts you
+                switch on under Sources.
               </p>
               <button className="btn primary" onClick={() => setDialog(true)}>
                 Connect Gmail

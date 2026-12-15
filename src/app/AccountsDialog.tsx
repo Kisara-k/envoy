@@ -94,8 +94,8 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
         {showClientForm ? (
           <form className="section" onSubmit={(e) => void save(e)}>
             <p>
-              Envoy signs in to Gmail through a Google Cloud project that belongs to you. You set it up
-              once, and it works for all your accounts.
+              Envoy signs in to Gmail through a Google Cloud project that belongs to you. You set it up once,
+              and it works for all your accounts.
             </p>
             <ol className="steps">
               <li>

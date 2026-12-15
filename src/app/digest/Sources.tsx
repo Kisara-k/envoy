@@ -1,0 +1,371 @@
+import { useEffect, useState } from "react";
+import { CircleAlert, Plus, Rss, Trash2 } from "lucide-react";
+import { api } from "../../core/api";
+import { say, useDigest } from "../../core/digest";
+import { ago, every } from "../../core/digest-format";
+import type { Source, SourceKind, Trial } from "../../core/digest-types";
+import { messageOf } from "../../core/types";
+
+const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
+  feed: { name: "Feed", ask: "Feed address", hint: "https://example.org/feed.xml" },
+  hacker_news: {
+    name: "Hacker News",
+    ask: "Search words (optional)",
+    hint: "Leave empty for the front page",
+  },
+  reddit: { name: "Reddit", ask: "Community", hint: "LocalLLaMA", needs: "reddit" },
+  x: { name: "X", ask: "Account or list", hint: "@name or list:1234567890", needs: "x" },
+  devpost: { name: "Devpost", ask: "Search words (optional)", hint: "Leave empty for all open hackathons" },
+  page: { name: "Web page", ask: "Page address", hint: "https://example.org/events" },
+  mail: { name: "Mail", ask: "", hint: "" },
+};
+const ADDABLE: SourceKind[] = ["feed", "page", "hacker_news", "devpost", "reddit", "x"];
+const EVERY = [60, 180, 360, 720, 1440];
+
+const blank = (kind: SourceKind): Source => ({
+  id: 0,
+  kind,
+  name: "",
+  config: { target: "" },
+  laneHint: kind === "devpost" ? "opportunity" : null,
+  enabled: true,
+  everyMin: kind === "x" ? 360 : 180,
+  lastRunMs: null,
+  lastOkMs: null,
+  lastError: null,
+  itemCount: 0,
+});
+
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      className="switch"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+    />
+  );
+}
+
+function Row({
+  source,
+  change,
+  remove,
+}: {
+  source: Source;
+  change: (s: Source) => void;
+  remove?: () => void;
+}) {
+  const state = !source.enabled
+    ? "Off"
+    : source.lastError
+      ? source.lastError
+      : source.lastOkMs
+        ? `Read ${ago(source.lastOkMs)}`
+        : "Not read yet";
+  return (
+    <li className="source" data-off={!source.enabled}>
+      <Switch
+        on={source.enabled}
+        label={`Collect from ${source.name}`}
+        onChange={(enabled) => change({ ...source, enabled })}
+      />
+      <div className="source-name">
+        <b>{source.name}</b>
+        <span className={source.enabled && source.lastError ? "error" : "muted"}>
+          {source.enabled && source.lastError && <CircleAlert className="icon" size={13} />}
+          {state}
+        </span>
+      </div>
+      <span className="tag">
+        <span>{KINDS[source.kind].name}</span>
+      </span>
+      <label className="select small">
+        <span className="sr-only">How often</span>
+        <select
+          value={source.everyMin}
+          onChange={(e) => change({ ...source, everyMin: Number(e.target.value) })}
+        >
+          {[...new Set([...EVERY, source.everyMin])]
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                {every(m)}
+              </option>
+            ))}
+        </select>
+      </label>
+      <span className="muted stories-count">{source.itemCount} stories</span>
+      {remove ? (
+        <button
+          className="icon-btn"
+          aria-label={`Remove ${source.name}`}
+          data-tip="Remove this source and its stories"
+          onClick={remove}
+        >
+          <Trash2 size={15} />
+        </button>
+      ) : (
+        <span className="icon-gap" />
+      )}
+    </li>
+  );
+}
+
+export function Sources() {
+  const reload = useDigest((s) => s.reload);
+  const keys = useDigest((s) => s.overview?.keys);
+  const show = useDigest((s) => s.show);
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [starters, setStarters] = useState<Source[]>([]);
+  const [draft, setDraft] = useState<Source>(blank("feed"));
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"try" | "add" | null>(null);
+
+  const load = () =>
+    Promise.all([api.listSources(), api.starterSources()]).then(([all, suggested]) => {
+      setSources(all);
+      setStarters(suggested);
+    }, say);
+  useEffect(() => void load(), []);
+
+  const change = async (source: Source) => {
+    setSources((all) => all?.map((s) => (s.id === source.id ? source : s)) ?? null);
+    try {
+      await api.saveSource(source);
+    } catch (e) {
+      say(e);
+    }
+    await load();
+    void reload();
+  };
+  const remove = async (source: Source) => {
+    try {
+      await api.deleteSource(source.id);
+    } catch (e) {
+      say(e);
+    }
+    await load();
+    void reload();
+  };
+  const addStarters = async () => {
+    try {
+      for (const s of starters) await api.saveSource(s);
+    } catch (e) {
+      say(e);
+    }
+    await load();
+    void reload();
+  };
+  const tryIt = async () => {
+    setBusy("try");
+    setError(null);
+    setTrial(null);
+    try {
+      setTrial(await api.trySource(draft));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    setBusy(null);
+  };
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy("add");
+    setError(null);
+    try {
+      await api.saveSource(draft);
+      setDraft(blank(draft.kind));
+      setTrial(null);
+      await load();
+      void reload();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+    setBusy(null);
+  };
+
+  const kind = KINDS[draft.kind];
+  const missingKey = kind.needs && keys && !keys[kind.needs];
+  const publicSources = sources?.filter((s) => s.kind !== "mail") ?? [];
+  const mail = sources?.filter((s) => s.kind === "mail") ?? [];
+
+  return (
+    <div className="page">
+      <div className="page-grid">
+        <main className="pane glass brief">
+          <header className="page-head">
+            <div>
+              <h2>Sources</h2>
+              <p className="muted">
+                Where Envoy looks. Each source is read on its own schedule and fails on its own.
+              </p>
+            </div>
+          </header>
+
+          {starters.length > 0 && (
+            <section className="setup-card">
+              <h3>Suggested sources</h3>
+              <p className="muted">{starters.map((s) => s.name).join(", ")}.</p>
+              <div className="form-row">
+                <button
+                  className={publicSources.length === 0 ? "btn primary" : "btn"}
+                  onClick={() => void addStarters()}
+                >
+                  <Plus size={15} />
+                  Add all {starters.length}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {sources === null ? (
+            <div className="skeleton" aria-busy="true">
+              <i />
+              <i />
+            </div>
+          ) : publicSources.length === 0 ? (
+            <div className="empty compact">
+              <Rss size={30} />
+              <h2>No sources yet</h2>
+              <p>Add the suggested ones above, or your own below.</p>
+            </div>
+          ) : (
+            <ul className="source-list">
+              {publicSources.map((s) => (
+                <Row
+                  key={s.id}
+                  source={s}
+                  change={(next) => void change(next)}
+                  remove={() => void remove(s)}
+                />
+              ))}
+            </ul>
+          )}
+
+          <section className="brief-section">
+            <h3>Add a source</h3>
+            <form className="add-source" onSubmit={(e) => void add(e)}>
+              <label className="field kind">
+                Kind
+                <span className="select">
+                  <select
+                    value={draft.kind}
+                    onChange={(e) => {
+                      setDraft(blank(e.target.value as SourceKind));
+                      setTrial(null);
+                      setError(null);
+                    }}
+                  >
+                    {ADDABLE.map((k) => (
+                      <option key={k} value={k}>
+                        {KINDS[k].name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <label className="field target">
+                {kind.ask}
+                <input
+                  value={
+                    draft.kind === "hacker_news" || draft.kind === "devpost"
+                      ? (draft.config.query ?? "")
+                      : draft.config.target
+                  }
+                  placeholder={kind.hint}
+                  onChange={(e) =>
+                    setDraft(
+                      draft.kind === "hacker_news" || draft.kind === "devpost"
+                        ? { ...draft, config: { ...draft.config, query: e.target.value } }
+                        : { ...draft, config: { ...draft.config, target: e.target.value } },
+                    )
+                  }
+                />
+              </label>
+              <label className="field name">
+                Name (optional)
+                <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={draft.laneHint === "opportunity"}
+                  onChange={(e) => setDraft({ ...draft, laneHint: e.target.checked ? "opportunity" : null })}
+                />
+                Lists opportunities
+              </label>
+              <div className="form-row">
+                <button type="button" className="btn" disabled={busy !== null} onClick={() => void tryIt()}>
+                  {busy === "try" ? "Trying" : "Try it"}
+                </button>
+                <button type="submit" className="btn primary" disabled={busy !== null}>
+                  <Plus size={15} />
+                  Add source
+                </button>
+              </div>
+            </form>
+            {draft.kind === "page" && (
+              <p className="muted note">
+                Envoy remembers the page and tells you when new text appears on it. The first read only
+                records it.
+              </p>
+            )}
+            {missingKey && (
+              <p className="muted note">
+                {kind.name} needs your own API key.{" "}
+                <button className="link" onClick={() => show("settings")}>
+                  Add it in Settings
+                </button>
+              </p>
+            )}
+            {draft.kind === "x" && (
+              <p className="muted note">
+                X charges for every post read. Envoy stays inside the daily limit set in Settings.
+              </p>
+            )}
+            {error && <p className="error">{error}</p>}
+            {trial && (
+              <div className="trial">
+                <b>
+                  {trial.count === 0
+                    ? "It answered, with nothing new right now"
+                    : `It would bring ${trial.count} stories, such as:`}
+                </b>
+                <ul>
+                  {trial.titles.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          <section className="brief-section">
+            <h3>Mail</h3>
+            <p className="muted note">
+              Switch an account on to let Envoy send its recent inbox mail to Claude and bring what needs you
+              into the brief. Off means that account's mail never leaves this computer. Links inside mail are
+              never opened.
+            </p>
+            {mail.length === 0 ? (
+              <p className="muted note">
+                No account is connected.{" "}
+                <button className="link" onClick={() => show("mail")}>
+                  Connect one under Mail
+                </button>
+              </p>
+            ) : (
+              <ul className="source-list">
+                {mail.map((s) => (
+                  <Row key={s.id} source={s} change={(next) => void change(next)} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
