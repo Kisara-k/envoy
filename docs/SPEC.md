@@ -139,8 +139,8 @@ as important with the reason; a group's small talk does not.
 - Permission requested from Google is limited to reading and modifying mail (no permanent delete, no
   settings access).
 - Sources are read through their public feeds or official APIs with the owner's own keys. No scraping
-  behind a login, no circumvention of a site's blocking. The one exception, asked for by the owner on
-  2026-12-15, is the owner's own WhatsApp account, for which no official access exists (R23; see history).
+  behind a login, no circumvention of a site's blocking. The one exception, chosen by the agent after the owner suggested WhatsApp
+  integration on 2026-12-15, is the owner's own WhatsApp account, for which no official access exists (R23; see history).
 - Data leaves the machine only to: Google (mail), the sources being read, WhatsApp (the linked device's own traffic), and the language
   model provider (Anthropic), which receives the profile, the text of collected public items and, only
   for what is switched on under R17 and R24, mail and WhatsApp text.

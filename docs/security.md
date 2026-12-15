@@ -89,14 +89,16 @@ not need Google's verification.
 - In the running window, open a message with images: no request leaves until Show images is chosen
   (WebView2 developer tools, Network).
 
-## Known and accepted risks
+## Known risks
 - The mail cache is not encrypted; it relies on the Windows account. Accepted for a single-user machine
   (proposed 2026-12-10, not yet confirmed by the owner).
 - The OAuth client secret of a desktop client is not confidential by Google's own description.
 - `sandbox="allow-same-origin"` lets the window read the frame to size it and catch link clicks; safety
   rests on scripts being both removed and not allowed to run.
-- Using an unofficial WhatsApp client breaks WhatsApp's terms and can cost the account. Accepted by the
-  owner's request of 2026-12-15, shown again before linking. Envoy keeps its footprint small (see the
+- Using an unofficial WhatsApp client breaks WhatsApp's terms and can cost the account. Not accepted by the
+  owner: they suggested WhatsApp integration, and the agent chose this client and built it before telling
+  them of the risk (2026-12-15). The window states the risk again and links only after the owner ticks
+  that they understand it. Envoy keeps its footprint small (see the
   table) but cannot make it safe.
 - The WhatsApp session keys are not in Credential Manager, because the client library keeps them in its
   own SQLite file. They rely on the Windows account, like WhatsApp Desktop's own files. Unlinking, or

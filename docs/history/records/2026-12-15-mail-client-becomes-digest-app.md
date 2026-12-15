@@ -6,6 +6,7 @@ kind: decision
 summary: Mailroom stops being a product of its own: it is renamed Envoy and becomes a personal digest app in which mail is one source; writing mail is dropped.
 tags: [scope, product]
 decided-by: owner
+owner-words: "The whole point of mailroom was to support this application. There's no significant reason for maintaining a separate mailroom application. ... Rename it to Envoy, fully build / extend the application end to end." (2026-12-15)
 related: [2026-12-10-tauri-shell-over-core-crate]
 ---
 

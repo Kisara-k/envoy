@@ -6,6 +6,7 @@ kind: decision
 summary: A read-only setting, on by default, makes MailService and Link refuse every Gmail change and WhatsApp send; the shell copies the setting into both.
 tags: [security, gmail, whatsapp, settings]
 decided-by: owner
+owner-words: "in a safe way that at this stage it is read only, so nothing on gmail or whatsapp will be changed ... there should be like some guardrails in the application which when turned on, it makes it read only from the application side." (2026-12-15)
 related: [2026-12-15-whatsapp-as-a-linked-device, 2026-12-10-gmail-rest-api-with-desktop-oauth]
 ---
 
