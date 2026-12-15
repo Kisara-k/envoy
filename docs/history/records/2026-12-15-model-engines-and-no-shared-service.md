@@ -14,7 +14,7 @@ related: [2026-12-15-fixed-pipeline-with-two-model-steps]
 ## Context
 The owner said on 2026-12-15: do not store an Anthropic key, authenticate through the subscription;
 and, "if appropriate", build a shared service for OpenRouter or Ollama for Envoy and the other apps
-(engram, franziska-studio), asking also whether the Claude SDK, and later Whisper and text-to-speech,
+(Engram, Franziska), asking also whether the Claude SDK, and later Whisper and text-to-speech,
 should be shared or per app. The engine choice is the owner's; what to share was left to the agent.
 This supersedes the "Anthropic only, no second provider" part of the fixed-pipeline record.
 
@@ -34,14 +34,14 @@ This supersedes the "Anthropic only, no second provider" part of the fixed-pipel
 - A local service that serves the plan to all apps as an OpenAI-compatible endpoint (the CLIProxyAPI
   pattern): this is the routing the terms forbid, and one more process to keep alive.
 - The Claude Agent SDK in each app: it is the same Claude Code program with a Python or TypeScript
-  wrapper. Envoy and engram are Rust and need one question and one answer, so starting the program
+  wrapper. Envoy and Engram are Rust and need one question and one answer, so starting the program
   directly is less code. agent-desk, which needs the whole agent loop, rightly uses the SDK.
 - A gateway such as LiteLLM in `Services/`: it earns its place with several users, budgets per key and
   fallbacks. Here Ollama already is the local shared service (one process, one model store, an
   OpenAI-compatible address) and OpenRouter the hosted one; a gateway in front adds a process and
   nothing the apps use.
 - A shared Rust library for the OpenAI-compatible client: three apps now speak that format, but in three
-  shapes (engram streams text, franziska streams with tool calls, Envoy asks once for JSON by schema).
+  shapes (Engram streams text, Franziska streams with tool calls, Envoy asks once for JSON by schema).
   The common part is about a hundred lines of HTTP. Worth doing when two of them need the same shape or
   the Claude Code runner is wanted by a second app; then it goes to `Libraries/`.
 - A shared speech service: only when a second app needs speech and the model is too large to load twice.
@@ -59,8 +59,8 @@ This supersedes the "Anthropic only, no second provider" part of the fixed-pipel
 - verified: one live request through `llm::Client::ClaudeCode` returned the schema's JSON in 2.7 s
   (`cargo test -p envoy-digest --lib -- --ignored`). It ran from a shell inside a Claude Code session,
   so a run from the built app on its own is still to be seen.
-- verified by survey of the repositories: engram and franziska-studio each have an OpenAI-compatible
-  `ChatProvider`; agent-desk uses the Agent SDK on the plan; only franziska has speech (sherpa-onnx,
+- verified by survey of the repositories: Engram and Franziska each have an OpenAI-compatible
+  `ChatProvider`; agent-desk uses the Agent SDK on the plan; only Franziska has speech (sherpa-onnx,
   in-process, about 110 MB of models).
 - unknown: quality of judging and briefs on small local models; Ollama's handling of the judge schema.
 
