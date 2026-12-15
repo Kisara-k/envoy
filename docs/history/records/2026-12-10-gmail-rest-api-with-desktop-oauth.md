@@ -5,6 +5,7 @@ date: 2026-12-10
 kind: decision
 summary: Mail is reached through the Gmail REST API with desktop OAuth (loopback, PKCE, gmail.modify) under the owner's Cloud project; IMAP rejected.
 tags: [auth, gmail]
+decided-by: agent
 ---
 
 # Gmail REST API with desktop OAuth
@@ -12,6 +13,7 @@ tags: [auth, gmail]
 ## Context
 The app must reach several of the owner's Gmail accounts and stay signed in. Google removed plain password
 sign-in for mail in 2025, so the choice is between OAuth and app passwords, and between the REST API and IMAP.
+The owner asked to "Research the best way to implement and authenticate all the accounts to get emails onto this application"; the choice below came from the agent's research.
 
 ## Decision
 - Gmail REST API, one OAuth client of type Desktop app for all accounts, one sign-in per account.

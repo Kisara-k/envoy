@@ -5,7 +5,7 @@ date: 2026-12-15
 kind: decision
 summary: Envoy reaches a model through the owner's Claude Code sign-in by default, or an OpenAI-compatible endpoint (OpenRouter, Ollama), or an Anthropic key; model access stays one small module per app, with Ollama and OpenRouter themselves as the shared services.
 tags: [models, subscription, openrouter, ollama, shared-services, speech]
-decided-by: owner
+decided-by: agent
 related: [2026-12-15-fixed-pipeline-with-two-model-steps]
 ---
 
@@ -15,7 +15,9 @@ related: [2026-12-15-fixed-pipeline-with-two-model-steps]
 The owner said on 2026-12-15: do not store an Anthropic key, authenticate through the subscription;
 and, "if appropriate", build a shared service for OpenRouter or Ollama for Envoy and the other apps
 (Engram, Franziska), asking also whether the Claude SDK, and later Whisper and text-to-speech,
-should be shared or per app. The engine choice is the owner's; what to share was left to the agent.
+should be shared or per app. The owner's words chose the plan sign-in over a stored Anthropic key; the
+three engines (including the OpenAI-compatible and Anthropic key alternatives), and what to share, are
+the agent's choices.
 This supersedes the "Anthropic only, no second provider" part of the fixed-pipeline record.
 
 ## Decision
@@ -27,6 +29,8 @@ This supersedes the "Anthropic only, no second provider" part of the fixed-pipel
   model calls.
 - Speech (Whisper, text-to-speech) stays in the app that needs it, in-process, with model files in the
   shared data folder once a second app wants the same ones.
+
+Correction (2026-12-15): first recorded as the owner's decision; the owner's words did not make this choice, so it is the agent's.
 
 ## Alternatives considered
 - Signing in to claude.ai inside Envoy, or reusing the plan token against the API: not permitted.

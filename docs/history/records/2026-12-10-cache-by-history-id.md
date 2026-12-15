@@ -5,6 +5,7 @@ date: 2026-12-10
 kind: decision
 summary: No local mail replica: lists and conversations are fetched on demand and cached by Gmail's per-conversation history id.
 tags: [sync, cache]
+decided-by: agent
 ---
 
 # Cache by history id instead of a local replica

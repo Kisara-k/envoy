@@ -6,6 +6,7 @@ kind: decision
 summary: Mailroom stops being a product of its own: it is renamed Envoy and becomes a personal digest app in which mail is one source; writing mail is dropped.
 tags: [scope, product]
 decided-by: owner
+owner-words: "Rename it to Envoy, fully build / extend the application end to end." (2026-12-15)
 related: [2026-12-10-tauri-shell-over-core-crate]
 ---
 
@@ -22,7 +23,9 @@ The owner rejected the separate app on 2026-12-15: a plain multi-account Gmail c
 existing clients, and "the whole point of mailroom was to support this application". The same repository
 becomes the digest app, named Envoy by the owner. The mail library is kept as one source and the mail
 window stays as a secondary view for acting on what a brief surfaces. Writing, replying and forwarding
-(the former milestone M2) are dropped; the window links out to Gmail instead.
+(the former milestone M2) are dropped; the window links out to Gmail instead. Dropping writing was
+the agent's choice: the owner's words did not cover it.
+Correction (2026-12-16): owner-words now quotes one message instead of joining two.
 
 ## Alternatives considered
 - A separate digest app depending on the mail library, Mailroom unchanged: rejected by the owner as two
