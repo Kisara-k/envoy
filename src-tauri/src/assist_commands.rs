@@ -2,17 +2,13 @@
 //! operation of `envoy_assist::Assist` or `History`; `src/core/api.ts` mirrors this file by hand,
 //! so change both together. Request texts are never logged.
 
-use std::future::Future;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::Arc;
 
-use envoy_assist::{
-    Assist, AssistConfig, Failure, Job, NewRequest, Outcome, RequestView, State as RequestState, Worker,
-};
+use envoy_assist::{Assist, AssistConfig, Assistant, NewRequest, RequestView, State as RequestState};
 use envoy_digest::history::{ChangeEntry, ChangeQuery, Conflict, History, Keep, ProfileVersion, Undone};
 use envoy_digest::{DigestService, Error, Origin};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 type Queue<'a> = State<'a, Assist>;
 type Service<'a> = State<'a, Arc<DigestService>>;
@@ -23,33 +19,21 @@ type RecordResult<T> = std::result::Result<T, Error>;
 /// The event that says a request changed; its payload is the request's id.
 pub const REQUESTS_EVENT: &str = "envoy://requests";
 
-/// What carries requests out. THE ONE PLACE TO CHANGE when the Assistant is merged: replace this
-/// body with the real worker over `digest`, and delete `NotBuilt`.
-fn assistant_worker(_digest: Arc<DigestService>) -> Arc<dyn Worker> {
-    Arc::new(NotBuilt)
-}
-
-/// Stands in until the Assistant exists: every request ends stopped, saying so.
-struct NotBuilt;
-
-impl Worker for NotBuilt {
-    // The signature `async_trait` gives the trait, written out so that the shell needs no macro.
-    fn run<'a, 'b>(&'a self, _job: Job) -> Pin<Box<dyn Future<Output = Outcome> + Send + 'b>>
-    where
-        'a: 'b,
-        Self: 'b,
-    {
-        Box::pin(async { Outcome::Failed(Failure::new("not_built", "The Assistant is not built in yet.")) })
-    }
+/// What carries requests out: Envoy's own Assistant. Runs of workflows it starts are told to the
+/// window as the schedule's runs are.
+fn assistant_worker(app: &AppHandle, digest: Arc<DigestService>, history: Arc<History>) -> Arc<Assistant> {
+    Arc::new(Assistant::new(digest, history).with_progress(crate::digest_commands::announce(app)))
 }
 
 /// Opens the saved requests and starts working through them. Every change to one is told to the
 /// window.
 pub fn start(app: &AppHandle, data_dir: PathBuf, digest: Arc<DigestService>, history: Arc<History>) -> Result<Assist> {
+    let assistant = assistant_worker(app, digest, history.clone());
+    app.manage(assistant.clone());
     let app = app.clone();
     let assist = Assist::open(AssistConfig {
         data_dir,
-        worker: assistant_worker(digest),
+        worker: assistant.clone(),
         history,
         changed: Arc::new(move |id| {
             let _ = app.emit(REQUESTS_EVENT, id);
