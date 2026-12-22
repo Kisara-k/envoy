@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 # Plan
@@ -14,8 +14,9 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | Id | Goal | Covers | Status | Detailed plan |
 |---|---|---|---|---|
 | M1 | Connect accounts, combined list, read, triage | R1-R11, AC1-AC12 | built; real-Gmail checks open (T1-T4) | none (tasks below) |
-| M2 | Envoy: sources, judging, daily brief, opportunities, mail insight, background runs, digest views | R12-R22, AC13-AC22 | active | none (tasks below) |
-| M3 | MCP server on both libraries; weekly review; proposing new sources | S4, R11 | planned | none yet |
+| M2 | Envoy: sources, judging, daily brief, opportunities, mail insight, background runs, digest views | R12-R22, AC13-AC22 | built; checks against real services paused (below) | none (tasks below) |
+| M3 | Instructions carried out by Envoy's own Assistant, tracked changes with undo, model presets, Franziska's access | S13-S16, R28, R30-R37, AC29-AC39 | active | [plans/m3-assistant.md](plans/m3-assistant.md) |
+| M4 | "Find sources" (an agent with web search that proposes sources and checks deadlines); weekly review | - | planned | none yet |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
@@ -25,34 +26,34 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 - [ ] T3 Inspect message display in the packaged window - needs: T1; then tick the window part of AC6
 - [ ] T4 Check real header encoding - needs: T1
 
-## Current milestone: M2
-`needs` lists task ids that must finish first. Tick a task only after its check has passed.
-- [x] D1 Digest library foundation: model, store, text helpers, schedule decision - done when: `cargo test -p envoy-digest` passes unit tests for canonical links, title similarity, HTML to text and what is due
-- [x] D2 Collectors: feed, Hacker News, Devpost, watched page, Reddit, X - needs: D1; verify: AC13, AC14
-- [x] D3 Model client and judging - needs: D1; verify: AC15, AC21
-- [x] D4 Brief: shortlist, page reading, compose, limits, Markdown, opportunities - needs: D3; verify: AC16, AC17
-- [x] D5 Mail as a source and forgetting an account - needs: D2; verify: AC18
-- [x] D6 Library queries and export - needs: D1; verify: AC20
-- [ ] D7 Command line - built; `run` collected 92 stories from the nine starter sources on 2026-12-15; open: print a real brief with `show` (needs a model engine set up)
-- [x] D8 Shell: digest commands, schedule tick, tray, notification, autostart - needs: D4; verify: `cargo check -p envoy`, then by hand in `pnpm app:dev`
-- [ ] D9 Front end: navigation, Today, Opportunities, Library, Sources, Settings, sample data - built and looked at on sample data at 900 x 600 and 1440 x 900; open: a keyboard pass through every view, then tick AC11
-- [ ] D11 First real brief - needs: the owner's profile and Claude Code signed in (README "First brief"); verify: AC22, and D8 by hand in the window (tray, notification, autostart)
-- [x] D13 WhatsApp link, chats as a source, Inbox with importance marks, replies - verify: AC23 to AC26
-- [ ] D14 WhatsApp with the owner's phone - needs: the owner (README "WhatsApp"); check receiving, group names, that the phone still notifies and shows no read receipts, a reply, unlinking
-- [ ] D12 Reddit and X against the real services - needs: the owner's keys; both collectors have only met stand-ins
-- [x] D10 Documents: security, README "First brief", design notes, history, handoff - needs: all
+## Current milestone: M3
+Tasks, waves and owned paths are in [plans/m3-assistant.md](plans/m3-assistant.md). In short:
+- [ ] A0 One write layer and events (alone), then C1 the shared library copied in (coordinator)
+- [ ] A1 Models - with A2 History
+- [ ] A3 Data for the examples (view filter, noise share, last seen) - with A4 Requests queue
+- [ ] A5 Assistant - with A6 Instruction box, requests and history in the window
+- [ ] A7 Connection for Franziska
+- [ ] A8 Live walk, release build, documents (coordinator)
 
 ## Checkpoints
-- C1 after D1-D6: the library is complete and `cargo test -p envoy-digest` is green.
-- C2 after D7: a real collection from public sources works from the command line.
-- C3 after D8-D9: the window shows every view on sample data and builds as a release.
-- C4 after D10: `pnpm verify` green; what needs the owner (keys, real accounts) is listed in the handoff.
+- C1 after A0 and the library: `pnpm verify` green with unchanged behaviour.
+- C2 after A1 and A2: a brief through presets with a scripted model; undo on plain changes.
+- C3 after A5 and A6: "drop the noisy feeds" works in the window on a scripted model and is undone.
+- C4 after A7: the same through a test client. C5 after A8: live walks and the release build.
 
 ## Parallel work and ownership
-Sequential: one writer. The library's interface is still moving while it is built, and the shell and
-front end mirror it by hand, so splitting would cost more in rework than it saves.
+See the plan's waves. Hotspot files have one owner per wave; `Cargo.toml`, lockfiles and `docs/**` are
+the coordinator's.
+
+## Paused from M2 (need the owner's services, phone or keys)
+M2 is built and checked against stand-ins. These stay open and are not worked on during M3:
+- [ ] D7 Command line - open: print a real brief with `show` (needs presets chosen on the Models page)
+- [ ] D9 Front end - open: a keyboard pass through every view, then tick AC11
+- [ ] D11 First real brief - needs: the owner's profile and presets (README "First brief"); verify: AC22, and the tray, notification and autostart by hand in the window
+- [ ] D12 Reddit and X against the real services - needs: the owner's keys
+- [ ] D14 WhatsApp with the owner's phone - needs: the owner (README "WhatsApp")
+- Also open: AC19 (schedule test and `envoy-cli run` by hand) and the window part of AC6.
 
 ## Open questions
 - Should the two databases be encrypted, or is the Windows account boundary enough (see security.md)?
-- M3: should the MCP server run inside the window process or as its own program beside it?
 - Can a personal Reddit API client still be registered (see ARCHITECTURE risks)?
