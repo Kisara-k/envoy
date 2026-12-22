@@ -62,12 +62,20 @@ fn look_outside(app: &AppHandle) {
     }
 }
 
+/// Keeps the time the owner last looked at Envoy.
+fn looked(app: &AppHandle) {
+    if let Some(digest) = app.try_state::<Arc<DigestService>>() {
+        let _ = digest.seen();
+    }
+}
+
 fn show(app: &AppHandle) {
     look_outside(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        looked(app);
     }
 }
 
@@ -220,9 +228,9 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            if wants_no_window(std::env::args())
-                && let Some(window) = app.get_webview_window("main")
-            {
+            if !wants_no_window(std::env::args()) {
+                looked(app.handle());
+            } else if let Some(window) = app.get_webview_window("main") {
                 let _ = window.hide();
             }
             keep_time(app.handle().clone(), digest, arrived);
@@ -230,6 +238,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Gaining the window is looking at Envoy; losing or closing it, the last moment of it.
+            if let WindowEvent::Focused(_) = event {
+                looked(window.app_handle());
+            }
             // Closing the window leaves Envoy in the tray, so the brief is still written on time.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let digest = window.state::<Arc<DigestService>>();
@@ -258,6 +270,10 @@ pub fn run() {
             digest_commands::run_now,
             digest_commands::run_status,
             digest_commands::list_items,
+            digest_commands::view_filter,
+            digest_commands::set_view,
+            digest_commands::view,
+            digest_commands::source_noise,
             digest_commands::mark_item,
             digest_commands::set_opportunity_status,
             digest_commands::set_important,

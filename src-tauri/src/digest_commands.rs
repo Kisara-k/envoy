@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use envoy_digest::{
-    Brief, BriefRef, ChangeCtx, DigestService, Error, Item, ItemFilter, KeyName, KeyStatus, Mark, OppStatus, Overview,
-    RunReport, RunStatus, RunWhat, Settings, SettingsPatch, Source, Trial,
+    Brief, BriefRef, ChangeCtx, DigestService, Error, Item, ItemFilter, KeyName, KeyStatus, ListName, Mark, OppStatus,
+    Overview, RunReport, RunStatus, RunWhat, Settings, SettingsPatch, Source, SourceNoise, Trial, ViewFilter, ViewList,
 };
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
@@ -58,6 +58,28 @@ pub fn run_status(service: Service<'_>) -> RunStatus {
 #[tauri::command]
 pub fn list_items(service: Service<'_>, filter: ItemFilter) -> Result<Vec<Item>> {
     service.list_items(&filter)
+}
+
+#[tauri::command]
+pub fn view_filter(service: Service<'_>, name: ListName) -> Result<Option<ViewFilter>> {
+    service.view_filter(name)
+}
+
+#[tauri::command]
+pub fn set_view(service: Service<'_>, name: ListName, filter: Option<ViewFilter>) -> Result<Option<ViewFilter>> {
+    let label = if filter.is_some() { "Filtered a view" } else { "Cleared a view's filter" };
+    service.set_view(name, filter.as_ref(), &ChangeCtx::owner(label))
+}
+
+/// A view's list under its saved filter. Async: a condition in free words asks a model.
+#[tauri::command]
+pub async fn view(service: Service<'_>, name: ListName, list: ItemFilter) -> Result<ViewList> {
+    service.view(name, &list).await
+}
+
+#[tauri::command]
+pub fn source_noise(service: Service<'_>) -> Result<Vec<SourceNoise>> {
+    service.source_noise()
 }
 
 #[tauri::command]

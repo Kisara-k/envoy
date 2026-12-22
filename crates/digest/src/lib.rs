@@ -17,6 +17,7 @@ mod service;
 mod sources;
 mod store;
 mod text;
+mod views;
 
 pub use brief::markdown;
 pub use changes::{Change, ChangeCtx, ChangeLog, NoLog, Origin, Target};
@@ -24,6 +25,7 @@ pub use error::{Error, Result};
 pub use host::{Changed, Host, NoHost};
 pub use model::*;
 pub use service::{Config, DigestService};
+pub use views::NOISY_SHARE;
 
 /// The data folder name and the credential service name. Development data is kept apart from the
 /// owner's real data, and the choice is explicit so that a debug build of the command line can

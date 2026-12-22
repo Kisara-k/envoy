@@ -2,6 +2,7 @@
 //! No credential is ever written here. Unlike the mail cache this cannot be rebuilt, so schema
 //! changes are stepwise migrations keyed on `user_version`.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -224,6 +225,17 @@ impl Store {
                  CREATE INDEX items_found ON items (found_ms);
                  CREATE INDEX items_same ON items (same_as);
                  PRAGMA user_version = 3;
+                 COMMIT;",
+            )?;
+        }
+        if version < 4 {
+            // A model's yes or no on one story for one condition of a view's filter.
+            db.execute_batch(
+                "BEGIN IMMEDIATE;
+                 CREATE TABLE answers (
+                     item_id INTEGER NOT NULL, condition TEXT NOT NULL, fits INTEGER NOT NULL,
+                     PRIMARY KEY (item_id, condition));
+                 PRAGMA user_version = 4;
                  COMMIT;",
             )?;
         }
@@ -533,7 +545,7 @@ impl Store {
             }
             None => sql.push_str(" AND i.mark != 'dismissed'"),
         }
-        for word in filter.query.as_deref().unwrap_or_default().split_whitespace().take(6) {
+        for word in filter.query.as_deref().unwrap_or_default().split_whitespace().take(12) {
             let escaped = word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
             args.push(Box::new(format!("%{escaped}%")));
             let n = args.len();
@@ -642,6 +654,76 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    // Views.
+
+    /// The stored answers to a condition, for those of `ids` that have one.
+    pub fn answers(&self, condition: &str, ids: &[i64]) -> Result<HashMap<i64, bool>> {
+        let db = self.db();
+        let mut stmt = db.prepare("SELECT fits FROM answers WHERE item_id = ?1 AND condition = ?2")?;
+        let mut known = HashMap::new();
+        for id in ids {
+            if let Some(fits) = stmt.query_row(params![id, condition], |r| r.get(0)).optional()? {
+                known.insert(*id, fits);
+            }
+        }
+        Ok(known)
+    }
+
+    pub fn set_answer(&self, id: i64, condition: &str, fits: bool) -> Result<()> {
+        self.db().execute(
+            "INSERT OR REPLACE INTO answers (item_id, condition, fits) VALUES (?1, ?2, ?3)",
+            params![id, condition, fits],
+        )?;
+        Ok(())
+    }
+
+    /// Per source, how many stories were judged since `since_ms` and how many of them had no lane
+    /// or a score below `below`. Sources with fewer than `from` judged stories are left out, and so
+    /// are stories that could not be judged.
+    pub fn noise(&self, since_ms: i64, below: u32, from: u32, unjudgeable: &str) -> Result<Vec<SourceNoise>> {
+        let db = self.db();
+        let mut stmt = db.prepare(
+            "SELECT i.source_id, COUNT(*), SUM(i.lane = 'none' OR i.score < ?2) FROM items i
+             JOIN sources s ON s.id = i.source_id
+             WHERE i.judged_ms >= ?1 AND s.removed_ms IS NULL AND COALESCE(i.why, '') != ?4
+             GROUP BY i.source_id HAVING COUNT(*) >= ?3 ORDER BY i.source_id",
+        )?;
+        let rows = stmt.query_map(params![since_ms, below, from, unjudgeable], |r| {
+            let (judged, not_worth): (u32, u32) = (r.get(1)?, r.get(2)?);
+            Ok(SourceNoise { source_id: r.get(0)?, judged, not_worth, share: f64::from(not_worth) / f64::from(judged) })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Important messages of switched-on sources that were collected after `since_ms`.
+    pub fn important_since(&self, since_ms: i64, limit: u32) -> Result<Vec<Item>> {
+        let db = self.db();
+        let mut stmt = db.prepare(&format!(
+            "SELECT {ITEM_COLUMNS} {ITEM_FROM}
+             WHERE s.kind IN ('mail', 'whatsapp') AND s.enabled = 1 AND s.removed_ms IS NULL AND i.found_ms > ?1
+               AND i.mark != 'dismissed' AND {IMPORTANT}
+             ORDER BY i.found_ms DESC, i.id DESC LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![since_ms, limit], item_of)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Opportunities, marked interested or found after `since_ms`, with a deadline between the two
+    /// days, soonest first. Dismissed ones are left out.
+    pub fn deadlines_since(&self, since_ms: i64, from_day: &str, to_day: &str, limit: u32) -> Result<Vec<Item>> {
+        let db = self.db();
+        let mut stmt = db.prepare(&format!(
+            "SELECT {ITEM_COLUMNS} {ITEM_FROM}
+             WHERE s.removed_ms IS NULL AND i.mark NOT IN ('dismissed', 'less')
+               AND COALESCE(i.opp_status, '') != 'dismissed'
+               AND (i.opp_status = 'interested' OR (i.lane = 'opportunity' AND i.found_ms > ?1))
+               AND json_extract(i.opp, '$.deadline') BETWEEN ?2 AND ?3
+             ORDER BY json_extract(i.opp, '$.deadline'), i.id LIMIT ?4"
+        ))?;
+        let rows = stmt.query_map(params![since_ms, from_day, to_day, limit], item_of)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     // Briefs.
 
     /// Saves the day's brief, replacing an earlier one for the same day, and stamps its items, all
@@ -726,10 +808,12 @@ impl Store {
         self.read_brief("WHERE ?1 = 1 ORDER BY day DESC LIMIT 1", &1)
     }
 
-    pub fn briefs(&self, limit: u32) -> Result<Vec<BriefRef>> {
+    /// Briefs written after `since_ms`, newest day first.
+    pub fn briefs(&self, since_ms: i64, limit: u32) -> Result<Vec<BriefRef>> {
         let db = self.db();
-        let mut stmt = db.prepare("SELECT id, day, headline, body FROM briefs ORDER BY day DESC LIMIT ?1")?;
-        let rows = stmt.query_map([limit], |r| {
+        let mut stmt =
+            db.prepare("SELECT id, day, headline, body FROM briefs WHERE created_ms > ?1 ORDER BY day DESC LIMIT ?2")?;
+        let rows = stmt.query_map(params![since_ms, limit], |r| {
             let body: Value = serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or(Value::Null);
             let count = |name: &str| body.get(name).and_then(Value::as_array).map_or(0, Vec::len) as u32;
             Ok(BriefRef {
@@ -761,6 +845,7 @@ impl Store {
                AND source_id NOT IN (SELECT id FROM sources WHERE removed_ms IS NOT NULL)",
             [cutoff],
         )?;
+        db.execute("DELETE FROM answers WHERE item_id NOT IN (SELECT id FROM items)", [])?;
         db.execute(
             "UPDATE items SET text = '' WHERE found_ms < ?1 AND text != ''
                AND source_id IN (SELECT id FROM sources WHERE kind IN ('mail', 'whatsapp'))",
