@@ -1,9 +1,10 @@
-//! Stand-ins for everything outside: one local server that plays the sources and the model, and
+//! Stand-ins for everything outside: one local server that plays the sources, a scripted model, and
 //! the fake Google from the mail library's tests. No test calls a real service.
 #![allow(dead_code)]
 
 #[path = "../../../mail/tests/support/mod.rs"]
 pub mod google;
+pub mod model;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -12,10 +13,12 @@ use envoy_digest::{
     ChangeCtx, Config, DigestService, Endpoints, NoHost, NoLog, RunStatus, Settings, Source, SourceConfig, SourceKind,
 };
 use envoy_mail::{MailService, MemoryStore};
-use serde_json::{Value, json};
+use serde_json::json;
 use tiny_http::{Header, Response, Server};
 
 pub use google::FakeGoogle;
+#[allow(unused_imports)]
+pub use model::{Asked, Reply, Scripted, declined, default_answer, fails};
 
 #[derive(Clone, Debug)]
 pub struct Seen {
@@ -25,16 +28,11 @@ pub struct Seen {
     pub body: String,
 }
 
-type Model = Box<dyn Fn(&Value) -> Value + Send>;
-
 #[derive(Default)]
 pub struct State {
     /// Path (without query) to status and body.
     pub routes: HashMap<String, (u16, String)>,
     pub log: Vec<Seen>,
-    /// Answers a Messages request with the JSON the model should return, or a whole reply when it
-    /// has a `stop_reason`.
-    pub model: Option<Model>,
 }
 
 pub struct Fake {
@@ -66,30 +64,7 @@ impl Fake {
                         auth,
                         body: body.clone(),
                     });
-                    if path == "/v1/messages" {
-                        let asked: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-                        let answer = match &state.model {
-                            Some(model) => model(&asked),
-                            None => default_model(&asked),
-                        };
-                        if answer.get("http_status").is_some() {
-                            (
-                                answer["http_status"].as_u64().unwrap() as u16,
-                                json!({ "error": { "message": "nope" } }).to_string(),
-                            )
-                        } else if answer.get("stop_reason").is_some() {
-                            (200, answer.to_string())
-                        } else {
-                            let reply = json!({
-                                "stop_reason": "end_turn",
-                                "content": [{ "type": "thinking", "thinking": "" }, { "type": "text", "text": answer.to_string() }],
-                                "usage": { "input_tokens": 1000, "output_tokens": 200 },
-                            });
-                            (200, reply.to_string())
-                        }
-                    } else {
-                        state.routes.get(&path).cloned().unwrap_or((404, "not found".into()))
-                    }
+                    state.routes.get(&path).cloned().unwrap_or((404, "not found".into()))
                 };
                 let kind =
                     if reply.trim_start().starts_with('{') { "application/json" } else { "text/html; charset=utf-8" };
@@ -110,10 +85,6 @@ impl Fake {
         self.state.lock().unwrap().routes.insert(path.into(), (status, "error".into()));
     }
 
-    pub fn model(&self, model: impl Fn(&Value) -> Value + Send + 'static) {
-        self.state.lock().unwrap().model = Some(Box::new(model));
-    }
-
     /// Requests whose address contains `needle`.
     pub fn seen(&self, needle: &str) -> Vec<Seen> {
         self.state.lock().unwrap().log.iter().filter(|s| s.url.contains(needle)).cloned().collect()
@@ -130,70 +101,28 @@ impl Fake {
             reddit_api: self.base.clone(),
             x_api: self.base.clone(),
             devpost: self.base.clone(),
-            anthropic: self.base.clone(),
-            claude_program: None,
             allow_local: true,
         }
     }
 }
 
-/// The stories or candidates a Messages request carried, read back out of its user message.
-pub fn carried(asked: &Value) -> Value {
-    let text = asked["messages"][0]["content"].as_str().unwrap_or_default();
-    let at = text.find(['[', '{']).unwrap_or(0);
-    serde_json::from_str(&text[at..]).unwrap_or(Value::Null)
-}
+/// Keys held in memory, for tests that use the real model library.
+#[derive(Default)]
+pub struct Keys(Mutex<HashMap<String, String>>);
 
-pub fn is_judging(asked: &Value) -> bool {
-    asked["messages"][0]["content"].as_str().unwrap_or_default().starts_with("Judge these")
-}
+impl envoy_digest::ai::SecretStore for Keys {
+    fn get(&self, account: &str) -> agent_kit::models::Result<Option<String>> {
+        Ok(self.0.lock().unwrap().get(account).cloned())
+    }
 
-fn verdict(n: i64, lane: &str, score: i64) -> Value {
-    json!({ "n": n, "lane": lane, "score": score, "summary": format!("Summary of {n}."), "why": "Fits the profile.",
-            "tags": ["test"], "organizer": "", "deadline": "", "eligibility": "", "mode": "", "cost": "", "team": "", "prize": "" })
-}
+    fn set(&self, account: &str, value: &str) -> agent_kit::models::Result<()> {
+        self.0.lock().unwrap().insert(account.into(), value.into());
+        Ok(())
+    }
 
-/// Judges every story as worth knowing (mail as needing attention, opportunity sites as
-/// opportunities) with score 8, and composes a brief of every candidate.
-pub fn default_model(asked: &Value) -> Value {
-    let carried = carried(asked);
-    if is_judging(asked) {
-        let stories = carried
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| {
-                let lane = if s["from"].as_str().unwrap_or_default().starts_with("their mailbox") {
-                    "mail"
-                } else if s.get("note").is_some() {
-                    "opportunity"
-                } else {
-                    "knowledge"
-                };
-                verdict(s["n"].as_i64().unwrap(), lane, 8)
-            })
-            .collect::<Vec<_>>();
-        json!({ "stories": stories })
-    } else {
-        let entries = |key: &str, extra: bool| {
-            carried[key]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|c| {
-                    let mut e = json!({ "n": c["n"], "title": format!("About {}", c["title"].as_str().unwrap()),
-                                        "blurb": "What happened.", "why": "Why it matters.", "action": "" });
-                    if extra {
-                        for k in ["deadline", "deadline_quote", "eligibility", "eligibility_quote"] {
-                            e[k] = json!("");
-                        }
-                    }
-                    e
-                })
-                .collect::<Vec<_>>()
-        };
-        json!({ "headline": "Today in brief.", "knowledge": entries("knowledge_candidates", false),
-                "opportunities": entries("opportunity_candidates", true), "mail": entries("mail_candidates", false) })
+    fn delete(&self, account: &str) -> agent_kit::models::Result<()> {
+        self.0.lock().unwrap().remove(account);
+        Ok(())
     }
 }
 
@@ -205,6 +134,7 @@ pub struct World {
     pub secrets: Arc<MemoryStore>,
     pub dir: tempfile::TempDir,
     pub whatsapp: Arc<envoy_whatsapp::Store>,
+    pub model: Arc<Scripted>,
 }
 
 /// Both services on a fresh folder, pointed at the stand-ins, with in-memory secrets.
@@ -224,10 +154,9 @@ pub fn world() -> World {
         log: Arc::new(NoLog::default()),
     })
     .unwrap();
-    // Tests stand in for Anthropic's API; the default engine would start a program.
-    let settings = envoy_digest::Settings { engine: envoy_digest::Engine::Anthropic, ..Default::default() };
-    save(&digest, &settings).unwrap();
-    World { fake, google, mail, digest, secrets, dir, whatsapp }
+    let model = Arc::new(Scripted::default());
+    let digest = digest.with_model(model.clone());
+    World { fake, google, mail, digest, secrets, dir, whatsapp, model }
 }
 
 pub fn quiet(_: &RunStatus) {}

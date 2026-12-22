@@ -2,7 +2,7 @@
 //! (collect, merge, judge, compose) and answers the window's and the command line's questions.
 //! It holds no HTTP, SQL or prompt text of its own.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -15,14 +15,14 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::ai::{self, Model};
 use crate::brief::{self, Composed, Offer};
 use crate::changes::{Change, ChangeCtx, ChangeLog, Target};
 use crate::error::{Error, Result};
 use crate::host::{Changed, Host};
 use crate::judge;
-use crate::llm::{self, Client, Spent};
 use crate::model::*;
-use crate::schedule::{self, Past};
+use crate::schedule::{self, MAX_ATTEMPTS, Past};
 use crate::sources::{self, Collected, Ctx};
 use crate::store::{self, ItemMarks, Pending, Store, Verdict};
 use crate::{catalog, text};
@@ -55,6 +55,7 @@ pub struct DigestService {
     mail: Arc<MailService>,
     whatsapp: Arc<envoy_whatsapp::Store>,
     status: Mutex<RunStatus>,
+    model: Arc<dyn Model>,
     lock_path: PathBuf,
     host: Arc<dyn Host>,
     log: Arc<dyn ChangeLog>,
@@ -125,6 +126,7 @@ impl DigestService {
             mail: config.mail,
             whatsapp: config.whatsapp,
             status: Mutex::new(status),
+            model: Arc::new(ai::Unset),
             lock_path: config.data_dir.join("envoy.lock"),
             host: config.host,
             log: config.log,
@@ -134,6 +136,23 @@ impl DigestService {
         service.host.set_read_only(service.settings().map_or(true, |s| s.read_only));
         service.sync_accounts()?;
         Ok(service)
+    }
+
+    /// Gives the service the model its tasks run on. Without one every task says that no model
+    /// is chosen, and everything that needs none works.
+    pub fn with_model(mut self, model: Arc<dyn Model>) -> Self {
+        self.model = model;
+        self
+    }
+
+    /// The model seam, for whatever else in Envoy runs a task.
+    pub fn model(&self) -> Arc<dyn Model> {
+        self.model.clone()
+    }
+
+    /// The Models page's commands (`agent-kit` `docs/INTERFACES.md` section 2.4).
+    pub async fn models_ui(&self, cmd: &str, args: Value) -> Result<Value> {
+        self.model.ui(cmd, args).await
     }
 
     // Settings and keys.
@@ -181,26 +200,6 @@ impl DigestService {
         clean.x_daily_reads = clean.x_daily_reads.min(5000);
         clean.keep_days = clean.keep_days.clamp(7, 365);
         clean.profile = text::clip(clean.profile.trim(), 6000);
-        for model in [&mut clean.judge_model, &mut clean.brief_model] {
-            *model = model.trim().to_string();
-        }
-        clean.endpoint = clean.endpoint.trim().trim_end_matches('/').to_string();
-        if clean.engine == Engine::Compatible {
-            let ok = url::Url::parse(&clean.endpoint).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
-            if !ok {
-                return Err(Error::Other("Give the address of the model endpoint, starting with http".into()));
-            }
-            if clean.judge_model.is_empty() || clean.brief_model.is_empty() {
-                return Err(Error::Other("Name the models the endpoint should use".into()));
-            }
-        }
-        let (judge, brief) = clean.engine.models();
-        if clean.judge_model.is_empty() {
-            clean.judge_model = judge.into();
-        }
-        if clean.brief_model.is_empty() {
-            clean.brief_model = brief.into();
-        }
         Ok(clean)
     }
 
@@ -213,44 +212,9 @@ impl DigestService {
         }
     }
 
-    /// The model client for the chosen engine, or what is still missing for it.
-    fn client(&self, settings: &Settings) -> Result<Client> {
-        match settings.engine {
-            Engine::Claude => self
-                .endpoints
-                .claude_program
-                .clone()
-                .or_else(llm::find_claude)
-                .map(|program| Client::ClaudeCode { program })
-                .ok_or_else(|| {
-                    Error::NeedsSetup(
-                        "Claude Code is not installed. Install it and sign in with your Claude plan, or choose another model engine in Settings".into(),
-                    )
-                }),
-            Engine::Compatible if settings.endpoint.is_empty() => {
-                Err(Error::NeedsSetup("Give the address of the model endpoint in Settings".into()))
-            }
-            Engine::Compatible => Ok(Client::compatible(
-                self.http.clone(),
-                &settings.endpoint,
-                self.secrets.get(KeyName::Model.entry())?,
-            )),
-            Engine::Anthropic => self
-                .secrets
-                .get(KeyName::Anthropic.entry())?
-                .map(|key| Client::anthropic(self.http.clone(), &self.endpoints.anthropic, key))
-                .ok_or(Error::NeedsKey),
-        }
-    }
-
     pub fn key_status(&self) -> Result<KeyStatus> {
         let has = |name: KeyName| self.secrets.get(name.entry()).map(|v| v.is_some());
-        Ok(KeyStatus {
-            anthropic: has(KeyName::Anthropic)?,
-            model: has(KeyName::Model)?,
-            x: has(KeyName::X)?,
-            reddit: has(KeyName::Reddit)?,
-        })
+        Ok(KeyStatus { x: has(KeyName::X)?, reddit: has(KeyName::Reddit)? })
     }
 
     /// Stores a key in the credential store, or removes it when `value` is empty.
@@ -698,16 +662,21 @@ impl DigestService {
         };
         let until = (Local::now() + TimeDelta::days(7)).format("%Y-%m-%d").to_string();
         let settings = self.settings()?;
+        let sources = self.store.sources()?;
+        let messages_on = sources.iter().any(|s| s.enabled && s.kind.is_private());
+        let needed = [Some(ai::JUDGE), messages_on.then_some(ai::JUDGE_MAIL), Some(ai::BRIEF)];
+        let model_problem =
+            needed.into_iter().flatten().find_map(|task| self.model.resolve(task).err().map(|e| e.to_string()));
         Ok(Overview {
             brief,
             is_today,
             deadlines: self.store.deadlines(&day, &until)?,
             status: self.status(),
             keys: self.key_status()?,
-            engine: settings.engine,
-            model_ready: self.client(&settings).is_ok(),
+            model_ready: model_problem.is_none(),
+            model_problem,
             profile_set: !settings.profile.trim().is_empty(),
-            sources_enabled: self.store.sources()?.iter().filter(|s| s.enabled).count() as u32,
+            sources_enabled: sources.iter().filter(|s| s.enabled).count() as u32,
             last_collect_ms: self.store.get("last_collect_ms")?,
             waiting: self.store.waiting()?,
         })
@@ -840,36 +809,16 @@ impl DigestService {
         }
 
         // 2. Judge what is new, within the day's limit.
-        let client = self.client(&settings);
+        let judging = self.judge_all(&settings, report, on).await;
+        // What was spent so far counts towards the next brief, also when judging failed.
         let mut usage: Usage = self.store.get("usage_pending")?.unwrap_or_default();
-        if report.usage.x_posts > 0 {
-            let charged = f64::from(report.usage.x_posts) * X_POST_USD;
-            usage.x_posts += report.usage.x_posts;
-            usage.cost_usd += charged;
-            report.usage.cost_usd += charged;
-            self.store.put("usage_pending", &usage)?;
-        }
-        match &client {
-            Err(missing) => report.note = Some(missing.to_string()),
-            Ok(client) => {
-                let spent = self.judge_all(client, &settings, report, on).await;
-                let (spent, stopped) = match spent {
-                    Ok(spent) => (spent, None),
-                    Err((spent, e)) => (spent, Some(e)),
-                };
-                usage.judge_in += spent.input;
-                usage.judge_out += spent.output;
-                let (cost, unknown) = client.cost(&settings.judge_model, spent);
-                usage.cost_usd += cost;
-                usage.cost_unknown |= unknown;
-                report.usage.judge_in = spent.input;
-                report.usage.judge_out = spent.output;
-                report.usage.cost_usd += cost;
-                self.store.put("usage_pending", &usage)?;
-                if let Some(e) = stopped {
-                    report.note = Some(format!("Judging stopped: {e}"));
-                }
-            }
+        usage.add(&report.usage);
+        self.store.put("usage_pending", &usage)?;
+        let failed = judging?;
+        match &failed {
+            Some(e @ Error::Model { kind: "no_model" | "not_connected", .. }) => report.note = Some(e.to_string()),
+            Some(e) => report.note = Some(format!("Judging stopped: {e}")),
+            None => {}
         }
 
         // Messages that turned out important, once each. The first run after switching a source on
@@ -879,13 +828,11 @@ impl DigestService {
         // 3. Compose the brief.
         if what == RunWhat::Brief {
             let day = today();
-            let outcome = match &client {
-                Err(missing) => Err(Error::NeedsSetup(missing.to_string())),
-                // Every source failing means no network: a brief made now would be made of nothing.
-                Ok(_) if report.sources_read > 0 && reached == 0 => {
-                    Err(Error::Offline("any source, so no brief was written".into()))
-                }
-                Ok(client) => self.compose(client, &settings, &day, asked, usage, report, on).await,
+            // Every source failing means no network: a brief made now would be made of nothing.
+            let outcome = if report.sources_read > 0 && reached == 0 {
+                Err(Error::Offline("any source, so no brief was written".into()))
+            } else {
+                self.compose(&settings, &day, asked, failed, usage.clone(), report, on).await
             };
             match outcome {
                 Ok(()) => {
@@ -903,9 +850,21 @@ impl DigestService {
                         attempts.failed += 1;
                     }
                     attempts.last_ms = now_ms();
-                    self.store.put("brief_attempts", &attempts)?;
-                    self.store.tidy(now_ms(), settings.keep_days)?;
-                    return Err(e);
+                    // A scheduled brief the model cannot do is delivered unjudged: at once when
+                    // there is no model to try again, else after the last attempt.
+                    let give_up = !asked
+                        && e.is_model()
+                        && (matches!(e.kind(), "no_model" | "not_connected") || attempts.failed >= MAX_ATTEMPTS);
+                    if !give_up {
+                        self.store.put("brief_attempts", &attempts)?;
+                        self.store.tidy(now_ms(), settings.keep_days)?;
+                        return Err(e);
+                    }
+                    self.save_unjudged(&day, &e.to_string(), &usage)?;
+                    report.note = Some(e.to_string());
+                    report.brief_made = true;
+                    self.store.put("brief_attempts", &Attempts::default())?;
+                    self.store.put("usage_pending", &Usage::default())?;
                 }
             }
         }
@@ -952,55 +911,53 @@ impl DigestService {
         }
     }
 
-    /// Judges waiting stories in batches. Mail is judged in requests of its own, apart from public
-    /// stories. A batch the model declines or answers badly is split until the story that causes it
-    /// stands alone and is set aside. Returns the tokens spent, also when judging had to stop.
-    async fn judge_all(
-        &self,
-        client: &Client,
-        settings: &Settings,
-        report: &mut RunReport,
-        on: Progress<'_>,
-    ) -> std::result::Result<Spent, (Spent, Error)> {
-        let mut spent = Spent::default();
-        let fail = |spent: Spent| move |e: Error| (spent, e);
-        let judged: Daily = self.store.get("judged").map_err(fail(spent))?.unwrap_or_default();
+    /// Judges waiting stories in batches. Mail and chats are judged in requests of their own, by
+    /// their own task, apart from public stories. A batch the model declines or answers badly is
+    /// split until the story that causes it stands alone and is set aside. Any other failure stops
+    /// that task only, its stories wait, and the first such failure is returned.
+    async fn judge_all(&self, settings: &Settings, report: &mut RunReport, on: Progress<'_>) -> Result<Option<Error>> {
+        let judged: Daily = self.store.get("judged")?.unwrap_or_default();
         let mut allowance = settings.judge_limit.saturating_sub(if judged.day == today() { judged.used } else { 0 });
-        let mut queue: VecDeque<Vec<Pending>> = VecDeque::new();
-        for mail in [true, false] {
-            let pending = self.store.pending(mail, allowance).map_err(fail(spent))?;
+        let mut queue: VecDeque<(&'static str, Vec<Pending>)> = VecDeque::new();
+        for (mail, task) in [(true, ai::JUDGE_MAIL), (false, ai::JUDGE)] {
+            let pending = self.store.pending(mail, allowance)?;
             allowance = allowance.saturating_sub(pending.len() as u32);
-            queue.extend(pending.chunks(judge::BATCH).map(<[Pending]>::to_vec));
+            queue.extend(pending.chunks(judge::BATCH).map(|c| (task, c.to_vec())));
         }
-        let total: usize = queue.iter().map(Vec::len).sum();
+        let total: usize = queue.iter().map(|(_, batch)| batch.len()).sum();
         if total == 0 {
-            return Ok(spent);
+            return Ok(None);
         }
-        let examples = self.store.examples(20).map_err(fail(spent))?;
-        let corrections = self.store.corrections(20).map_err(fail(spent))?;
+        let examples = self.store.examples(20)?;
+        let corrections = self.store.corrections(20)?;
         let system = judge::system(&settings.profile, &examples, &corrections, &today());
         let schema = judge::schema();
         let mut missed: HashMap<i64, u8> = HashMap::new();
+        let mut failed = None;
         while !queue.is_empty() {
             self.progress(on, "judging", format!("Judged {} of {total} stories", report.judged));
-            let round: Vec<Vec<Pending>> = (0..JUDGE_AT_ONCE).filter_map(|_| queue.pop_front()).collect();
-            let prompts: Vec<String> = round.iter().map(|batch| judge::user(batch)).collect();
+            let round: Vec<(&'static str, Vec<Pending>)> =
+                (0..JUDGE_AT_ONCE).filter_map(|_| queue.pop_front()).collect();
             let mut jobs = Vec::new();
-            for prompt in &prompts {
-                jobs.push(client.json(&settings.judge_model, "low", &system, prompt, &schema));
+            for (task, batch) in &round {
+                let request = ai::form_request(system.clone(), judge::user(batch), schema.clone());
+                jobs.push(self.model.answer(task, request));
             }
             let replies = join_all(jobs).await;
-            for (batch, reply) in round.into_iter().zip(replies) {
+            let mut stopped = HashSet::new();
+            for ((task, batch), reply) in round.into_iter().zip(replies) {
+                let reply = reply.and_then(|answer| {
+                    report.usage.spend(task, &answer.resolved, answer.usage);
+                    answer.structured.ok_or_else(|| Error::BadAnswer("The model answered without the form".into()))
+                });
                 match reply {
-                    Ok((value, used)) => {
-                        spent.input += used.input;
-                        spent.output += used.output;
+                    Ok(value) => {
                         let verdicts = judge::verdicts(&value, &batch);
                         for (id, verdict) in &verdicts {
-                            self.store.set_verdict(*id, verdict, now_ms()).map_err(fail(spent))?;
+                            self.store.set_verdict(*id, verdict, now_ms())?;
                         }
                         report.judged += verdicts.len() as u32;
-                        self.spend("judged", verdicts.len() as u32).map_err(fail(spent))?;
+                        self.spend("judged", verdicts.len() as u32)?;
                         // Stories the model left out get one more try, then are set aside.
                         let mut again = Vec::new();
                         for pending in batch {
@@ -1010,29 +967,65 @@ impl DigestService {
                             let tries = missed.entry(pending.id).or_insert(0);
                             *tries += 1;
                             if *tries >= 2 {
-                                self.set_aside(pending.id).map_err(fail(spent))?;
+                                self.set_aside(pending.id)?;
                             } else {
                                 again.push(pending);
                             }
                         }
                         if !again.is_empty() {
-                            queue.push_back(again);
+                            queue.push_back((task, again));
                         }
                     }
-                    Err(Error::Refused | Error::BadAnswer(_)) => {
+                    Err(Error::BadAnswer(_)) => {
                         if batch.len() == 1 {
-                            self.set_aside(batch[0].id).map_err(fail(spent))?;
+                            self.set_aside(batch[0].id)?;
                         } else {
                             let (a, b) = batch.split_at(batch.len() / 2);
-                            queue.push_back(a.to_vec());
-                            queue.push_back(b.to_vec());
+                            queue.push_back((task, a.to_vec()));
+                            queue.push_back((task, b.to_vec()));
                         }
                     }
-                    Err(e) => return Err((spent, e)),
+                    Err(e) => {
+                        stopped.insert(task);
+                        failed.get_or_insert(e);
+                    }
+                }
+            }
+            queue.retain(|(task, _)| !stopped.contains(task));
+        }
+        Ok(failed)
+    }
+
+    /// Saves today's brief as the newest stories of each source, saying why it was not judged.
+    /// The stories are not marked as used, so that a later brief can still choose them.
+    fn save_unjudged(&self, day: &str, reason: &str, usage: &Usage) -> Result<()> {
+        let since = now_ms() - 3 * DAY_MS;
+        let sources = self.store.sources()?;
+        let mut newest = Vec::new();
+        for source in sources.iter().filter(|s| s.enabled) {
+            let filter = ItemFilter { source_id: Some(source.id), limit: Some(UNJUDGED_MOST), ..ItemFilter::default() };
+            let fresh: VecDeque<Item> = self
+                .store
+                .items(&filter)?
+                .into_iter()
+                .filter(|i| i.found_ms >= since && i.brief_id.is_none() && i.lane != Some(Lane::None))
+                .collect();
+            newest.push(fresh);
+        }
+        // One from each source in turn, so that a busy source does not take every place.
+        let mut chosen = Vec::new();
+        while chosen.len() < UNJUDGED_MOST as usize && newest.iter().any(|q| !q.is_empty()) {
+            for queue in &mut newest {
+                if chosen.len() < UNJUDGED_MOST as usize {
+                    chosen.extend(queue.pop_front());
                 }
             }
         }
-        Ok(spent)
+        let opportunity_sources: HashSet<i64> =
+            sources.iter().filter(|s| s.lane_hint == Some(Lane::Opportunity)).map(|s| s.id).collect();
+        let brief = brief::unjudged(reason, chosen, &opportunity_sources);
+        self.store.save_brief(day, &brief.headline, &brief.body(), usage, &[], now_ms())?;
+        Ok(())
     }
 
     /// A story the model could not judge is kept out of the way instead of being asked again forever.
@@ -1051,10 +1044,10 @@ impl DigestService {
     #[allow(clippy::too_many_arguments)]
     async fn compose(
         &self,
-        client: &Client,
         settings: &Settings,
         day: &str,
         asked: bool,
+        judging_failed: Option<Error>,
         mut usage: Usage,
         report: &mut RunReport,
         on: Progress<'_>,
@@ -1076,6 +1069,14 @@ impl DigestService {
             texts: HashMap::new(),
             pages: HashMap::new(),
         };
+        // Nothing could be judged and nothing judged earlier is left: an empty brief would
+        // claim that nothing needed attention.
+        if offer.is_empty()
+            && report.judged == 0
+            && let Some(e) = judging_failed
+        {
+            return Err(e);
+        }
         let composed = if offer.is_empty() {
             Composed::empty()
         } else {
@@ -1106,16 +1107,14 @@ impl DigestService {
             }
             self.progress(on, "composing", "Writing the brief".into());
             let system = brief::system(&settings.profile, day);
-            let (reply, spent) =
-                client.json(&settings.brief_model, "medium", &system, &brief::user(&offer), &brief::schema()).await?;
-            usage.brief_in += spent.input;
-            usage.brief_out += spent.output;
-            let (cost, unknown) = client.cost(&settings.brief_model, spent);
-            usage.cost_usd += cost;
-            usage.cost_unknown |= unknown;
-            report.usage.brief_in = spent.input;
-            report.usage.brief_out = spent.output;
-            report.usage.cost_usd += cost;
+            let request = ai::form_request(system, brief::user(&offer), brief::schema());
+            let answer = self.model.answer(ai::BRIEF, request).await?;
+            let mut spent = Usage::default();
+            spent.spend(ai::BRIEF, &answer.resolved, answer.usage);
+            usage.add(&spent);
+            report.usage.add(&spent);
+            let reply =
+                answer.structured.ok_or_else(|| Error::BadAnswer("The model answered without the form".into()))?;
             brief::finish(&reply, &offer)
         };
         for (id, facts) in &composed.facts {
@@ -1182,7 +1181,7 @@ fn own_source(kind: SourceKind, name: String, config: SourceConfig, every_min: u
     }
 }
 
-/// What X charges for one post read (list price, read 2026-12-15).
-const X_POST_USD: f64 = 0.005;
+/// The most stories a brief that was not judged lists.
+const UNJUDGED_MOST: u32 = 20;
 /// Days of WhatsApp message text kept on this computer.
 const WHATSAPP_KEEP_DAYS: u32 = 30;

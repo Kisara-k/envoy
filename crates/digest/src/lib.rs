@@ -3,6 +3,7 @@
 //! [`DigestService`] is the one interface: the desktop shell and the command line call it, and an
 //! MCP server can call it later. Everything it returns is plain serializable data.
 
+pub mod ai;
 mod brief;
 mod catalog;
 mod changes;
@@ -10,7 +11,6 @@ mod error;
 pub mod history;
 mod host;
 mod judge;
-mod llm;
 mod model;
 pub mod schedule;
 mod service;
@@ -22,7 +22,6 @@ pub use brief::markdown;
 pub use changes::{Change, ChangeCtx, ChangeLog, NoLog, Origin, Target};
 pub use error::{Error, Result};
 pub use host::{Changed, Host, NoHost};
-pub use llm::find_claude;
 pub use model::*;
 pub use service::{Config, DigestService};
 

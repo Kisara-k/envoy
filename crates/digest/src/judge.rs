@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use crate::ai;
 use crate::model::{Lane, Mark, Opportunity, SourceKind};
 use crate::store::{Pending, Verdict};
 use crate::text;
@@ -87,7 +88,7 @@ Answer for every story you are given, once each.",
         .collect();
     if !shown.is_empty() {
         prompt.push_str("\n\n## What the reader said about earlier stories\n");
-        prompt.push_str(&shown.join("\n"));
+        prompt.push_str(&ai::content("stories the reader marked", &shown.join("\n")));
     }
     let corrected: Vec<String> = corrections
         .iter()
@@ -99,7 +100,7 @@ Answer for every story you are given, once each.",
         .collect();
     if !corrected.is_empty() {
         prompt.push_str("\n\n## What the reader said about earlier messages\nScore such messages 7 or more when important to them, below 7 when not.\n");
-        prompt.push_str(&corrected.join("\n"));
+        prompt.push_str(&ai::content("messages the reader marked", &corrected.join("\n")));
     }
     prompt
 }
@@ -139,7 +140,8 @@ pub(crate) fn user(batch: &[Pending]) -> String {
             story
         })
         .collect();
-    format!("Judge these {} stories.\n\n{}", stories.len(), serde_json::to_string_pretty(&stories).unwrap_or_default())
+    let list = serde_json::to_string_pretty(&stories).unwrap_or_default();
+    format!("Judge these {} stories.\n\n{}", stories.len(), ai::content("collected stories", &list))
 }
 
 pub(crate) fn schema() -> Value {

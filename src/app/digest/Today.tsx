@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Check, CircleAlert, CircleCheck, Copy, Newspaper, RefreshCw } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
-import { ago, cost, longDay, shortDay } from "../../core/digest-format";
+import { ago, longDay, shortDay } from "../../core/digest-format";
 import type { Brief, BriefRef, Entry } from "../../core/digest-types";
+import { BriefUsage, openModels } from "./Models";
 import { Deadline, Facts, Marks, StoryTitle, open } from "./Story";
 
 function EntryCard({ entry, kind }: { entry: Entry; kind: "knowledge" | "opportunity" | "mail" }) {
@@ -74,10 +75,10 @@ function Setup() {
   const steps: [boolean, string, string, () => void, string][] = [
     [
       overview.modelReady,
-      "Choose how Envoy reaches a model",
-      "Your Claude plan through Claude Code, OpenRouter, a local Ollama, or an API key.",
-      () => show("settings"),
-      "Open Settings",
+      "Choose a model",
+      overview.modelProblem ?? "Each task runs on one of your presets: Claude, OpenRouter or Ollama.",
+      openModels,
+      "Open Models",
     ],
     [
       overview.profileSet,
@@ -263,12 +264,6 @@ export function Today() {
                     <dd>{overview.waiting}</dd>
                   </>
                 )}
-                {brief && (
-                  <>
-                    <dt>This brief</dt>
-                    <dd>{cost(brief.usage.costUsd, brief.usage.costUnknown)}</dd>
-                  </>
-                )}
               </dl>
             )}
             {!run.running && last && last.errors.length > 0 && (
@@ -288,6 +283,8 @@ export function Today() {
               Collect now
             </button>
           </section>
+
+          {brief && <BriefUsage usage={brief.usage} />}
 
           {briefs.length > 1 && (
             <section className="pane glass side-card">

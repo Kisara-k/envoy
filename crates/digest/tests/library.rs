@@ -2,13 +2,12 @@
 
 mod support;
 
-use envoy_digest::{ItemFilter, KeyName, Lane, Mark, RunWhat, SourceKind};
+use envoy_digest::{ItemFilter, Lane, Mark, RunWhat, SourceKind};
 use support::{owner, quiet, rss, source, world};
 
 #[tokio::test]
 async fn search_and_filters_combine_and_a_brief_exports_as_markdown() {
     let w = world();
-    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set(
         "/a.xml",
         rss(&[

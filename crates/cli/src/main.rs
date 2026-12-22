@@ -5,26 +5,28 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use envoy_digest::{ChangeCtx, Changed, DigestService, Host, KeyName, RunStatus, RunWhat, SettingsPatch};
+use envoy_digest::{ChangeCtx, Changed, DigestService, Host, KeyName, RunStatus, RunWhat, SettingsPatch, ai};
 use envoy_mail::{KeyringStore, MailService, paths};
+use serde_json::{Value, json};
 
 const HELP: &str = "Envoy, from the command line.
 
 Usage: envoy-cli [--dev] <command>
 
-  status            Keys, sources and the last run
+  status            What each model task runs on, keys, sources and the last run
   run               Collect from due sources and judge what is new
   brief             Collect, judge and write today's brief (replaces today's if there is one)
   show              Print the latest brief as Markdown
   sources           List sources and how their last collection went
   starters          Add the starter sources that are not there yet
   profile <file>    Set the interest profile from a text file
-  key <name> <VAR>  Store a key (anthropic, model, x, reddit) read from the environment variable VAR
+  key <name> <VAR>  Store a key (x, reddit) read from the environment variable VAR
 
   --dev             Use the development data and credentials instead of the real ones
   ENVOY_HOME        Environment variable: use this folder for data
 
-The key for reddit is written as client-id:client-secret.";
+The key for reddit is written as client-id:client-secret. Models and their keys are chosen in the
+window, under Settings, Models.";
 
 /// The command line's side of a change: the mail service follows read-only mode. Starting with
 /// Windows is applied by the window when it notices the change.
@@ -46,12 +48,36 @@ fn progress(status: &RunStatus) {
     }
 }
 
+/// One line for each task: the preset it uses and what that runs on, or why it cannot run.
+async fn print_models(service: &DigestService) -> Result<(), envoy_digest::Error> {
+    let page = service.models_ui("get", json!({})).await?;
+    for spec in ai::tasks() {
+        let task = &page["tasks"][spec.id.as_str()];
+        let id = task["preset"].as_str().unwrap_or_default();
+        let preset = page["presets"]
+            .as_array()
+            .and_then(|all| all.iter().find(|p| p["id"] == id))
+            .and_then(|p| p["name"].as_str())
+            .unwrap_or(id);
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+        let on = &task["resolved"];
+        let runs = match on["problem"]["message"].as_str() {
+            Some(problem) => problem.to_string(),
+            None => format!("{} {}", text(&on["provider"]), text(&on["model"])),
+        };
+        println!("{:<24} {preset:<10} {runs}", spec.name);
+    }
+    Ok(())
+}
+
 async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["status"] => {
             let overview = service.overview()?;
             let yes = |b: bool| if b { "set" } else { "not set" };
-            println!("Model ({:?}): {}", overview.engine, yes(overview.model_ready));
+            if let Err(e) = print_models(service).await {
+                println!("Models: {e}");
+            }
             println!("X key: {}   Reddit key: {}", yes(overview.keys.x), yes(overview.keys.reddit));
             println!("Profile: {}", if overview.profile_set { "written" } else { "not written" });
             println!("Sources switched on: {}", overview.sources_enabled);
@@ -85,12 +111,12 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
             if let Some(note) = &report.note {
                 println!("  {note}");
             }
-            let cost = if report.usage.cost_unknown {
-                "unknown".to_string()
-            } else {
-                format!("about ${:.3}", report.usage.cost_usd)
-            };
-            println!("Cost of this run: {cost}");
+            for step in &report.usage.steps {
+                println!(
+                    "  {}: {} tokens in, {} out, on {} {}",
+                    step.task, step.input_tokens, step.output_tokens, step.provider, step.model
+                );
+            }
             if report.brief_made {
                 println!("Today's brief is written. `envoy-cli show` prints it.");
             }
@@ -129,11 +155,9 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
         }
         ["key", name, var] => {
             let key = match *name {
-                "anthropic" => KeyName::Anthropic,
-                "model" => KeyName::Model,
                 "x" => KeyName::X,
                 "reddit" => KeyName::Reddit,
-                _ => return Err("The key is one of: anthropic, model, x, reddit".into()),
+                _ => return Err("The key is one of: x, reddit".into()),
             };
             let value = std::env::var(var).map_err(|_| format!("The environment variable {var} is not set"))?;
             service.set_key(key, &value)?;
@@ -144,14 +168,17 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let dev = args.iter().any(|a| a == "--dev");
     args.retain(|a| a != "--dev");
     if args.is_empty() || args[0] == "help" || args[0] == "--help" {
         println!("{HELP}");
         return ExitCode::SUCCESS;
+    }
+    if dev {
+        // SAFETY: nothing has started another thread yet.
+        unsafe { ai::use_dev_shared_dir() };
     }
     let (app_name, secret_service) = envoy_digest::names(dev);
     let data_dir = paths::data_dir(app_name);
@@ -178,13 +205,18 @@ async fn main() -> ExitCode {
         .map_err(|e| e.to_string())
     });
     let service = match opened {
-        Ok(service) => service,
+        Ok(service) => service.with_model(Arc::new(ai::Library::open())),
         Err(e) => {
             eprintln!("Could not open Envoy's data: {e}");
             return ExitCode::FAILURE;
         }
     };
-    match command(&service, &args).await {
+    let ran = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(Into::into)
+        .and_then(|runtime| runtime.block_on(command(&service, &args)));
+    match ran {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{e}");

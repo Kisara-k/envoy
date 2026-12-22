@@ -210,6 +210,7 @@ async fn a_failing_source_is_recorded_and_the_others_still_collect() {
 async fn x_reads_stay_within_the_daily_allowance() {
     let w = world();
     w.digest.set_key(KeyName::X, "t").unwrap();
+    w.model.unchoose(envoy_digest::ai::JUDGE);
     let mut settings = w.digest.settings().unwrap();
     settings.x_daily_reads = 7;
     save(&w.digest, &settings).unwrap();
@@ -224,7 +225,7 @@ async fn x_reads_stay_within_the_daily_allowance() {
     w.digest.save_source(&source(SourceKind::X, "Ada", "@ada"), &owner()).unwrap();
 
     let first = w.digest.run(RunWhat::Brief, &quiet).await;
-    assert!(first.is_err(), "no model key, so no brief");
+    assert_eq!(first.unwrap_err().kind(), "no_model");
     let asked = w.fake.seen("/2/users/42/tweets");
     assert!(asked[0].url.contains("max_results=7") && asked[0].url.contains("exclude=retweets"), "{}", asked[0].url);
     assert_eq!(w.digest.list_items(&all()).unwrap().len(), 6);
