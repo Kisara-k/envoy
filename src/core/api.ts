@@ -1,5 +1,5 @@
 // The only file that talks to the shell. Mirrors src-tauri/src/commands.rs, digest_commands.rs,
-// assist_commands.rs and whatsapp_commands.rs; change them together.
+// assist_commands.rs, whatsapp_commands.rs and `take_open` in lib.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Changed, RunStatus } from "./digest-types";
@@ -67,6 +67,9 @@ const tauri: Api = {
   whatsappMessages: (chat) => invoke("whatsapp_messages", { chat }),
   whatsappSend: (chat, text) => invoke("whatsapp_send", { chat, text }),
   onWhatsApp: (listener) => listen("envoy://whatsapp", () => listener()),
+
+  takeOpen: () => invoke("take_open"),
+  onOpen: (listener) => listen("envoy://open", () => listener()),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -82,6 +85,9 @@ const backend: Promise<Api> =
           ...mail.sampleApi(),
           ...digest.sampleDigest(),
           ...assist.sampleAssist(),
+          // Only another program asks the window to show something.
+          takeOpen: async () => null,
+          onOpen: async () => () => {},
         }),
       );
 

@@ -6,9 +6,10 @@ mod commands;
 mod digest_commands;
 mod whatsapp_commands;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use envoy_assist::{AppLink, Assist, Assistant, LinkParts, OpenTarget};
 use envoy_digest::history::History;
 use envoy_digest::{Changed, DigestService, Host, RunReport, ai};
 use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
@@ -26,6 +27,30 @@ const DEV: bool = cfg!(debug_assertions);
 const HIDDEN: &str = "--hidden";
 /// Given by a program that starts Envoy to use it; the same as `--hidden`.
 const BACKGROUND: &str = "--background";
+/// Tells the window that there is something to show; it takes it with `take_open`.
+const OPEN_EVENT: &str = "envoy://open";
+
+/// What another program last asked the window to show, kept until the window takes it, so that a
+/// window that is still loading does not miss it.
+#[derive(Default)]
+struct Opening(Mutex<Option<OpenTarget>>);
+
+#[tauri::command]
+fn take_open(opening: tauri::State<'_, Opening>) -> Option<OpenTarget> {
+    opening.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+}
+
+/// Starts or stops the connection for Franziska to match the owner's switch.
+fn sync_link(app: &AppHandle) {
+    let Some(link) = app.try_state::<Arc<AppLink>>() else { return };
+    let link = link.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(problem) = link.sync().await {
+            // Envoy works without the connection; the next change of a setting tries again.
+            eprintln!("The connection for Franziska did not start: {problem}");
+        }
+    });
+}
 
 fn wants_no_window(args: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
     args.into_iter().any(|a| a.as_ref() == HIDDEN || a.as_ref() == BACKGROUND)
@@ -53,6 +78,10 @@ impl Host for ShellHost {
 
     fn changed(&self, changed: &[Changed]) {
         let _ = self.app.emit(digest_commands::DATA_EVENT, changed);
+        // The switch can be changed from the window or the command line.
+        if changed.iter().any(|c| matches!(c, Changed::Settings | Changed::Everything)) {
+            sync_link(&self.app);
+        }
     }
 }
 
@@ -194,7 +223,7 @@ pub fn run() {
                     endpoints: envoy_digest::Endpoints::default(),
                     secrets,
                     mail: mail.clone(),
-                    whatsapp: chats,
+                    whatsapp: chats.clone(),
                     // Mail and the link start read-only; opening the service opens them up only if the
                     // owner's saved setting says so.
                     host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
@@ -202,9 +231,33 @@ pub fn run() {
                 })?
                 .with_model(Arc::new(ai::Library::open())),
             );
-            app.manage(mail);
+            app.manage(mail.clone());
             app.manage(digest.clone());
-            app.manage(assist_commands::start(app.handle(), data_dir, digest.clone(), history)?);
+            let assist: Assist = assist_commands::start(app.handle(), data_dir, digest.clone(), history.clone())?;
+            app.manage(assist.clone());
+            app.manage(Opening::default());
+            let show_for_link = {
+                let handle = app.handle().clone();
+                move |target: OpenTarget| {
+                    let opening = handle.state::<Opening>();
+                    *opening.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(target);
+                    show(&handle);
+                    let _ = handle.emit(OPEN_EVENT, ());
+                }
+            };
+            app.manage(Arc::new(AppLink::new(LinkParts {
+                service: digest.clone(),
+                history,
+                mail,
+                chats,
+                assist,
+                assistant: app.state::<Arc<Assistant>>().inner().clone(),
+                name: if DEV { "envoy.dev" } else { "envoy" },
+                version: env!("CARGO_PKG_VERSION").into(),
+                shared: None,
+                show: Arc::new(show_for_link),
+            })));
+            sync_link(app.handle());
 
             let open = MenuItem::with_id(app, "open", "Open Envoy", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -308,7 +361,16 @@ pub fn run() {
             assist_commands::history_resolve,
             assist_commands::history_restore_profile,
             assist_commands::history_erase,
+            take_open,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Envoy");
+        .build(tauri::generate_context!())
+        .expect("error while running Envoy")
+        .run(|app, event| {
+            // Leaves the registration saying that Envoy is not running.
+            if let tauri::RunEvent::Exit = event
+                && let Some(link) = app.try_state::<Arc<AppLink>>()
+            {
+                tauri::async_runtime::block_on(link.close());
+            }
+        });
 }

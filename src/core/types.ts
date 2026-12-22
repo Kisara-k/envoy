@@ -1,5 +1,5 @@
 import type { AssistApi } from "./assist-types";
-import type { DigestApi } from "./digest-types";
+import type { DigestApi, Item } from "./digest-types";
 
 // Mirrors crates/mail/src/model.rs. Change both together.
 
@@ -123,4 +123,18 @@ export interface MailApi {
   openLink(url: string): Promise<void>;
 }
 
-export type Api = MailApi & DigestApi & AssistApi;
+/** What another program asked the window to show. Mirrors `OpenTarget` in crates/assist/src/link.rs. */
+export interface OpenTarget {
+  what: "item" | "setting" | "history" | "request";
+  /** The setting's name or the request's id. */
+  id: string | null;
+  item: Item | null;
+}
+
+export interface ShellApi {
+  /** What was last asked to be shown, once; null when there is nothing. */
+  takeOpen(): Promise<OpenTarget | null>;
+  onOpen(listener: () => void): Promise<() => void>;
+}
+
+export type Api = MailApi & DigestApi & AssistApi & ShellApi;

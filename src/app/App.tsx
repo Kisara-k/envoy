@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CircleAlert,
   Inbox as InboxIcon,
@@ -15,13 +15,16 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { api } from "../core/api";
 import { useAssist } from "../core/assist";
-import { useDigest, type ViewName } from "../core/digest";
+import { say, useDigest, type ViewName } from "../core/digest";
+import type { Item } from "../core/digest-types";
 import { Inbox } from "./digest/Inbox";
 import { Library } from "./digest/Library";
 import { Opportunities } from "./digest/Opportunities";
 import { Settings } from "./digest/Settings";
 import { Sources } from "./digest/Sources";
+import { Marks, StoryTitle } from "./digest/Story";
 import { Today } from "./digest/Today";
 import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
@@ -29,6 +32,7 @@ import { installTips } from "../design/tips";
 import { AccountsDialog } from "./AccountsDialog";
 import { AskBar } from "./assist/AskBar";
 import { AssistPage } from "./assist/AssistPage";
+import { Modal } from "./assist/Modal";
 import { Reader } from "./Reader";
 import { Sidebar } from "./Sidebar";
 import { ThreadList } from "./ThreadList";
@@ -66,8 +70,36 @@ export function App() {
   const [dialog, setDialog] = useState(false);
   const [search, setSearch] = useState("");
   const searchBox = useRef<HTMLInputElement>(null);
+  // What another program asked to see: a story, or a setting on the Settings page.
+  const [shownItem, setShownItem] = useState<Item | null>(null);
+  const [setting, setSetting] = useState<string | null>(null);
+  const settingShown = useCallback(() => setSetting(null), []);
 
   useEffect(() => installTips(), []);
+  useEffect(() => {
+    const take = () =>
+      api.takeOpen().then((target) => {
+        if (!target) return;
+        const assist = useAssist.getState();
+        if (target.what === "history") assist.show("changes");
+        else if (target.what === "request") {
+          // Far enough back that the request is on the page.
+          useAssist.setState((s) => ({ limit: Math.max(s.limit, 500) }));
+          assist.show("requests", Number(target.id));
+          void useAssist.getState().load();
+        } else if (target.what === "setting") {
+          assist.close();
+          setSetting(target.id);
+          useDigest.getState().show("settings");
+        } else if (target.item) {
+          // Shown over the page: opening the conversation itself would mark it read in Gmail.
+          setShownItem(target.item);
+        }
+      }, say);
+    void take();
+    const stop = api.onOpen(() => void take());
+    return () => void stop.then((off) => off());
+  }, []);
   useEffect(() => void useMail.getState().init(), []);
   useEffect(() => void useDigest.getState().init(), []);
   useEffect(() => void useAssist.getState().init(), []);
@@ -239,7 +271,7 @@ export function App() {
       ) : view === "sources" ? (
         <Sources key={outside} />
       ) : view === "settings" ? (
-        <Settings onAccounts={() => setDialog(true)} />
+        <Settings onAccounts={() => setDialog(true)} reveal={setting} onRevealed={settingShown} />
       ) : !ready ? (
         <main className="layout setup" />
       ) : hasAccounts ? (
@@ -268,6 +300,23 @@ export function App() {
       )}
 
       <AccountsDialog open={dialog} onClose={() => setDialog(false)} />
+
+      {shownItem && (
+        <Modal key={shownItem.id} title={shownItem.sourceName} onClose={() => setShownItem(null)}>
+          {(close) => (
+            <>
+              <StoryTitle title={shownItem.title || "(no title)"} url={shownItem.url} />
+              <p className="dialog-text">{shownItem.summary || shownItem.excerpt}</p>
+              <div className="dialog-foot">
+                <Marks item={shownItem} />
+                <button type="button" className="btn primary" autoFocus onClick={close}>
+                  Close
+                </button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
 
       {notice && (
         <div className="notice glass" role="alert">

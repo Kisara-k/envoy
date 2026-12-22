@@ -95,7 +95,34 @@ function edited(saved: SettingsData, draft: SettingsData): Partial<SettingsData>
   return Object.fromEntries(names.filter((k) => draft[k] !== saved[k]).map((k) => [k, draft[k]]));
 }
 
-export function Settings({ onAccounts }: { onAccounts: () => void }) {
+/** The section that holds each setting, for a program that asks to see one. */
+const SECTIONS: Record<string, string> = {
+  readOnly: "safety",
+  franziskaAccess: "franziska",
+  profile: "interests",
+  briefTime: "schedule",
+  collectEveryMin: "schedule",
+  judgeLimit: "schedule",
+  xDailyReads: "schedule",
+  keepDays: "schedule",
+  keepInTray: "running",
+  autostart: "running",
+  notify: "running",
+  models: "models",
+  x: "keys",
+  reddit: "keys",
+};
+
+export function Settings({
+  onAccounts,
+  reveal,
+  onRevealed,
+}: {
+  onAccounts: () => void;
+  /** A setting to bring into view, once the page has loaded. */
+  reveal: string | null;
+  onRevealed: () => void;
+}) {
   const reload = useDigest((s) => s.reload);
   const version = useDigest((s) => s.settingsVersion);
   const [form, setForm] = useState<{ saved: SettingsData; draft: SettingsData } | null>(null);
@@ -115,6 +142,14 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
       );
     void loadKeys();
   }, [version]);
+
+  const loaded = form !== null;
+  useEffect(() => {
+    if (!loaded || !reveal) return;
+    const section = SECTIONS[reveal];
+    if (section) document.getElementById(section)?.scrollIntoView({ block: "start" });
+    onRevealed();
+  }, [loaded, reveal, onRevealed]);
 
   if (!form) return <div className="page" aria-busy="true" />;
   const { saved, draft } = form;
@@ -152,7 +187,11 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
       </span>
     </label>
   );
-  const toggle = (key: "keepInTray" | "autostart" | "notify" | "readOnly", label: string, text: string) => (
+  const toggle = (
+    key: "keepInTray" | "autostart" | "notify" | "readOnly" | "franziskaAccess",
+    label: string,
+    text: string,
+  ) => (
     <div className="toggle">
       <button
         className="switch"
@@ -180,7 +219,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
           </header>
 
           <form className="settings" onSubmit={(e) => void save(e)}>
-            <section className="brief-section">
+            <section className="brief-section" id="safety">
               <h3>Safety</h3>
               {toggle(
                 "readOnly",
@@ -189,7 +228,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
               )}
             </section>
 
-            <section className="brief-section">
+            <section className="brief-section" id="interests">
               <h3>What you care about</h3>
               <p className="muted note">
                 Written in your own words: what you work on, what you want to hear about, what you do not.
@@ -209,7 +248,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
               </label>
             </section>
 
-            <section className="brief-section">
+            <section className="brief-section" id="schedule">
               <h3>Schedule and limits</h3>
               <div className="field-row">
                 <label className="field num">
@@ -242,7 +281,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
               </div>
             </section>
 
-            <section className="brief-section">
+            <section className="brief-section" id="running">
               <h3>Running</h3>
               {toggle(
                 "keepInTray",
@@ -251,6 +290,15 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
               )}
               {toggle("autostart", "Start with Windows", "Starts hidden, in the notification area.")}
               {toggle("notify", "Tell me when the brief is ready", "One notification a day.")}
+            </section>
+
+            <section className="brief-section" id="franziska">
+              <h3>Franziska</h3>
+              {toggle(
+                "franziskaAccess",
+                "Franziska can use Envoy",
+                "She can read everything here, mail and chats included, and act for you on this computer.",
+              )}
             </section>
 
             <div className="save-bar">
@@ -272,7 +320,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
 
           <Models />
 
-          <section className="brief-section">
+          <section className="brief-section" id="keys">
             <h3>Source keys</h3>
             <p className="muted note">
               Kept in Windows Credential Manager, never in Envoy's files. A stored key is not shown again.

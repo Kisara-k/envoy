@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 envoy-digest.workspace = true
+envoy-mail.workspace = true
+envoy-whatsapp.workspace = true
 agent-kit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -18,6 +20,4 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 thiserror = "2"
 
 [dev-dependencies]
-envoy-mail.workspace = true
-envoy-whatsapp.workspace = true
 tempfile = "3"
