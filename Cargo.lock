@@ -1379,6 +1379,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "envoy-assist"
+version = "0.1.0"
+dependencies = [
+ "agent-kit",
+ "async-trait",
+ "chrono",
+ "envoy-digest",
+ "envoy-mail",
+ "envoy-whatsapp",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "envoy-cli"
 version = "0.1.0"
 dependencies = [
