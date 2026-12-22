@@ -2,32 +2,12 @@ import { useEffect, useState } from "react";
 import { CircleCheck, UsersRound } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
-import type { Engine, KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
+import type { KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
 import { useMail } from "../../core/store";
 import { messageOf } from "../../core/types";
-
-const ENGINES: [Engine, string, string][] = [
-  [
-    "claude",
-    "Claude plan",
-    "Runs Claude Code on this computer, signed in with your Claude subscription. No key, nothing billed per request; it counts against your plan's limits. Install Claude Code and sign in once by running claude in a terminal.",
-  ],
-  [
-    "compatible",
-    "OpenRouter or Ollama",
-    "Any OpenAI-compatible endpoint. OpenRouter: https://openrouter.ai/api/v1 with a key. Ollama on this computer: http://localhost:11434/v1 with no key, and nothing leaves the machine.",
-  ],
-  ["anthropic", "Anthropic API key", "Anthropic's API, billed per request to the key stored below."],
-];
+import { Models, ModelNote } from "./Models";
 
 const KEYS: [KeyName, string, string, string][] = [
-  ["anthropic", "Anthropic API key", "Only for the Anthropic API engine.", "sk-ant-..."],
-  [
-    "model",
-    "Endpoint key",
-    "Only for the OpenRouter or Ollama engine. A local Ollama needs none.",
-    "sk-or-...",
-  ],
   ["x", "X API bearer token", "Only for X sources. X bills you for each post read.", "Bearer token"],
   [
     "reddit",
@@ -143,18 +123,6 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
     setDraft({ ...draft, [key]: value });
     setDone(false);
   };
-  // Model names belong to an engine: switching offers that engine's usual ones.
-  const choose = (engine: Engine) => {
-    if (engine === draft.engine) return;
-    const claude = engine !== "compatible";
-    setDraft({
-      ...draft,
-      engine,
-      judgeModel: claude ? "claude-haiku-5-5" : "",
-      briefModel: claude ? "claude-opus-5-5" : "",
-    });
-    setDone(false);
-  };
   const patch = edited(saved, draft);
   const dirty = Object.keys(patch).length > 0;
   const save = async (e: React.FormEvent) => {
@@ -225,8 +193,9 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
               <h3>What you care about</h3>
               <p className="muted note">
                 Written in your own words: what you work on, what you want to hear about, what you do not.
-                Envoy gives this to Claude with every story it judges, so it decides what reaches you.
+                Envoy sends this with every story it judges, so it decides what reaches you.
               </p>
+              <ModelNote />
               <label className="field profile">
                 <span className="sr-only">Your interests</span>
                 <textarea
@@ -261,7 +230,7 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
                   "judgeLimit",
                   "Judge at most",
                   "stories a day",
-                  "Caps what a day can cost. Stories over the limit wait for the next day",
+                  "Caps what a day can use. Stories over the limit wait for the next day",
                 )}
                 {number("xDailyReads", "Read at most", "X posts a day", "X charges for every post read")}
                 {number(
@@ -271,57 +240,6 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
                   "Saved stories and anything that was in a brief are kept",
                 )}
               </div>
-            </section>
-
-            <section className="brief-section">
-              <h3>Model</h3>
-              <div className="tabs" role="radiogroup" aria-label="Model engine">
-                {ENGINES.map(([engine, label]) => (
-                  <button
-                    key={engine}
-                    type="button"
-                    role="radio"
-                    aria-checked={draft.engine === engine}
-                    onClick={() => choose(engine)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="muted note">{ENGINES.find(([engine]) => engine === draft.engine)?.[2]}</p>
-              <div className="field-row">
-                {draft.engine === "compatible" && (
-                  <label className="field model">
-                    Endpoint address
-                    <input
-                      value={draft.endpoint}
-                      spellCheck={false}
-                      placeholder="http://localhost:11434/v1"
-                      onChange={(e) => set("endpoint", e.target.value)}
-                    />
-                  </label>
-                )}
-                <label className="field model">
-                  Judging
-                  <input
-                    value={draft.judgeModel}
-                    spellCheck={false}
-                    onChange={(e) => set("judgeModel", e.target.value)}
-                  />
-                </label>
-                <label className="field model">
-                  Writing the brief
-                  <input
-                    value={draft.briefModel}
-                    spellCheck={false}
-                    onChange={(e) => set("briefModel", e.target.value)}
-                  />
-                </label>
-              </div>
-              <p className="muted note">
-                Judging runs on every story, so a small model keeps it cheap and quick. The brief is one
-                request a day.
-              </p>
             </section>
 
             <section className="brief-section">
@@ -352,8 +270,10 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
             </div>
           </form>
 
+          <Models />
+
           <section className="brief-section">
-            <h3>Keys</h3>
+            <h3>Source keys</h3>
             <p className="muted note">
               Kept in Windows Credential Manager, never in Envoy's files. A stored key is not shown again.
             </p>

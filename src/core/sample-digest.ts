@@ -1,5 +1,7 @@
 // Sample briefs, stories and sources for working on the interface in a browser. Loaded only by
 // the dev server (see api.ts). `?empty` gives the first-run state; `?trouble` a failing run.
+import { makeFakeCall, sampleData } from "../agent-kit/models/demo";
+import type { ModelsData } from "../agent-kit/models/types";
 import type {
   Brief,
   Changed,
@@ -18,10 +20,47 @@ import type {
 
 const HOUR = 3_600_000;
 const wait = (ms = 160) => new Promise((r) => setTimeout(r, ms));
+const step = (task: string, model: string, inputTokens: number, outputTokens: number) => ({
+  task,
+  provider: "claude",
+  model,
+  inputTokens,
+  outputTokens,
+});
 const day = (offset: number) => {
   const d = new Date(Date.now() + offset * 24 * HOUR);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+/** Envoy's tasks and the three presets, chosen unless this is the first run. */
+function sampleModels(chosen: boolean): ModelsData {
+  const data = sampleData();
+  const task = (name: string, description: string, starts_at: string) => ({
+    app: "envoy",
+    name,
+    description,
+    starts_at,
+    needs: [],
+    preset: starts_at,
+  });
+  data.tasks = {
+    "envoy.judge": task("Judge items", "Decides which new stories are worth your attention", "quick"),
+    "envoy.judge_mail": task(
+      "Judge mail and messages",
+      "Decides which messages need you, for the accounts you switched on",
+      "quick",
+    ),
+    "envoy.brief": task("Write the brief", "Chooses and words the daily brief", "deep"),
+    "envoy.assistant": task("Assistant", "Carries out what you ask", "standard"),
+  };
+  if (chosen)
+    data.presets = data.presets.map((p) => ({
+      ...p,
+      provider: "claude",
+      model: p.id === "deep" ? "sample-large" : "sample-small",
+    }));
+  return data;
+}
 
 export function sampleDigest(): DigestApi {
   const params = new URLSearchParams(location.search);
@@ -432,13 +471,12 @@ export function sampleDigest(): DigestApi {
           ),
         ],
         usage: {
-          judgeIn: 61_000,
-          judgeOut: 9_800,
-          briefIn: 14_200,
-          briefOut: 1_900,
+          steps: [
+            step("envoy.judge", "sample-small", 52_300, 8_400),
+            step("envoy.judge_mail", "sample-small", 8_700, 1_400),
+            step("envoy.brief", "sample-large", 14_200, 1_900),
+          ],
           xPosts: 21,
-          costUnknown: false,
-          costUsd: 0.211,
         },
       };
   if (brief) for (const e of [...brief.knowledge, ...brief.opportunities, ...brief.mail]) e.item!.briefId = 1;
@@ -451,10 +489,6 @@ export function sampleDigest(): DigestApi {
     collectEveryMin: 180,
     judgeLimit: 300,
     xDailyReads: 100,
-    engine: "claude",
-    endpoint: "",
-    judgeModel: "claude-haiku-5-5",
-    briefModel: "claude-opus-5-5",
     keepInTray: true,
     autostart: false,
     notify: true,
@@ -462,7 +496,8 @@ export function sampleDigest(): DigestApi {
     readOnly: true,
     franziskaAccess: true,
   };
-  const keys = { anthropic: false, model: false, x: !empty, reddit: false };
+  const keys = { x: !empty, reddit: false };
+  const models = makeFakeCall(sampleModels(!empty)).call;
   const status: RunStatus = {
     running: false,
     step: "",
@@ -484,15 +519,7 @@ export function sampleDigest(): DigestApi {
           ],
           note: null,
           important: [],
-          usage: {
-            judgeIn: 21_000,
-            judgeOut: 3_400,
-            briefIn: 0,
-            briefOut: 0,
-            xPosts: 6,
-            costUnknown: false,
-            costUsd: 0.034,
-          },
+          usage: { steps: [step("envoy.judge", "sample-small", 21_000, 3_400)], xPosts: 6 },
         },
   };
   // WhatsApp: linked in the sample, not linked on the empty one; "?pairing" keeps the code up.
@@ -583,6 +610,11 @@ export function sampleDigest(): DigestApi {
     async overview() {
       await wait();
       const soon = day(7);
+      const { tasks } = (await models("get", {})) as ModelsData;
+      const modelProblem =
+        ["envoy.judge", "envoy.judge_mail", "envoy.brief"]
+          .map((id) => tasks[id]?.resolved?.problem?.message)
+          .find(Boolean) ?? null;
       return {
         brief,
         isToday: brief?.day === day(0),
@@ -592,8 +624,8 @@ export function sampleDigest(): DigestApi {
         }),
         status: { ...status },
         keys: { ...keys },
-        engine: settings.engine,
-        modelReady: !empty,
+        modelReady: !modelProblem,
+        modelProblem,
         profileSet: settings.profile.trim() !== "",
         sourcesEnabled: sources.filter((s) => s.enabled).length,
         lastCollectMs: empty ? null : now - HOUR,
@@ -741,6 +773,7 @@ export function sampleDigest(): DigestApi {
       keys[name] = value.trim() !== "";
       changed({ kind: "keys" });
     },
+    modelsUi: models,
     async onDataChanged(listener) {
       dataListeners.add(listener);
       return () => dataListeners.delete(listener);

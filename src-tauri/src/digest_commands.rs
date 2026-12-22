@@ -7,6 +7,7 @@ use envoy_digest::{
     Brief, BriefRef, ChangeCtx, DigestService, Error, Item, ItemFilter, KeyName, KeyStatus, Mark, OppStatus, Overview,
     RunReport, RunStatus, RunWhat, Settings, SettingsPatch, Source, Trial,
 };
+use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
 type Service<'a> = State<'a, Arc<DigestService>>;
@@ -119,4 +120,10 @@ pub fn key_status(service: Service<'_>) -> Result<KeyStatus> {
 #[tauri::command]
 pub fn set_key(service: Service<'_>, name: KeyName, value: String) -> Result<()> {
     service.set_key(name, &value)
+}
+
+/// The Models page: providers, presets and which preset each of Envoy's tasks uses.
+#[tauri::command]
+pub async fn models_ui(service: Service<'_>, cmd: String, args: Value) -> Result<Value> {
+    service.models_ui(&cmd, args).await
 }

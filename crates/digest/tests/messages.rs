@@ -3,10 +3,11 @@
 
 mod support;
 
-use envoy_digest::{ItemFilter, KeyName, RunWhat, Source, SourceKind};
+use envoy_digest::ai::JUDGE_MAIL;
+use envoy_digest::{ItemFilter, RunWhat, Source, SourceKind};
 use envoy_whatsapp::Incoming;
 use serde_json::{Value, json};
-use support::{carried, default_model, is_judging, owner, quiet, world};
+use support::{Asked, default_answer, owner, quiet, world};
 
 const ANA: &str = "15550001@s.whatsapp.net";
 const BEN: &str = "15550002@s.whatsapp.net";
@@ -32,11 +33,12 @@ fn said(chat: &str, id: &str, who: &str, ago_ms: i64, text: &str) -> Incoming {
 }
 
 /// Chats that mention "today" need the owner; everything else in a chat is small talk.
-fn model(asked: &Value) -> Value {
-    if !is_judging(asked) {
-        return default_model(asked);
+fn model(asked: &Asked) -> Value {
+    if !asked.is_judging() {
+        return default_answer(asked);
     }
-    let stories: Vec<Value> = carried(asked)
+    let stories: Vec<Value> = asked
+        .carried()
         .as_array()
         .unwrap()
         .iter()
@@ -68,8 +70,7 @@ fn chat_source(w: &support::World) -> Option<Source> {
 #[tokio::test]
 async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner() {
     let w = world();
-    w.fake.model(model);
-    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
+    w.model.answers(model);
     w.fake.set("/trap", "<html><body>This page arrived in a chat and must never be fetched by Envoy.</body></html>");
 
     // Not linked: there is no source to switch on.
@@ -90,7 +91,8 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     assert!(!source.enabled, "off until the owner switches it on");
     assert!(w.digest.delete_source(source.id, &owner()).is_err());
 
-    let bodies = |w: &support::World| w.fake.seen("/v1/messages").iter().map(|s| s.body.clone()).collect::<Vec<_>>();
+    let bodies =
+        |w: &support::World| w.model.asked().iter().map(|a| format!("{}\n{}", a.system, a.user())).collect::<Vec<_>>();
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
     assert!(bodies(&w).iter().all(|b| !b.contains("signed form") && !b.contains("lunch")), "no chat text while off");
     assert!(inbox(&w, false).is_empty());
@@ -103,9 +105,10 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert!(report.errors.is_empty(), "{report:?}");
     assert_eq!(report.new_items, 2);
-    let asked: Vec<Value> = bodies(&w)[before..].iter().map(|b| serde_json::from_str(b).unwrap()).collect();
+    let asked = w.model.asked().split_off(before);
     assert_eq!(asked.len(), 1);
-    let stories = carried(&asked[0]);
+    assert_eq!(asked[0].task, JUDGE_MAIL);
+    let stories = asked[0].carried();
     assert_eq!(stories.as_array().unwrap().len(), 2);
     assert!(stories.as_array().unwrap().iter().all(|s| s["from"] == "their WhatsApp chats"));
 
@@ -136,8 +139,7 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     assert_eq!(names(&inbox(&w, true)), ["Ben"]);
     w.digest.set_important(id("Dee"), Some(true), &owner()).unwrap();
     assert_eq!(names(&inbox(&w, true)), ["Ben", "Dee"]);
-    let system =
-        serde_json::from_str::<Value>(&bodies(&w)[before]).unwrap()["system"].as_str().unwrap_or_default().to_string();
+    let system = w.model.asked()[before].system.clone();
     assert!(system.contains("- not important to them: \"Ana\" from Ana"), "{system}");
     // The owner's word stays when the chat goes on.
     w.whatsapp.record(&said(ANA, "a2", "Ana", 3_000, "today please!")).unwrap();

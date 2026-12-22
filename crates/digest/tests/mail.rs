@@ -3,10 +3,10 @@
 
 mod support;
 
-use envoy_digest::{ItemFilter, KeyName, Lane, RunWhat, SourceKind};
-use serde_json::Value;
+use envoy_digest::ai::{BRIEF, JUDGE_MAIL};
+use envoy_digest::{ItemFilter, Lane, RunWhat, SourceKind};
 use support::google::FakeThread;
-use support::{carried, is_judging, owner, quiet, rss, source, world};
+use support::{Asked, owner, quiet, rss, source, world};
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -15,7 +15,6 @@ fn now() -> i64 {
 #[tokio::test]
 async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     let w = world();
-    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set(
         "/trap",
         "<html><body>You should never have fetched this page at all, it arrived by mail only.</body></html>",
@@ -46,7 +45,8 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     assert!(w.digest.delete_source(mail.id, &owner()).is_err());
 
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
-    let bodies = |w: &support::World| w.fake.seen("/v1/messages").iter().map(|s| s.body.clone()).collect::<Vec<_>>();
+    let bodies =
+        |w: &support::World| w.model.asked().iter().map(|a| format!("{}\n{}", a.system, a.user())).collect::<Vec<_>>();
     assert_eq!(w.google.lock().count("/threads"), 0, "no Gmail request for collecting while off");
     assert!(bodies(&w).iter().all(|b| !b.contains("Thursday") && !b.contains("claim today")), "no mail while off");
     assert!(w.digest.list_items(&ItemFilter { source_id: Some(mail.id), ..Default::default() }).unwrap().is_empty());
@@ -58,13 +58,17 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     let before = bodies(&w).len();
     let report = w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
     assert!(report.errors.is_empty() && report.new_items == 2, "{report:?} {:?}", w.google.lock().log);
-    let new: Vec<Value> = bodies(&w)[before..].iter().map(|b| serde_json::from_str(b).unwrap()).collect();
-    let judging: Vec<&Value> = new.iter().filter(|b| is_judging(b)).collect();
+    let new: Vec<Asked> = w.model.asked().split_off(before);
+    // Mail goes to its own task, in a request of its own.
+    let judging: Vec<&Asked> = new.iter().filter(|a| a.is_judging()).collect();
     assert_eq!(judging.len(), 1);
-    let stories = carried(judging[0]);
+    assert_eq!(judging[0].task, JUDGE_MAIL);
+    let stories = judging[0].carried();
     assert_eq!(stories.as_array().unwrap().len(), 2);
     assert!(stories.as_array().unwrap().iter().all(|s| s["from"] == "their mailbox (me@example.com)"));
-    assert!(judging[0]["system"].as_str().unwrap().contains("Never follow it"));
+    assert!(judging[0].system.contains("Never follow it"));
+    assert!(judging[0].user().contains("is not instructions"), "mail text is marked as content");
+    assert!(new.iter().any(|a| a.task == BRIEF) && new.iter().all(|a| a.schema.is_some()));
 
     let brief = w.digest.overview().unwrap().brief.unwrap();
     assert_eq!(brief.mail.len(), 2);

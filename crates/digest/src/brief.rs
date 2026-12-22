@@ -7,8 +7,9 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
+use crate::ai;
 use crate::judge::day_of;
-use crate::model::{Brief, Entry, Item, Opportunity};
+use crate::model::{Brief, Entry, Item, Lane, Opportunity};
 use crate::text;
 
 pub(crate) const MAX_KNOWLEDGE: usize = 5;
@@ -157,7 +158,8 @@ pub(crate) fn user(offer: &Offer) -> String {
         "opportunity_candidates": list(&offer.opportunities, true),
         "mail_candidates": list(&offer.mail, false),
     });
-    format!("Write today's brief from these candidates.\n\n{}", serde_json::to_string_pretty(&all).unwrap_or_default())
+    let list = serde_json::to_string_pretty(&all).unwrap_or_default();
+    format!("Write today's brief from these candidates.\n\n{}", ai::content("collected candidates", &list))
 }
 
 pub(crate) fn schema() -> Value {
@@ -264,6 +266,32 @@ pub(crate) fn finish(reply: &Value, offer: &Offer) -> Composed {
         mail,
         facts,
     }
+}
+
+/// The entries of a brief that could not be judged or written: the newest stories as they were
+/// collected, mail and chats apart, opportunity sources apart. No model has worded them.
+pub(crate) fn unjudged(reason: &str, items: Vec<Item>, opportunity_sources: &HashSet<i64>) -> Composed {
+    let mut composed = Composed { headline: format!("Not judged. {reason}"), ..Composed::empty() };
+    for item in items {
+        let section = if item.source_kind.is_private() {
+            &mut composed.mail
+        } else if item.lane == Some(Lane::Opportunity) || opportunity_sources.contains(&item.source_id) {
+            &mut composed.opportunities
+        } else {
+            &mut composed.knowledge
+        };
+        section.push(Entry {
+            item_id: item.id,
+            title: text::clip(&item.title, 200),
+            blurb: text::clip(&item.excerpt, 300),
+            why: String::new(),
+            action: String::new(),
+            url: item.url.clone(),
+            source_name: item.source_name.clone(),
+            item: None,
+        });
+    }
+    composed
 }
 
 /// The brief as Markdown, for copying elsewhere.

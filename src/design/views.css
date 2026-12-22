@@ -1068,3 +1068,64 @@ button.story-title:hover {
     align-items: flex-start;
   }
 }
+
+/* What a brief used: one row a step, with what it ran on under it. */
+.usage {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.usage li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+}
+.usage-tokens {
+  font-variant-numeric: tabular-nums;
+}
+.usage-on {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* The shared Models page, in Envoy's colours and sizes. */
+.models {
+  scroll-margin-top: 8px;
+}
+.models .ak-models {
+  --ak-bg: transparent;
+  --ak-surface: var(--well);
+  --ak-border: var(--line);
+  --ak-text: var(--text);
+  --ak-muted: var(--muted);
+  --ak-accent: var(--accent);
+  --ak-danger: var(--danger);
+  --ak-radius: 9px;
+  --ak-gap: 10px;
+  font-size: 13px;
+}
+.models .ak-models h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.models .ak-models h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.models .ak-models option {
+  background: #1a1f1c;
+}
+.models .ak-models button:not([aria-disabled="true"]):hover {
+  background: var(--pressed);
+}
+.models .ak-models button[type="submit"]:not([aria-disabled="true"]) {
+  background: var(--accent-fill);
+}
+/* The provider column is narrow at the window's least width; "Choose a provider" has to fit. */
+.models .ak-models .ak-presets select {
+  padding-inline: 2px;
+}

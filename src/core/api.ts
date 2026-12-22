@@ -37,6 +37,7 @@ const tauri: Api = {
   saveSettings: (patch) => invoke("save_settings", { patch }),
   keyStatus: () => invoke("key_status"),
   setKey: (name, value) => invoke("set_key", { name, value }),
+  modelsUi: (cmd, args) => invoke("models_ui", { cmd, args }),
   onRun: (listener) => listen<RunStatus>("envoy://run", (event) => listener(event.payload)),
   onDataChanged: (listener) => listen<Changed[]>("envoy://data-changed", (event) => listener(event.payload)),
 

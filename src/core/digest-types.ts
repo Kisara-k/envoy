@@ -1,13 +1,12 @@
 // Mirrors crates/digest/src/model.rs by hand; change both together.
+import type { Call } from "../agent-kit/models";
 
 export type SourceKind = "feed" | "hacker_news" | "reddit" | "x" | "devpost" | "page" | "mail" | "whatsapp";
 export type Lane = "knowledge" | "opportunity" | "mail" | "none";
 export type Mark = "none" | "saved" | "dismissed" | "more" | "less";
 export type OppStatus = "interested" | "applied" | "dismissed";
 export type RunWhat = "messages" | "collect" | "brief";
-export type KeyName = "anthropic" | "model" | "x" | "reddit";
-/** How Envoy reaches a model: Claude Code on a Claude plan, an OpenAI-compatible endpoint, or Anthropic's API. */
-export type Engine = "claude" | "compatible" | "anthropic";
+export type KeyName = "x" | "reddit";
 
 export interface SourceConfig {
   target: string;
@@ -101,14 +100,20 @@ export interface Entry {
   item: Item | null;
 }
 
+/** Tokens one model task used on one model. */
+export interface StepUsage {
+  /** The task id, for example "envoy.judge". */
+  task: string;
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** What a run or a brief used. No price is kept or estimated. */
 export interface Usage {
-  judgeIn: number;
-  judgeOut: number;
-  briefIn: number;
-  briefOut: number;
+  steps: StepUsage[];
   xPosts: number;
-  costUnknown: boolean;
-  costUsd: number;
 }
 
 export interface Brief {
@@ -177,10 +182,6 @@ export interface Settings {
   collectEveryMin: number;
   judgeLimit: number;
   xDailyReads: number;
-  engine: Engine;
-  endpoint: string;
-  judgeModel: string;
-  briefModel: string;
   keepInTray: boolean;
   autostart: boolean;
   notify: boolean;
@@ -198,8 +199,6 @@ export type Changed =
   | { kind: "settings" | "profile" | "keys" | "everything" };
 
 export interface KeyStatus {
-  anthropic: boolean;
-  model: boolean;
   x: boolean;
   reddit: boolean;
 }
@@ -210,8 +209,10 @@ export interface Overview {
   deadlines: Item[];
   status: RunStatus;
   keys: KeyStatus;
-  engine: Engine;
+  /** Whether each task a brief needs has a model chosen. */
   modelReady: boolean;
+  /** Why not, naming the first task without one. */
+  modelProblem: string | null;
   profileSet: boolean;
   sourcesEnabled: number;
   lastCollectMs: number | null;
@@ -246,6 +247,8 @@ export interface DigestApi {
   saveSettings(patch: Partial<Settings>): Promise<Settings>;
   keyStatus(): Promise<KeyStatus>;
   setKey(name: KeyName, value: string): Promise<void>;
+  /** The Models page's commands: providers, presets and the preset of each task. */
+  modelsUi: Call;
   /** Calls back with the progress of runs, whoever started them. Returns how to stop listening. */
   onRun(listener: (status: RunStatus) => void): Promise<() => void>;
   /** Calls back after any change, whoever made it. Returns how to stop listening. */

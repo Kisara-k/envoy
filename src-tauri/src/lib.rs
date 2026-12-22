@@ -8,7 +8,7 @@ mod whatsapp_commands;
 use std::sync::Arc;
 use std::time::Duration;
 
-use envoy_digest::{Changed, DigestService, Host, NoLog, RunReport};
+use envoy_digest::{Changed, DigestService, Host, NoLog, RunReport, ai};
 use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
 use envoy_whatsapp::Link;
 use tauri::menu::{Menu, MenuItem};
@@ -130,6 +130,11 @@ fn keep_time(app: AppHandle, digest: Arc<DigestService>, arrived: Arc<Notify>) {
 }
 
 pub fn run() {
+    // A development build keeps its model presets and keys apart from the owner's real ones.
+    if DEV {
+        // SAFETY: the first thing the program does, before any thread is started.
+        unsafe { ai::use_dev_shared_dir() };
+    }
     tauri::Builder::default()
         // A second start asking for no window leaves the running one as it is.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -171,17 +176,20 @@ pub fn run() {
             }
             app.manage(chats.clone());
             app.manage(link.clone());
-            let digest = Arc::new(DigestService::open(envoy_digest::Config {
-                data_dir,
-                endpoints: envoy_digest::Endpoints::default(),
-                secrets,
-                mail: mail.clone(),
-                whatsapp: chats,
-                // Mail and the link start read-only; opening the service opens them up only if the
-                // owner's saved setting says so.
-                host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
-                log: Arc::new(NoLog::default()),
-            })?);
+            let digest = Arc::new(
+                DigestService::open(envoy_digest::Config {
+                    data_dir,
+                    endpoints: envoy_digest::Endpoints::default(),
+                    secrets,
+                    mail: mail.clone(),
+                    whatsapp: chats,
+                    // Mail and the link start read-only; opening the service opens them up only if the
+                    // owner's saved setting says so.
+                    host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
+                    log: Arc::new(NoLog::default()),
+                })?
+                .with_model(Arc::new(ai::Library::open())),
+            );
             app.manage(mail);
             app.manage(digest.clone());
 
@@ -259,6 +267,7 @@ pub fn run() {
             digest_commands::save_settings,
             digest_commands::key_status,
             digest_commands::set_key,
+            digest_commands::models_ui,
             whatsapp_commands::whatsapp_status,
             whatsapp_commands::whatsapp_link,
             whatsapp_commands::whatsapp_unlink,

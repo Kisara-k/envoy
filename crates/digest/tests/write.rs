@@ -221,7 +221,6 @@ fn a_change_is_recorded_before_it_is_written_and_a_refused_one_is_not_written() 
 #[tokio::test]
 async fn a_removed_source_leaves_every_list_and_is_deleted_after_seven_days() {
     let w = world();
-    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set(
         "/a.xml",
         rss(&[("Zig compiler reaches a self-hosting milestone", "https://s.example/zig", "Release notes.")]),
@@ -270,7 +269,6 @@ async fn a_removed_source_leaves_every_list_and_is_deleted_after_seven_days() {
 #[tokio::test]
 async fn every_target_can_be_read_and_put_back_without_a_record() {
     let w = world();
-    w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set("/a.xml", rss(&[("A story about compilers and their tools", "https://a.example/1", "text")]));
     let (digest, told, log) = watched(&w);
     let feed = digest.save_source(&source(SourceKind::Feed, "A", &w.fake.url("/a.xml")), &owner()).unwrap();

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::ai::{Resolved, Usage as ModelUsage};
+
 /// Where the outside services live. Tests point these at stand-in servers.
 #[derive(Debug, Clone)]
 pub struct Endpoints {
@@ -8,9 +10,6 @@ pub struct Endpoints {
     pub reddit_api: String,
     pub x_api: String,
     pub devpost: String,
-    pub anthropic: String,
-    /// The Claude Code program. `None` looks for the installed one.
-    pub claude_program: Option<std::path::PathBuf>,
     /// Tests fetch from 127.0.0.1; real runs never fetch local or private addresses.
     pub allow_local: bool,
 }
@@ -23,8 +22,6 @@ impl Default for Endpoints {
             reddit_api: "https://oauth.reddit.com".into(),
             x_api: "https://api.x.com".into(),
             devpost: "https://devpost.com".into(),
-            anthropic: "https://api.anthropic.com".into(),
-            claude_program: None,
             allow_local: false,
         }
     }
@@ -341,31 +338,54 @@ pub struct Entry {
     pub item: Option<Item>,
 }
 
-/// Tokens spent and what they cost.
+/// Tokens one model task used on one model.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StepUsage {
+    /// The task id, for example `envoy.judge`.
+    pub task: String,
+    /// `claude`, `openrouter` or `ollama`.
+    pub provider: String,
+    pub model: String,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+}
+
+/// What a run or a brief used: tokens and what they ran on. No price is kept or estimated.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Usage {
-    pub judge_in: u64,
-    pub judge_out: u64,
-    pub brief_in: u64,
-    pub brief_out: u64,
+    pub steps: Vec<StepUsage>,
     /// X posts read, which X charges for.
     pub x_posts: u32,
-    /// True when a model without a known price was used, so `cost_usd` leaves its tokens out.
-    pub cost_unknown: bool,
-    /// Estimated from list prices.
-    pub cost_usd: f64,
 }
 
 impl Usage {
+    pub(crate) fn spend(&mut self, task: &str, on: &Resolved, used: ModelUsage) {
+        let provider = serde_json::to_value(on.provider).ok().and_then(|v| v.as_str().map(str::to_string));
+        self.step(StepUsage {
+            task: task.into(),
+            provider: provider.unwrap_or_default(),
+            model: on.model.clone(),
+            input_tokens: used.input_tokens,
+            output_tokens: used.output_tokens,
+        });
+    }
+
+    fn step(&mut self, more: StepUsage) {
+        let same = |s: &&mut StepUsage| s.task == more.task && s.provider == more.provider && s.model == more.model;
+        match self.steps.iter_mut().find(same) {
+            Some(step) => {
+                step.input_tokens += more.input_tokens;
+                step.output_tokens += more.output_tokens;
+            }
+            None => self.steps.push(more),
+        }
+    }
+
     pub fn add(&mut self, other: &Usage) {
-        self.judge_in += other.judge_in;
-        self.judge_out += other.judge_out;
-        self.brief_in += other.brief_in;
-        self.brief_out += other.brief_out;
-        self.cost_usd += other.cost_usd;
+        other.steps.iter().cloned().for_each(|s| self.step(s));
         self.x_posts += other.x_posts;
-        self.cost_unknown |= other.cost_unknown;
     }
 }
 
@@ -450,29 +470,6 @@ pub enum RunWhat {
     Brief,
 }
 
-/// How Envoy reaches a language model.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Engine {
-    /// The owner's Claude Code program, signed in with their Claude plan.
-    #[default]
-    Claude,
-    /// An OpenAI-compatible endpoint: OpenRouter, a local Ollama and the like.
-    Compatible,
-    /// Anthropic's API with an API key, billed per request.
-    Anthropic,
-}
-
-impl Engine {
-    /// The models used when the owner names none: (judging, writing the brief).
-    pub fn models(self) -> (&'static str, &'static str) {
-        match self {
-            Engine::Claude | Engine::Anthropic => ("claude-haiku-5-5", "claude-opus-5-5"),
-            Engine::Compatible => ("", ""),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -486,12 +483,6 @@ pub struct Settings {
     pub judge_limit: u32,
     /// Most X posts read in one day.
     pub x_daily_reads: u32,
-    pub engine: Engine,
-    /// Base address of the OpenAI-compatible endpoint, for example `https://openrouter.ai/api/v1` or
-    /// `http://localhost:11434/v1`. Used only by that engine.
-    pub endpoint: String,
-    pub judge_model: String,
-    pub brief_model: String,
     /// Keep running in the notification area when the window is closed.
     pub keep_in_tray: bool,
     /// Start with Windows.
@@ -518,10 +509,6 @@ impl Default for Settings {
             collect_every_min: 180,
             judge_limit: 300,
             x_daily_reads: 100,
-            engine: Engine::Claude,
-            endpoint: String::new(),
-            judge_model: "claude-haiku-5-5".into(),
-            brief_model: "claude-opus-5-5".into(),
             keep_in_tray: true,
             autostart: false,
             notify: true,
@@ -535,9 +522,6 @@ impl Default for Settings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyStatus {
-    pub anthropic: bool,
-    /// The key for the OpenAI-compatible endpoint.
-    pub model: bool,
     pub x: bool,
     pub reddit: bool,
 }
@@ -546,8 +530,6 @@ pub struct KeyStatus {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyName {
-    Anthropic,
-    Model,
     X,
     Reddit,
 }
@@ -555,8 +537,6 @@ pub enum KeyName {
 impl KeyName {
     pub(crate) fn entry(self) -> &'static str {
         match self {
-            KeyName::Anthropic => "anthropic-key",
-            KeyName::Model => "model-key",
             KeyName::X => "x-bearer",
             KeyName::Reddit => "reddit-client",
         }
@@ -574,9 +554,10 @@ pub struct Overview {
     pub deadlines: Vec<Item>,
     pub status: RunStatus,
     pub keys: KeyStatus,
-    pub engine: Engine,
-    /// Whether the chosen engine has what it needs to be tried: the program, the address or the key.
+    /// Whether each task a brief needs has a model chosen.
     pub model_ready: bool,
+    /// Why not, naming the first task without one.
+    pub model_problem: Option<String>,
     pub profile_set: bool,
     pub sources_enabled: u32,
     pub last_collect_ms: Option<i64>,
