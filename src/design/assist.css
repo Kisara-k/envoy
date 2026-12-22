@@ -229,6 +229,10 @@
   border-color: #f3c98759;
   background: color-mix(in srgb, #f3c987 9%, var(--card));
 }
+/* A question that lists sources has one to a line. */
+.ask-owner > p {
+  white-space: pre-line;
+}
 .answers {
   display: flex;
   flex-wrap: wrap;
