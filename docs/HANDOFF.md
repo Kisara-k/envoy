@@ -34,9 +34,11 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - [verified 2026-12-22, browser on sample data] AC37 at 900 x 600 and 1440 x 900, with keyboard reach of
   every control and keyboard activation of select, undo, approve, send and clear filter.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
-- [not observed] AC39 and everything Franziska does: she offers only Engram (`ext/apps.rs` in her
-  repository), so she cannot reach Envoy until she adds it. The connection is checked by
-  `cargo test -p envoy-assist --test connect` only.
+- [verified in part, 2026-12-22, dev builds] AC39: Franziska now offers Envoy (her commit `550c764`). Seen with
+  her: starting Envoy in the background when closed, reading today's brief, adding a public source
+  recorded as hers, opening Envoy at the history, and a removal that waited for the owner's yes in
+  Envoy's window. Not seen: a request handed to Envoy's Assistant ("drop the noisy feeds") and her
+  report of what it did, so AC39 stays unticked.
 - [unverified] WhatsApp with a real account; anything against real Gmail; Reddit and X; tray,
   notification and autostart by hand; a real brief the owner judges (AC22); OpenRouter and Ollama live.
 
@@ -45,7 +47,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 
 ## Next steps
 1. After the merge: `pnpm app:build` in the main checkout, so that `Envoy.lnk` opens the current build.
-2. Franziska: add Envoy to her applications (her repository), then walk AC39.
+2. With Franziska: hand over "drop the noisy feeds" and check her report (the rest of AC39).
 3. Owner: the questions below, then the M1 and M2 items in [PLAN.md](PLAN.md).
 
 ## Awaiting the owner
