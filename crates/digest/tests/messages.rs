@@ -6,7 +6,7 @@ mod support;
 use envoy_digest::{ItemFilter, KeyName, RunWhat, Source, SourceKind};
 use envoy_whatsapp::Incoming;
 use serde_json::{Value, json};
-use support::{carried, default_model, is_judging, quiet, world};
+use support::{carried, default_model, is_judging, owner, quiet, world};
 
 const ANA: &str = "15550001@s.whatsapp.net";
 const BEN: &str = "15550002@s.whatsapp.net";
@@ -61,6 +61,7 @@ fn names(items: &[envoy_digest::Item]) -> Vec<&str> {
 }
 
 fn chat_source(w: &support::World) -> Option<Source> {
+    w.digest.sync_accounts().unwrap();
     w.digest.list_sources().unwrap().into_iter().find(|s| s.kind == SourceKind::WhatsApp)
 }
 
@@ -87,7 +88,7 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     }
     let source = chat_source(&w).expect("a linked account has a source");
     assert!(!source.enabled, "off until the owner switches it on");
-    assert!(w.digest.delete_source(source.id).is_err());
+    assert!(w.digest.delete_source(source.id, &owner()).is_err());
 
     let bodies = |w: &support::World| w.fake.seen("/v1/messages").iter().map(|s| s.body.clone()).collect::<Vec<_>>();
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
@@ -97,7 +98,7 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     // Switched on: direct chats the owner has not answered, each as one row.
     let mut on = source.clone();
     on.enabled = true;
-    w.digest.save_source(&on).unwrap();
+    w.digest.save_source(&on, &owner()).unwrap();
     let before = bodies(&w).len();
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert!(report.errors.is_empty(), "{report:?}");
@@ -127,13 +128,13 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
 
     // The owner overrules both ways, and the next judging request is told.
     let id = |name: &str| inbox(&w, false).iter().find(|i| i.title == name).unwrap().id;
-    w.digest.set_important(id("Ana"), Some(false)).unwrap();
+    w.digest.set_important(id("Ana"), Some(false), &owner()).unwrap();
     assert_eq!(names(&inbox(&w, true)), ["Ben"]);
     w.whatsapp.record(&said(DEE, "d1", "Dee", 4_000, "happy birthday!")).unwrap();
     let before = bodies(&w).len();
     w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert_eq!(names(&inbox(&w, true)), ["Ben"]);
-    w.digest.set_important(id("Dee"), Some(true)).unwrap();
+    w.digest.set_important(id("Dee"), Some(true), &owner()).unwrap();
     assert_eq!(names(&inbox(&w, true)), ["Ben", "Dee"]);
     let system =
         serde_json::from_str::<Value>(&bodies(&w)[before]).unwrap()["system"].as_str().unwrap_or_default().to_string();
@@ -143,17 +144,17 @@ async fn chats_are_judged_only_when_switched_on_and_importance_follows_the_owner
     w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     let ana = inbox(&w, false).into_iter().find(|i| i.title == "Ana").unwrap();
     assert_eq!((ana.important, ana.important_set, ana.score), (false, Some(false), Some(9)));
-    w.digest.set_important(ana.id, None).unwrap();
+    w.digest.set_important(ana.id, None, &owner()).unwrap();
     assert_eq!(names(&inbox(&w, true)), ["Ana", "Ben", "Dee"]);
 
     // Groups only when asked for, and leaving them out again removes what was collected.
     let mut groups = on.clone();
     groups.config.groups = true;
-    w.digest.save_source(&groups).unwrap();
+    w.digest.save_source(&groups, &owner()).unwrap();
     w.whatsapp.record(&said(TEAM, "t2", "Eli", 2_000, "nobody?")).unwrap();
     w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert!(names(&inbox(&w, false)).contains(&"Lab team"));
-    w.digest.save_source(&on).unwrap();
+    w.digest.save_source(&on, &owner()).unwrap();
     assert!(inbox(&w, false).is_empty());
 
     // A brief may name a chat, without a link; the address inside a message was never opened.

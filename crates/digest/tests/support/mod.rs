@@ -8,7 +8,9 @@ pub mod google;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use envoy_digest::{Config, DigestService, Endpoints, RunStatus, Source, SourceConfig, SourceKind};
+use envoy_digest::{
+    ChangeCtx, Config, DigestService, Endpoints, NoHost, NoLog, RunStatus, Settings, Source, SourceConfig, SourceKind,
+};
 use envoy_mail::{MailService, MemoryStore};
 use serde_json::{Value, json};
 use tiny_http::{Header, Response, Server};
@@ -218,15 +220,28 @@ pub fn world() -> World {
         secrets: secrets.clone(),
         mail: mail.clone(),
         whatsapp: whatsapp.clone(),
+        host: Arc::new(NoHost),
+        log: Arc::new(NoLog::default()),
     })
     .unwrap();
     // Tests stand in for Anthropic's API; the default engine would start a program.
     let settings = envoy_digest::Settings { engine: envoy_digest::Engine::Anthropic, ..Default::default() };
-    digest.save_settings(&settings).unwrap();
+    save(&digest, &settings).unwrap();
     World { fake, google, mail, digest, secrets, dir, whatsapp }
 }
 
 pub fn quiet(_: &RunStatus) {}
+
+/// The context of a change made by hand.
+pub fn owner() -> ChangeCtx {
+    ChangeCtx::owner("test")
+}
+
+/// Saves every field, for tests that set several at once.
+pub fn save(digest: &DigestService, settings: &Settings) -> envoy_digest::Result<Settings> {
+    let patch = serde_json::to_value(settings).unwrap().as_object().unwrap().clone();
+    digest.set_settings(&patch, &owner())
+}
 
 pub fn source(kind: SourceKind, name: &str, target: &str) -> Source {
     serde_json::from_value(json!({ "kind": kind, "name": name, "config": SourceConfig { target: target.into(), ..SourceConfig::default() } }))

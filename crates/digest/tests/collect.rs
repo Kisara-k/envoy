@@ -4,7 +4,7 @@ mod support;
 
 use envoy_digest::{ItemFilter, KeyName, RunWhat, SourceKind};
 use serde_json::json;
-use support::{quiet, rss, source, world};
+use support::{owner, quiet, rss, save, source, world};
 
 fn all() -> ItemFilter {
     ItemFilter { limit: Some(200), ..ItemFilter::default() }
@@ -80,7 +80,7 @@ async fn every_kind_of_source_is_collected_once() {
         source(SourceKind::X, "Labs list", "list:55"),
         source(SourceKind::Page, "Events page", &w.fake.url("/page")),
     ] {
-        w.digest.save_source(&s).unwrap();
+        w.digest.save_source(&s, &owner()).unwrap();
     }
 
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
@@ -163,9 +163,9 @@ async fn the_same_story_from_two_sources_is_one_story() {
             ),
         ]),
     );
-    w.digest.save_source(&source(SourceKind::Feed, "A", &w.fake.url("/a.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "A", &w.fake.url("/a.xml")), &owner()).unwrap();
     w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
-    w.digest.save_source(&source(SourceKind::Feed, "B", &w.fake.url("/b.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "B", &w.fake.url("/b.xml")), &owner()).unwrap();
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert_eq!(report.new_items, 2);
 
@@ -183,10 +183,10 @@ async fn a_failing_source_is_recorded_and_the_others_still_collect() {
     w.fake.set("/good.xml", rss(&[("A story that arrives fine today", "https://ok.example/1", "text")]));
     w.fake.fail("/bad.xml", 500);
     w.fake.set("/nofeed", "<html><body>Not a feed</body></html>");
-    w.digest.save_source(&source(SourceKind::Feed, "Good", &w.fake.url("/good.xml"))).unwrap();
-    w.digest.save_source(&source(SourceKind::Feed, "Bad", &w.fake.url("/bad.xml"))).unwrap();
-    w.digest.save_source(&source(SourceKind::Feed, "Not a feed", &w.fake.url("/nofeed"))).unwrap();
-    w.digest.save_source(&source(SourceKind::Reddit, "", "rust")).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "Good", &w.fake.url("/good.xml")), &owner()).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "Bad", &w.fake.url("/bad.xml")), &owner()).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "Not a feed", &w.fake.url("/nofeed")), &owner()).unwrap();
+    w.digest.save_source(&source(SourceKind::Reddit, "", "rust"), &owner()).unwrap();
 
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert_eq!(report.new_items, 1);
@@ -212,7 +212,7 @@ async fn x_reads_stay_within_the_daily_allowance() {
     w.digest.set_key(KeyName::X, "t").unwrap();
     let mut settings = w.digest.settings().unwrap();
     settings.x_daily_reads = 7;
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     w.fake.set("/2/users/by/username/ada", json!({ "data": { "id": "42", "username": "ada" } }).to_string());
     let posts: Vec<_> = (1..=6)
         .map(|n| json!({ "id": format!("90{n}"), "text": format!("Post number {n}"), "author_id": "42" }))
@@ -221,7 +221,7 @@ async fn x_reads_stay_within_the_daily_allowance() {
         "/2/users/42/tweets",
         json!({ "data": posts, "includes": { "users": [{ "id": "42", "username": "ada" }] } }).to_string(),
     );
-    w.digest.save_source(&source(SourceKind::X, "Ada", "@ada")).unwrap();
+    w.digest.save_source(&source(SourceKind::X, "Ada", "@ada"), &owner()).unwrap();
 
     let first = w.digest.run(RunWhat::Brief, &quiet).await;
     assert!(first.is_err(), "no model key, so no brief");
@@ -233,9 +233,9 @@ async fn x_reads_stay_within_the_daily_allowance() {
     let sources = w.digest.list_sources().unwrap();
     let mut ada = sources.into_iter().find(|s| s.name == "Ada").unwrap();
     ada.every_min = 15;
-    w.digest.save_source(&ada).unwrap();
+    w.digest.save_source(&ada, &owner()).unwrap();
     assert_eq!(w.fake.seen("/2/users/42/tweets").len(), 1);
     assert!(w.digest.try_source(&source(SourceKind::X, "x", "@ada")).await.is_err());
     assert_eq!(w.fake.seen("/2/users/42/tweets").len(), 1);
-    assert!(w.digest.save_source(&source(SourceKind::X, "x", "ada")).is_err(), "needs @name or list:<id>");
+    assert!(w.digest.save_source(&source(SourceKind::X, "x", "ada"), &owner()).is_err(), "needs @name or list:<id>");
 }

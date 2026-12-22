@@ -503,7 +503,12 @@ pub struct Settings {
     /// Read-only mode: Envoy changes nothing in Gmail and sends nothing to WhatsApp. On unless the
     /// owner turns it off.
     pub read_only: bool,
+    /// Whether Franziska may connect. On unless the owner turns it off; nothing serves her yet.
+    pub franziska_access: bool,
 }
+
+/// Settings fields to change, by their serialized names (`readOnly`); the rest stay as they are.
+pub type SettingsPatch = serde_json::Map<String, serde_json::Value>;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -522,6 +527,7 @@ impl Default for Settings {
             notify: true,
             keep_days: 60,
             read_only: true,
+            franziska_access: true,
         }
     }
 }

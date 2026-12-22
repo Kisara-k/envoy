@@ -20,11 +20,18 @@ pub fn set_client(service: Service<'_>, text: String, secret: Option<String>) ->
 }
 
 #[tauri::command]
-pub async fn sign_in(service: Service<'_>, hint: Option<String>) -> Result<Account> {
+pub async fn sign_in(
+    service: Service<'_>,
+    digest: State<'_, Arc<envoy_digest::DigestService>>,
+    hint: Option<String>,
+) -> Result<Account> {
     let open = |url: &str| {
         let _ = tauri_plugin_opener::open_url(url, None::<&str>);
     };
-    service.sign_in(hint.as_deref(), &open).await
+    let account = service.sign_in(hint.as_deref(), &open).await?;
+    // The account gets its source. The sign-in stands even when that fails; the next run retries.
+    let _ = digest.sync_accounts();
+    Ok(account)
 }
 
 #[tauri::command]

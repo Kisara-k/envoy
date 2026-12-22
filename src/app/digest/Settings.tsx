@@ -109,24 +109,36 @@ function Key({
   );
 }
 
+/** The fields edited here: what a save sends, and what a change made elsewhere must not replace. */
+function edited(saved: SettingsData, draft: SettingsData): Partial<SettingsData> {
+  const names = Object.keys(draft) as (keyof SettingsData)[];
+  return Object.fromEntries(names.filter((k) => draft[k] !== saved[k]).map((k) => [k, draft[k]]));
+}
+
 export function Settings({ onAccounts }: { onAccounts: () => void }) {
   const reload = useDigest((s) => s.reload);
-  const [saved, setSaved] = useState<SettingsData | null>(null);
-  const [draft, setDraft] = useState<SettingsData | null>(null);
+  const version = useDigest((s) => s.settingsVersion);
+  const [form, setForm] = useState<{ saved: SettingsData; draft: SettingsData } | null>(null);
   const [keys, setKeys] = useState<KeyStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   const loadKeys = () => api.keyStatus().then(setKeys, say);
+  // Read again after a change made anywhere; fields being edited here keep their text.
   useEffect(() => {
-    api.getSettings().then((s) => {
-      setSaved(s);
-      setDraft(s);
-    }, say);
+    api
+      .getSettings()
+      .then(
+        (next) =>
+          setForm((f) => ({ saved: next, draft: { ...next, ...(f ? edited(f.saved, f.draft) : {}) } })),
+        say,
+      );
     void loadKeys();
-  }, []);
+  }, [version]);
 
-  if (!draft || !saved) return <div className="page" aria-busy="true" />;
+  if (!form) return <div className="page" aria-busy="true" />;
+  const { saved, draft } = form;
+  const setDraft = (next: SettingsData) => setForm({ saved, draft: next });
   const set = <K extends keyof SettingsData>(key: K, value: SettingsData[K]) => {
     setDraft({ ...draft, [key]: value });
     setDone(false);
@@ -143,14 +155,14 @@ export function Settings({ onAccounts }: { onAccounts: () => void }) {
     });
     setDone(false);
   };
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const patch = edited(saved, draft);
+  const dirty = Object.keys(patch).length > 0;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      const next = await api.saveSettings(draft);
-      setSaved(next);
-      setDraft(next);
+      const next = await api.saveSettings(patch);
+      setForm({ saved: next, draft: next });
       setDone(true);
       useMail.setState({ readOnly: next.readOnly });
       void reload();

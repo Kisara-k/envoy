@@ -11,17 +11,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use chrono::{Local, NaiveDateTime, TimeDelta};
 use envoy_mail::{MailService, SecretStore};
 use futures::future::join_all;
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::brief::{self, Composed, Offer};
+use crate::changes::{Change, ChangeCtx, ChangeLog, Target};
 use crate::error::{Error, Result};
+use crate::host::{Changed, Host};
 use crate::judge;
 use crate::llm::{self, Client, Spent};
 use crate::model::*;
 use crate::schedule::{self, Past};
 use crate::sources::{self, Collected, Ctx};
-use crate::store::{Pending, Store, Verdict};
+use crate::store::{self, ItemMarks, Pending, Store, Verdict};
 use crate::{catalog, text};
 
 const DAY_MS: i64 = 86_400_000;
@@ -37,6 +40,10 @@ pub struct Config {
     pub mail: Arc<MailService>,
     /// The message store of the WhatsApp link; empty and unlinked when the owner never linked.
     pub whatsapp: Arc<envoy_whatsapp::Store>,
+    /// Carries out what a change means outside this library.
+    pub host: Arc<dyn Host>,
+    /// Where every change is recorded before it takes effect.
+    pub log: Arc<dyn ChangeLog>,
 }
 
 pub struct DigestService {
@@ -49,6 +56,29 @@ pub struct DigestService {
     whatsapp: Arc<envoy_whatsapp::Store>,
     status: Mutex<RunStatus>,
     lock_path: PathBuf,
+    host: Arc<dyn Host>,
+    log: Arc<dyn ChangeLog>,
+    /// The database's `data_version` when it was last looked at.
+    seen_version: Mutex<i64>,
+}
+
+/// The fields of a source that a change can set, as `Target::Source` holds them.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceFields {
+    kind: SourceKind,
+    name: String,
+    config: SourceConfig,
+    lane_hint: Option<Lane>,
+    enabled: bool,
+    every_min: u32,
+}
+
+impl From<Source> for SourceFields {
+    fn from(s: Source) -> Self {
+        let Source { kind, name, config, lane_hint, enabled, every_min, .. } = s;
+        Self { kind, name, config, lane_hint, enabled, every_min }
+    }
 }
 
 /// A count that starts again each day (stories judged, X posts read).
@@ -85,7 +115,8 @@ impl DigestService {
         let store = Store::open(&config.data_dir)?;
         let http = reqwest::Client::builder().build().map_err(Error::other)?;
         let status = RunStatus { last: store.get("last_run")?, ..RunStatus::default() };
-        Ok(Self {
+        let seen_version = Mutex::new(store.data_version()?);
+        let service = Self {
             store,
             http,
             pages: text::page_client(config.endpoints.allow_local),
@@ -95,7 +126,14 @@ impl DigestService {
             whatsapp: config.whatsapp,
             status: Mutex::new(status),
             lock_path: config.data_dir.join("envoy.lock"),
-        })
+            host: config.host,
+            log: config.log,
+            seen_version,
+        };
+        // Settings that cannot be read leave everything read-only.
+        service.host.set_read_only(service.settings().map_or(true, |s| s.read_only));
+        service.sync_accounts()?;
+        Ok(service)
     }
 
     // Settings and keys.
@@ -104,8 +142,39 @@ impl DigestService {
         Ok(self.store.get("settings")?.unwrap_or_default())
     }
 
-    pub fn save_settings(&self, settings: &Settings) -> Result<()> {
-        let mut clean = settings.clone();
+    /// Changes the named settings and leaves every other one as it is stored now, also when
+    /// something else changed it since the caller last read it. Returns the settings as saved.
+    pub fn set_settings(&self, patch: &SettingsPatch, ctx: &ChangeCtx) -> Result<Settings> {
+        let saved = self.change(ctx, |db| {
+            let old: Settings = store::get(db, "settings")?.unwrap_or_default();
+            let next = Self::patched(&old, patch)?;
+            let before = [read(db, &Target::Settings)?, read(db, &Target::Profile)?];
+            store::put(db, "settings", &next)?;
+            let after = [read(db, &Target::Settings)?, read(db, &Target::Profile)?];
+            let changes = [Target::Settings, Target::Profile]
+                .into_iter()
+                .zip(before.into_iter().zip(after))
+                .map(|(target, (before, after))| Change { target, before, after })
+                .collect();
+            Ok((next, changes))
+        })?;
+        self.apply_settings();
+        Ok(saved)
+    }
+
+    fn patched(current: &Settings, patch: &SettingsPatch) -> Result<Settings> {
+        let Value::Object(mut fields) = serde_json::to_value(current)? else {
+            return Err(Error::Other("The settings could not be read".into()));
+        };
+        for (name, value) in patch {
+            let field =
+                fields.get_mut(name).ok_or_else(|| Error::Other(format!("There is no setting called {name}")))?;
+            *field = value.clone();
+        }
+        Self::check_settings(serde_json::from_value(Value::Object(fields))?)
+    }
+
+    fn check_settings(mut clean: Settings) -> Result<Settings> {
         clean.brief_time = schedule::time_of(&clean.brief_time).format("%H:%M").to_string();
         clean.collect_every_min = clean.collect_every_min.clamp(15, 1440);
         clean.judge_limit = clean.judge_limit.clamp(20, 2000);
@@ -132,7 +201,16 @@ impl DigestService {
         if clean.brief_model.is_empty() {
             clean.brief_model = brief.into();
         }
-        self.store.put("settings", &clean)
+        Ok(clean)
+    }
+
+    /// Hands the host what the stored settings ask of it.
+    fn apply_settings(&self) {
+        let settings = self.settings();
+        self.host.set_read_only(settings.as_ref().map_or(true, |s| s.read_only));
+        if let Ok(settings) = settings {
+            self.host.set_autostart(settings.autostart);
+        }
     }
 
     /// The model client for the chosen engine, or what is still missing for it.
@@ -183,70 +261,198 @@ impl DigestService {
         } else {
             self.secrets.set(name.entry(), value)?
         }
+        self.host.changed(&[Changed::Keys]);
         Ok(())
+    }
+
+    // Changes.
+
+    /// Makes a change: `write` runs in one transaction and says what it changed, and every change
+    /// is recorded before the transaction is committed. A write that fails leaves no record.
+    fn change<T>(&self, ctx: &ChangeCtx, write: impl FnOnce(&Connection) -> Result<(T, Vec<Change>)>) -> Result<T> {
+        let (value, changes) = self.store.transaction(
+            |db| {
+                let (value, mut changes) = write(db)?;
+                changes.retain(|c| c.before != c.after);
+                Ok((value, changes))
+            },
+            |(_, changes)| self.record(ctx, changes),
+            |records| records.into_iter().for_each(|id| self.log.retract(id)),
+        )?;
+        if !changes.is_empty() {
+            let changed: Vec<Changed> = changes.iter().map(|c| changed(&c.target)).collect();
+            self.host.changed(&changed);
+        }
+        Ok(value)
+    }
+
+    fn record(&self, ctx: &ChangeCtx, changes: &[Change]) -> Result<Vec<i64>> {
+        let ctx = if changes.len() > 1 { self.log.group(ctx)? } else { ctx.clone() };
+        let mut records = Vec::new();
+        for change in changes {
+            match self.log.record(&ctx, change) {
+                Ok(id) => records.push(id),
+                Err(e) => {
+                    records.into_iter().for_each(|id| self.log.retract(id));
+                    return Err(e);
+                }
+            }
+        }
+        Ok(records)
+    }
+
+    /// The context for an operation of several calls that belong to one request.
+    pub fn group(&self, ctx: &ChangeCtx) -> Result<ChangeCtx> {
+        self.log.group(ctx)
+    }
+
+    /// What a target holds now, as the record of changes keeps it; `None` when it does not exist.
+    pub fn read_target(&self, target: &Target) -> Result<Option<String>> {
+        self.store.read(|db| read(db, target))
+    }
+
+    /// Puts a target back to what `read_target` gave earlier; `None` removes it (a source or a
+    /// view's filter). Nothing is recorded; the side effects and the report are those of any change.
+    pub fn apply_target(&self, target: &Target, content: Option<&str>) -> Result<()> {
+        self.store.transaction(|db| Self::put_target(db, target, content), |()| Ok(()), |()| ())?;
+        if matches!(target, Target::Settings | Target::Profile) {
+            self.apply_settings();
+        }
+        self.host.changed(&[changed(target)]);
+        Ok(())
+    }
+
+    fn put_target(db: &Connection, target: &Target, content: Option<&str>) -> Result<()> {
+        let gone = || Error::Other("This cannot be removed".into());
+        match (target, content) {
+            (Target::Source(id), Some(content)) => {
+                let fields: SourceFields = serde_json::from_str(content)?;
+                let old = store::source(db, *id)?;
+                // A mail or WhatsApp source comes and goes with its account or link.
+                if fields.kind.is_private() && old.is_none() {
+                    return Err(Error::NotFound);
+                }
+                let SourceFields { kind, name, config, lane_hint, enabled, every_min } = fields;
+                let source = Self::check_source(&Source {
+                    id: *id,
+                    kind,
+                    name,
+                    config,
+                    lane_hint,
+                    enabled,
+                    every_min,
+                    last_run_ms: None,
+                    last_ok_ms: None,
+                    last_error: None,
+                    item_count: 0,
+                })?;
+                store::restore_source(db, &source)?;
+                if let Some(old) = old {
+                    Self::forget_switched_off(db, &old, &source)?;
+                }
+                Ok(())
+            }
+            (Target::Source(id), None) => match store::source(db, *id)? {
+                Some(source) if source.kind.is_private() => Err(gone()),
+                Some(_) => store::remove_source(db, *id, now_ms()),
+                None => Ok(()),
+            },
+            (Target::Settings, Some(content)) => {
+                let old: Settings = store::get(db, "settings")?.unwrap_or_default();
+                let mut patch: SettingsPatch = serde_json::from_str(content)?;
+                // A record can be older than the settings: fields that are gone are passed over.
+                let known = serde_json::to_value(&old)?;
+                patch.retain(|name, _| name != "profile" && known.get(name).is_some());
+                store::put(db, "settings", &Self::patched(&old, &patch)?)
+            }
+            (Target::Profile, content) => {
+                let old: Settings = store::get(db, "settings")?.unwrap_or_default();
+                let patch = SettingsPatch::from_iter([("profile".into(), Value::from(content.unwrap_or_default()))]);
+                store::put(db, "settings", &Self::patched(&old, &patch)?)
+            }
+            (Target::Item(id), Some(content)) => store::set_marks(db, *id, &serde_json::from_str(content)?),
+            (Target::View(name), Some(content)) => {
+                let filter: SettingsPatch = serde_json::from_str(content)?;
+                store::put(db, &view_key(name), &filter)
+            }
+            (Target::View(name), None) => store::remove(db, &view_key(name)),
+            (Target::Settings | Target::Item(_), None) => Err(gone()),
+        }
+    }
+
+    /// Looks for writes by another process (the command line). When there were any, the stored
+    /// settings are handed to the host again and everything is reported as changed.
+    pub fn notice_external_changes(&self) -> Result<bool> {
+        let version = self.store.data_version()?;
+        if std::mem::replace(&mut *self.seen_version.lock().unwrap(), version) == version {
+            return Ok(false);
+        }
+        let last = self.store.get("last_run")?;
+        {
+            let mut status = self.status.lock().unwrap();
+            if !status.running {
+                status.last = last;
+            }
+        }
+        self.apply_settings();
+        self.host.changed(&[Changed::Everything]);
+        Ok(true)
     }
 
     // Sources.
 
     /// Every connected mail account has a source, off until the owner switches it on; a source
-    /// whose account is gone is removed with what was collected from it.
-    fn sync_mail_sources(&self) -> Result<()> {
+    /// whose account is gone is removed with what was collected from it. The same for the WhatsApp
+    /// link. Call this after an account or the link came or went. These changes are Envoy's own and
+    /// are not recorded.
+    pub fn sync_accounts(&self) -> Result<()> {
         let accounts = self.mail.list_accounts()?;
-        let sources = self.store.sources()?;
-        let mail: Vec<&Source> = sources.iter().filter(|s| s.kind == SourceKind::Mail).collect();
-        for account in &accounts {
-            if !mail.iter().any(|s| s.config.target == account.id) {
-                self.store.save_source(&Source {
-                    id: 0,
-                    kind: SourceKind::Mail,
-                    name: account.email.clone(),
-                    config: SourceConfig {
-                        target: account.id.clone(),
-                        query: Some(sources::MAIL_QUERY.into()),
-                        ..SourceConfig::default()
-                    },
-                    lane_hint: None,
-                    enabled: false,
-                    every_min: 60,
-                    last_run_ms: None,
-                    last_ok_ms: None,
-                    last_error: None,
-                    item_count: 0,
-                })?;
-            }
-        }
-        for source in mail {
-            if !accounts.iter().any(|a| a.id == source.config.target) {
-                self.store.delete_source(source.id)?;
-            }
-        }
-        // The same for the WhatsApp link: one source while linked, off until switched on.
         let linked = self.whatsapp.linked()?;
-        let chat = sources.iter().find(|s| s.kind == SourceKind::WhatsApp);
-        match (linked, chat) {
-            (true, None) => {
-                self.store.save_source(&Source {
-                    id: 0,
-                    kind: SourceKind::WhatsApp,
-                    name: "WhatsApp".into(),
-                    config: SourceConfig::default(),
-                    lane_hint: None,
-                    enabled: false,
-                    every_min: 15,
-                    last_run_ms: None,
-                    last_ok_ms: None,
-                    last_error: None,
-                    item_count: 0,
-                })?;
-            }
-            (false, Some(source)) => self.store.delete_source(source.id)?,
-            _ => {}
+        let changed = self.store.transaction(
+            |db| {
+                let mut changed = Vec::new();
+                let sources = store::sources(db)?;
+                let mail: Vec<&Source> = sources.iter().filter(|s| s.kind == SourceKind::Mail).collect();
+                for account in &accounts {
+                    if !mail.iter().any(|s| s.config.target == account.id) {
+                        let config = SourceConfig {
+                            target: account.id.clone(),
+                            query: Some(sources::MAIL_QUERY.into()),
+                            ..SourceConfig::default()
+                        };
+                        let source = own_source(SourceKind::Mail, account.email.clone(), config, 60);
+                        changed.push(Changed::Source(store::save_source(db, &source)?));
+                    }
+                }
+                for source in mail {
+                    if !accounts.iter().any(|a| a.id == source.config.target) {
+                        store::delete_source(db, source.id)?;
+                        changed.push(Changed::Source(source.id));
+                    }
+                }
+                match (linked, sources.iter().find(|s| s.kind == SourceKind::WhatsApp)) {
+                    (true, None) => {
+                        let source = own_source(SourceKind::WhatsApp, "WhatsApp".into(), SourceConfig::default(), 15);
+                        changed.push(Changed::Source(store::save_source(db, &source)?));
+                    }
+                    (false, Some(source)) => {
+                        store::delete_source(db, source.id)?;
+                        changed.push(Changed::Source(source.id));
+                    }
+                    _ => {}
+                }
+                Ok(changed)
+            },
+            |_| Ok(()),
+            |()| (),
+        )?;
+        if !changed.is_empty() {
+            self.host.changed(&changed);
         }
         Ok(())
     }
 
     pub fn list_sources(&self) -> Result<Vec<Source>> {
-        self.sync_mail_sources()?;
         self.store.sources()
     }
 
@@ -296,42 +502,69 @@ impl DigestService {
 
     /// Adds or changes a source. A mail source exists only for a connected account; switching it
     /// off removes what was collected from that account.
-    pub fn save_source(&self, source: &Source) -> Result<Source> {
+    pub fn save_source(&self, source: &Source, ctx: &ChangeCtx) -> Result<Source> {
         let clean = Self::check_source(source)?;
-        if clean.kind.is_private() {
-            let old = self.store.source(clean.id)?.filter(|s| s.kind == clean.kind).ok_or(Error::NotFound)?;
-            let mut kept = old.clone();
-            kept.enabled = clean.enabled;
-            kept.every_min = clean.every_min;
-            kept.config.query =
-                clean.config.query.clone().filter(|q| !q.trim().is_empty()).or(old.config.query.clone());
-            kept.config.limit = clean.config.limit;
-            kept.config.groups = clean.config.groups;
-            self.store.save_source(&kept)?;
-            // Switching off, or leaving groups out again, removes what was collected.
-            if old.enabled && !kept.enabled || old.config.groups && !kept.config.groups {
-                self.store.delete_items_of(kept.id)?;
-                self.store.set_source_state(kept.id, &Value::Null)?;
+        self.change(ctx, |db| {
+            let old = if clean.id == 0 { None } else { store::source(db, clean.id)? };
+            let next = if clean.kind.is_private() {
+                let old = old.as_ref().filter(|s| s.kind == clean.kind).ok_or(Error::NotFound)?;
+                let mut kept = old.clone();
+                kept.enabled = clean.enabled;
+                kept.every_min = clean.every_min;
+                kept.config.query =
+                    clean.config.query.clone().filter(|q| !q.trim().is_empty()).or(old.config.query.clone());
+                kept.config.limit = clean.config.limit;
+                kept.config.groups = clean.config.groups;
+                kept
+            } else {
+                if clean.id != 0 && old.is_none() {
+                    return Err(Error::NotFound);
+                }
+                clean.clone()
+            };
+            let before = if next.id == 0 { None } else { read(db, &Target::Source(next.id))? };
+            let id = store::save_source(db, &next)?;
+            if let Some(old) = &old {
+                Self::forget_switched_off(db, old, &next)?;
             }
-            return self.store.source(kept.id)?.ok_or(Error::NotFound);
-        }
-        let id = self.store.save_source(&clean)?;
-        self.store.source(id)?.ok_or(Error::NotFound)
+            let target = Target::Source(id);
+            let after = read(db, &target)?;
+            let saved = store::source(db, id)?.ok_or(Error::NotFound)?;
+            Ok((saved, vec![Change { target, before, after }]))
+        })
     }
 
-    pub fn delete_source(&self, id: i64) -> Result<()> {
-        if self.store.source(id)?.is_some_and(|s| s.kind.is_private()) {
-            return Err(Error::Other(
-                "This source goes away when its account is removed or unlinked. Switch it off instead".into(),
-            ));
+    /// Switching a mail or WhatsApp source off, or leaving groups out again, removes what was
+    /// collected.
+    fn forget_switched_off(db: &Connection, old: &Source, new: &Source) -> Result<()> {
+        if old.kind.is_private() && (old.enabled && !new.enabled || old.config.groups && !new.config.groups) {
+            store::delete_items_of(db, old.id)?;
+            store::clear_source_state(db, old.id)?;
         }
-        self.store.delete_source(id)
+        Ok(())
+    }
+
+    /// Takes a source and its stories out of every list and run. Both are kept for seven days, so
+    /// that this can be undone.
+    pub fn delete_source(&self, id: i64, ctx: &ChangeCtx) -> Result<()> {
+        self.change(ctx, |db| {
+            let Some(source) = store::source(db, id)? else { return Ok(((), Vec::new())) };
+            if source.kind.is_private() {
+                return Err(Error::Other(
+                    "This source goes away when its account is removed or unlinked. Switch it off instead".into(),
+                ));
+            }
+            let target = Target::Source(id);
+            let before = read(db, &target)?;
+            store::remove_source(db, id, now_ms())?;
+            Ok(((), vec![Change { target, before, after: None }]))
+        })
     }
 
     /// Removes a mail account everywhere: its sign-in and cached mail, and everything collected from it.
     pub async fn forget_account(&self, account_id: &str) -> Result<()> {
         self.mail.remove_account(account_id).await?;
-        self.sync_mail_sources()
+        self.sync_accounts()
     }
 
     fn x_allowance(&self, settings: &Settings) -> Result<u32> {
@@ -385,17 +618,29 @@ impl DigestService {
         self.store.items(filter)
     }
 
-    pub fn mark_item(&self, id: i64, mark: Mark) -> Result<()> {
-        self.store.set_mark(id, mark)
+    pub fn mark_item(&self, id: i64, mark: Mark, ctx: &ChangeCtx) -> Result<()> {
+        self.set_item(id, ctx, |item| item.mark = mark)
     }
 
     /// The owner's own word on whether a message matters; `None` goes back to Envoy's verdict.
-    pub fn set_important(&self, id: i64, important: Option<bool>) -> Result<()> {
-        self.store.set_important(id, important)
+    pub fn set_important(&self, id: i64, important: Option<bool>, ctx: &ChangeCtx) -> Result<()> {
+        self.set_item(id, ctx, |item| item.important = important)
     }
 
-    pub fn set_opportunity_status(&self, id: i64, status: Option<OppStatus>) -> Result<()> {
-        self.store.set_opp_status(id, status)
+    pub fn set_opportunity_status(&self, id: i64, status: Option<OppStatus>, ctx: &ChangeCtx) -> Result<()> {
+        self.set_item(id, ctx, |item| item.opp_status = status)
+    }
+
+    fn set_item(&self, id: i64, ctx: &ChangeCtx, edit: impl FnOnce(&mut ItemMarks)) -> Result<()> {
+        self.change(ctx, |db| {
+            let target = Target::Item(id);
+            let before = read(db, &target)?;
+            let mut marks = store::marks(db, id)?.ok_or(Error::NotFound)?;
+            edit(&mut marks);
+            store::set_marks(db, id, &marks)?;
+            let after = read(db, &target)?;
+            Ok(((), vec![Change { target, before, after }]))
+        })
     }
 
     pub fn list_briefs(&self) -> Result<Vec<BriefRef>> {
@@ -415,7 +660,6 @@ impl DigestService {
     }
 
     pub fn overview(&self) -> Result<Overview> {
-        self.sync_mail_sources()?;
         let day = today();
         let todays = self.store.brief_of_day(&day)?;
         let is_today = todays.is_some();
@@ -529,7 +773,7 @@ impl DigestService {
 
     async fn pipeline(&self, what: RunWhat, asked: bool, report: &mut RunReport, on: Progress<'_>) -> Result<()> {
         let settings = self.settings()?;
-        self.sync_mail_sources()?;
+        self.sync_accounts()?;
 
         // 1. Collect. No model involved.
         let now = now_ms();
@@ -850,6 +1094,62 @@ impl DigestService {
         }
         self.store.save_brief(day, &composed.headline, &composed.body(), &usage, &composed.item_ids(), now_ms())?;
         Ok(())
+    }
+}
+
+fn changed(target: &Target) -> Changed {
+    match target {
+        Target::Source(id) => Changed::Source(*id),
+        Target::Settings => Changed::Settings,
+        Target::Profile => Changed::Profile,
+        Target::Item(id) => Changed::Item(*id),
+        Target::View(name) => Changed::View(name.clone()),
+    }
+}
+
+fn view_key(name: &str) -> String {
+    format!("view:{name}")
+}
+
+/// What a target holds, in the form the record of changes keeps.
+fn read(db: &Connection, target: &Target) -> Result<Option<String>> {
+    let json = |value: &Value| value.to_string();
+    Ok(match target {
+        Target::Source(id) => match store::source(db, *id)? {
+            Some(source) => Some(serde_json::to_string(&SourceFields::from(source))?),
+            None => None,
+        },
+        Target::Settings => {
+            let settings: Settings = store::get(db, "settings")?.unwrap_or_default();
+            let mut fields = serde_json::to_value(settings)?;
+            if let Some(fields) = fields.as_object_mut() {
+                fields.remove("profile");
+            }
+            Some(json(&fields))
+        }
+        Target::Profile => Some(store::get::<Settings>(db, "settings")?.unwrap_or_default().profile),
+        Target::Item(id) => match store::marks(db, *id)? {
+            Some(marks) => Some(serde_json::to_string(&marks)?),
+            None => None,
+        },
+        Target::View(name) => store::get::<Value>(db, &view_key(name))?.map(|v| json(&v)),
+    })
+}
+
+/// A source Envoy adds itself for a connected account or link, off until the owner switches it on.
+fn own_source(kind: SourceKind, name: String, config: SourceConfig, every_min: u32) -> Source {
+    Source {
+        id: 0,
+        kind,
+        name,
+        config,
+        lane_hint: None,
+        enabled: false,
+        every_min,
+        last_run_ms: None,
+        last_ok_ms: None,
+        last_error: None,
+        item_count: 0,
     }
 }
 

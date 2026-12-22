@@ -4,7 +4,7 @@ mod support;
 
 use envoy_digest::{Engine, ItemFilter, KeyName, Lane, Mark, RunWhat, SourceKind};
 use serde_json::{Value, json};
-use support::{carried, default_model, folder_holds, is_judging, quiet, rss, source, world};
+use support::{carried, default_model, folder_holds, is_judging, owner, quiet, rss, save, source, world};
 
 fn feed(n: usize) -> String {
     let items: Vec<(String, String, String)> = (1..=n)
@@ -22,7 +22,7 @@ fn all() -> ItemFilter {
 async fn without_a_key_stories_are_collected_and_wait() {
     let w = world();
     w.fake.set("/f.xml", feed(3));
-    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml")), &owner()).unwrap();
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert_eq!((report.new_items, report.judged), (3, 0));
     assert!(report.note.unwrap().contains("Anthropic API key"));
@@ -39,9 +39,9 @@ async fn judging_sends_profile_examples_and_stories_and_stores_verdicts() {
     w.digest.set_key(KeyName::X, "x-token-secret-456").unwrap();
     let mut settings = w.digest.settings().unwrap();
     settings.profile = "I build local AI agents and care about compilers.".into();
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     w.fake.set("/f.xml", feed(3));
-    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml")), &owner()).unwrap();
     w.fake.model(|asked| {
         let stories = carried(asked);
         let first = stories[0]["n"].as_i64().unwrap();
@@ -91,10 +91,10 @@ async fn judging_sends_profile_examples_and_stories_and_stores_verdicts() {
     assert_eq!(w.digest.overview().unwrap().waiting, 0);
 
     // Marked stories are examples in the next judging request; nothing is judged twice.
-    w.digest.mark_item(items[0].id, Mark::More).unwrap();
-    w.digest.mark_item(items[1].id, Mark::Less).unwrap();
+    w.digest.mark_item(items[0].id, Mark::More, &owner()).unwrap();
+    w.digest.mark_item(items[1].id, Mark::Less, &owner()).unwrap();
     w.fake.set("/g.xml", rss(&[("A wholly different later story appears", "https://g.example/1", "text")]));
-    w.digest.save_source(&source(SourceKind::Feed, "G", &w.fake.url("/g.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "G", &w.fake.url("/g.xml")), &owner()).unwrap();
     w.fake.model(default_model);
     assert_eq!(w.digest.run(RunWhat::Collect, &quiet).await.unwrap().judged, 1);
     let second: Value = serde_json::from_str(&w.fake.seen("/v1/messages")[1].body).unwrap();
@@ -114,13 +114,13 @@ async fn the_daily_limit_bounds_judging_and_further_coverage_is_not_sent() {
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     let mut settings = w.digest.settings().unwrap();
     settings.judge_limit = 25;
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     w.fake.set("/f.xml", feed(30));
     w.fake.set("/dup.xml", rss(&[("Other words", "https://s.example/1", "same link as story 1")]));
     let mut big = source(SourceKind::Feed, "F", &w.fake.url("/f.xml"));
     big.config.limit = Some(40);
-    w.digest.save_source(&big).unwrap();
-    w.digest.save_source(&source(SourceKind::Feed, "Dup", &w.fake.url("/dup.xml"))).unwrap();
+    w.digest.save_source(&big, &owner()).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "Dup", &w.fake.url("/dup.xml")), &owner()).unwrap();
 
     let report = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert_eq!(report.new_items, 31);
@@ -144,7 +144,7 @@ async fn a_story_the_model_declines_is_set_aside_and_the_rest_are_judged() {
     let w = world();
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set("/f.xml", feed(4));
-    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml")), &owner()).unwrap();
     w.fake.model(|asked| {
         assert!(is_judging(asked));
         let poisoned =
@@ -160,7 +160,7 @@ async fn a_story_the_model_declines_is_set_aside_and_the_rest_are_judged() {
 
     // A rejected key stops judging with a reason instead of setting stories aside.
     w.fake.set("/g.xml", rss(&[("Another story that waits for judging", "https://g.example/9", "t")]));
-    w.digest.save_source(&source(SourceKind::Feed, "G", &w.fake.url("/g.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "G", &w.fake.url("/g.xml")), &owner()).unwrap();
     w.fake.model(|_| json!({ "http_status": 401 }));
     let stopped = w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     assert!(stopped.note.unwrap().contains("rejected the API key"));
@@ -171,16 +171,16 @@ async fn a_story_the_model_declines_is_set_aside_and_the_rest_are_judged() {
 async fn the_engine_decides_where_judging_goes_and_what_is_missing() {
     let w = world();
     w.fake.set("/f.xml", feed(2));
-    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "F", &w.fake.url("/f.xml")), &owner()).unwrap();
 
     // An endpoint needs an address and model names before it can be saved.
     let mut settings = w.digest.settings().unwrap();
     settings.engine = Engine::Compatible;
-    assert!(w.digest.save_settings(&settings).is_err());
+    assert!(save(&w.digest, &settings).is_err());
     settings.endpoint = format!("{}/", w.fake.url("/v1"));
     settings.judge_model = "qwen3:8b".into();
     settings.brief_model = "qwen3:8b".into();
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     assert!(w.digest.overview().unwrap().model_ready);
 
     // The endpoint is asked in the OpenAI shape, with its own key and never Anthropic's.
@@ -197,7 +197,7 @@ async fn the_engine_decides_where_judging_goes_and_what_is_missing() {
 
     // The Claude plan engine reports a missing program instead of asking for a key.
     settings.engine = Engine::Claude;
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     if envoy_digest::find_claude().is_none() {
         let overview = w.digest.overview().unwrap();
         assert!(!overview.model_ready);

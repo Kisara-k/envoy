@@ -5,9 +5,9 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
-use serde::Serialize;
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{Error, Result};
@@ -15,6 +15,8 @@ use crate::model::*;
 use crate::text;
 
 const DAY_MS: i64 = 86_400_000;
+/// How long a removed source and its stories are kept, so that removing can be undone.
+const REMOVED_KEEP_MS: i64 = 7 * DAY_MS;
 /// Stories are compared for likeness with those found this recently.
 const SAME_STORY_WINDOW_MS: i64 = 3 * DAY_MS;
 /// The most characters of an item's text that are kept.
@@ -39,6 +41,15 @@ pub(crate) struct Pending {
     pub coverage: u32,
 }
 
+/// The owner's words on one story, as the journal holds them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ItemMarks {
+    pub mark: Mark,
+    pub important: Option<bool>,
+    pub opp_status: Option<OppStatus>,
+}
+
 /// What judging decided about one item.
 #[derive(Debug, Clone)]
 pub(crate) struct Verdict {
@@ -52,7 +63,8 @@ pub(crate) struct Verdict {
 
 const ITEM_COLUMNS: &str = "i.id, i.source_id, COALESCE(s.name, 'Removed source'), COALESCE(s.kind, 'feed'), i.url,
     i.title, i.author, substr(i.text, 1, 400), i.published_ms, i.found_ms, i.extra,
-    (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id), i.lane, i.score, i.summary, i.why, i.tags, i.opp,
+    (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id AND c.source_id NOT IN
+       (SELECT id FROM sources WHERE removed_ms IS NOT NULL)), i.lane, i.score, i.summary, i.why, i.tags, i.opp,
     i.mark, i.opp_status, i.brief_id, i.important";
 /// Whether a row counts as important: the owner's mark, else the verdict (`IMPORTANT_SCORE`).
 const IMPORTANT: &str = "COALESCE(i.important, i.lane IS NOT NULL AND i.lane != 'none' AND i.score >= 7)";
@@ -134,7 +146,7 @@ fn source_of(r: &Row<'_>) -> rusqlite::Result<Source> {
 }
 
 const SOURCE_SELECT: &str = "SELECT s.id, s.kind, s.name, s.config, s.lane_hint, s.enabled, s.every_min, s.last_run_ms,
-    s.last_ok_ms, s.last_error, (SELECT COUNT(*) FROM items i WHERE i.source_id = s.id) FROM sources s";
+    s.last_ok_ms, s.last_error, (SELECT COUNT(*) FROM items i WHERE i.source_id = s.id) FROM sources s WHERE s.removed_ms IS NULL";
 
 impl Store {
     pub fn open(dir: &Path) -> Result<Self> {
@@ -176,7 +188,75 @@ impl Store {
                  PRAGMA user_version = 2;",
             )?;
         }
+        if version < 3 {
+            // Sources are removed by a mark. Ids are never given out again, so that a record of a
+            // change cannot come to point at another source or story.
+            db.execute_batch(
+                "BEGIN IMMEDIATE;
+                 CREATE TABLE sources_new (
+                     id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, config TEXT NOT NULL,
+                     lane_hint TEXT, enabled INTEGER NOT NULL DEFAULT 1, every_min INTEGER NOT NULL DEFAULT 180,
+                     state TEXT NOT NULL DEFAULT '{}', last_run_ms INTEGER, last_ok_ms INTEGER, last_error TEXT,
+                     removed_ms INTEGER);
+                 INSERT INTO sources_new (id, kind, name, config, lane_hint, enabled, every_min, state, last_run_ms,
+                                          last_ok_ms, last_error)
+                     SELECT id, kind, name, config, lane_hint, enabled, every_min, state, last_run_ms, last_ok_ms,
+                            last_error FROM sources;
+                 DROP TABLE sources;
+                 ALTER TABLE sources_new RENAME TO sources;
+                 CREATE TABLE items_new (
+                     id INTEGER PRIMARY KEY AUTOINCREMENT, source_id INTEGER NOT NULL, external_id TEXT NOT NULL,
+                     url TEXT, canon_url TEXT, title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
+                     text TEXT NOT NULL DEFAULT '', published_ms INTEGER, found_ms INTEGER NOT NULL, same_as INTEGER,
+                     extra TEXT NOT NULL DEFAULT '{}', judged_ms INTEGER, lane TEXT, score INTEGER, summary TEXT,
+                     why TEXT, tags TEXT, opp TEXT, mark TEXT NOT NULL DEFAULT 'none', opp_status TEXT,
+                     brief_id INTEGER, important INTEGER, notified INTEGER NOT NULL DEFAULT 0,
+                     UNIQUE (source_id, external_id));
+                 INSERT INTO items_new (id, source_id, external_id, url, canon_url, title, author, text, published_ms,
+                                        found_ms, same_as, extra, judged_ms, lane, score, summary, why, tags, opp, mark,
+                                        opp_status, brief_id, important, notified)
+                     SELECT id, source_id, external_id, url, canon_url, title, author, text, published_ms, found_ms,
+                            same_as, extra, judged_ms, lane, score, summary, why, tags, opp, mark, opp_status,
+                            brief_id, important, notified FROM items;
+                 DROP TABLE items;
+                 ALTER TABLE items_new RENAME TO items;
+                 CREATE INDEX items_canon ON items (canon_url);
+                 CREATE INDEX items_found ON items (found_ms);
+                 CREATE INDEX items_same ON items (same_as);
+                 PRAGMA user_version = 3;
+                 COMMIT;",
+            )?;
+        }
         Ok(Self { db: Mutex::new(db) })
+    }
+
+    /// Changes in one transaction, which no other process can write into. Nothing is kept unless
+    /// `commit` is called on what `write` leaves; `seal` decides that.
+    pub fn transaction<T, S>(
+        &self,
+        write: impl FnOnce(&Connection) -> Result<T>,
+        seal: impl FnOnce(&T) -> Result<S>,
+        failed: impl FnOnce(S),
+    ) -> Result<T> {
+        let mut db = self.db();
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let out = write(&tx)?;
+        let sealed = seal(&out)?;
+        if let Err(e) = tx.commit() {
+            failed(sealed);
+            return Err(e.into());
+        }
+        Ok(out)
+    }
+
+    /// Reads that need the connection itself.
+    pub fn read<T>(&self, read: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        read(&self.db())
+    }
+
+    /// A number that moves when another connection has written to the file.
+    pub fn data_version(&self) -> Result<i64> {
+        Ok(self.db().query_row("PRAGMA data_version", [], |r| r.get(0))?)
     }
 
     fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -186,74 +266,17 @@ impl Store {
     // Settings: small JSON values by key.
 
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
-        let text: Option<String> =
-            self.db().query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional()?;
-        Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
+        get(&self.db(), key)
     }
 
     pub fn put<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
-        self.db().execute(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-            params![key, serde_json::to_string(value)?],
-        )?;
-        Ok(())
+        put(&self.db(), key, value)
     }
 
     // Sources.
 
     pub fn sources(&self) -> Result<Vec<Source>> {
-        let db = self.db();
-        let mut stmt =
-            db.prepare(&format!("{SOURCE_SELECT} ORDER BY s.kind IN ('mail', 'whatsapp'), s.name COLLATE NOCASE"))?;
-        let rows = stmt.query_map([], source_of)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
-    pub fn source(&self, id: i64) -> Result<Option<Source>> {
-        Ok(self.db().query_row(&format!("{SOURCE_SELECT} WHERE s.id = ?1"), [id], source_of).optional()?)
-    }
-
-    /// Adds the source, or updates the one with its id. Returns the id.
-    pub fn save_source(&self, source: &Source) -> Result<i64> {
-        let db = self.db();
-        let config = serde_json::to_string(&source.config)?;
-        let lane = source.lane_hint.map(Lane::as_str);
-        if source.id == 0 {
-            db.execute(
-                "INSERT INTO sources (kind, name, config, lane_hint, enabled, every_min) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![source.kind.as_str(), source.name, config, lane, source.enabled as i64, source.every_min],
-            )?;
-            Ok(db.last_insert_rowid())
-        } else {
-            let changed = db.execute(
-                "UPDATE sources SET name = ?2, config = ?3, lane_hint = ?4, enabled = ?5, every_min = ?6 WHERE id = ?1",
-                params![source.id, source.name, config, lane, source.enabled as i64, source.every_min],
-            )?;
-            if changed == 0 { Err(Error::NotFound) } else { Ok(source.id) }
-        }
-    }
-
-    /// Removes the source and everything collected from it. Briefs keep their own words.
-    pub fn delete_source(&self, id: i64) -> Result<()> {
-        let db = self.db();
-        db.execute(
-            "UPDATE items SET same_as = NULL WHERE same_as IN (SELECT id FROM items WHERE source_id = ?1)",
-            [id],
-        )?;
-        db.execute("DELETE FROM items WHERE source_id = ?1", [id])?;
-        db.execute("DELETE FROM sources WHERE id = ?1", [id])?;
-        Ok(())
-    }
-
-    /// Removes what was collected from a source, keeping the source.
-    pub fn delete_items_of(&self, source_id: i64) -> Result<()> {
-        let db = self.db();
-        db.execute(
-            "UPDATE items SET same_as = NULL WHERE same_as IN (SELECT id FROM items WHERE source_id = ?1)",
-            [source_id],
-        )?;
-        db.execute("DELETE FROM items WHERE source_id = ?1", [source_id])?;
-        Ok(())
+        sources(&self.db())
     }
 
     pub fn record_collection(&self, id: i64, now_ms: i64, error: Option<&str>) -> Result<()> {
@@ -308,7 +331,8 @@ impl Store {
                 same_as = db
                     .query_row(
                         "SELECT COALESCE(i.same_as, i.id) FROM items i JOIN sources s ON s.id = i.source_id
-                         WHERE i.canon_url = ?1 AND s.kind NOT IN ('mail', 'whatsapp', 'page') ORDER BY i.id LIMIT 1",
+                         WHERE i.canon_url = ?1 AND s.kind NOT IN ('mail', 'whatsapp', 'page') AND s.removed_ms IS NULL
+                         ORDER BY i.id LIMIT 1",
                         [canon],
                         |r| r.get(0),
                     )
@@ -319,7 +343,8 @@ impl Store {
                 if words.len() >= 4 {
                     let mut stmt = db.prepare(
                         "SELECT i.id, i.title FROM items i JOIN sources s ON s.id = i.source_id
-                         WHERE i.found_ms > ?1 AND i.same_as IS NULL AND s.kind NOT IN ('mail', 'whatsapp', 'page')",
+                         WHERE i.found_ms > ?1 AND i.same_as IS NULL AND s.kind NOT IN ('mail', 'whatsapp', 'page')
+                           AND s.removed_ms IS NULL",
                     )?;
                     let recent = stmt.query_map([now_ms - SAME_STORY_WINDOW_MS], |r| {
                         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
@@ -366,10 +391,12 @@ impl Store {
         let mut stmt = db.prepare(
             "SELECT id, name, kind, lane_hint, title, author, text, published_ms, extra, coverage FROM (
                  SELECT i.id, s.name, s.kind, s.lane_hint, i.title, i.author, i.text, i.published_ms, i.extra,
-                        (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id) AS coverage, i.found_ms,
+                        (SELECT COUNT(*) FROM items c WHERE c.same_as = i.id AND c.source_id NOT IN
+                           (SELECT id FROM sources WHERE removed_ms IS NOT NULL)) AS coverage, i.found_ms,
                         ROW_NUMBER() OVER (PARTITION BY i.source_id ORDER BY i.found_ms DESC, i.id DESC) AS turn
                  FROM items i JOIN sources s ON s.id = i.source_id
-                 WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1 AND (s.kind IN ('mail', 'whatsapp')) = ?1)
+                 WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1 AND s.removed_ms IS NULL
+                   AND (s.kind IN ('mail', 'whatsapp')) = ?1)
              ORDER BY turn, found_ms DESC LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![mail as i64, limit], |r| {
@@ -394,7 +421,7 @@ impl Store {
     pub fn waiting(&self) -> Result<u32> {
         Ok(self.db().query_row(
             "SELECT COUNT(*) FROM items i JOIN sources s ON s.id = i.source_id
-             WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1",
+             WHERE i.judged_ms IS NULL AND i.same_as IS NULL AND s.enabled = 1 AND s.removed_ms IS NULL",
             [],
             |r| r.get(0),
         )?)
@@ -438,7 +465,8 @@ impl Store {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT i.mark, i.title FROM items i JOIN sources s ON s.id = i.source_id
-             WHERE i.mark != 'none' AND s.kind NOT IN ('mail', 'whatsapp') ORDER BY i.id DESC LIMIT ?1",
+             WHERE i.mark != 'none' AND s.kind NOT IN ('mail', 'whatsapp') AND s.removed_ms IS NULL
+             ORDER BY i.id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit], |r| Ok((Mark::parse(&r.get::<_, String>(0)?), r.get::<_, String>(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -452,6 +480,7 @@ impl Store {
             "SELECT {ITEM_COLUMNS} {ITEM_FROM}
              WHERE i.lane = ?1 AND i.score >= ?2 AND i.found_ms >= ?3 AND i.brief_id IS NULL AND i.same_as IS NULL
                AND i.mark NOT IN ('dismissed', 'less') AND COALESCE(i.opp_status, '') != 'dismissed' AND s.enabled = 1
+               AND s.removed_ms IS NULL
              ORDER BY i.score DESC, i.found_ms DESC LIMIT ?4"
         ))?;
         let rows = stmt.query_map(params![lane.as_str(), min_score, since_ms, limit], item_of)?;
@@ -469,12 +498,16 @@ impl Store {
     pub fn item(&self, id: i64) -> Result<Option<Item>> {
         Ok(self
             .db()
-            .query_row(&format!("SELECT {ITEM_COLUMNS} {ITEM_FROM} WHERE i.id = ?1"), [id], item_of)
+            .query_row(
+                &format!("SELECT {ITEM_COLUMNS} {ITEM_FROM} WHERE i.id = ?1 AND s.removed_ms IS NULL"),
+                [id],
+                item_of,
+            )
             .optional()?)
     }
 
     pub fn items(&self, filter: &ItemFilter) -> Result<Vec<Item>> {
-        let mut sql = format!("SELECT {ITEM_COLUMNS} {ITEM_FROM} WHERE i.same_as IS NULL");
+        let mut sql = format!("SELECT {ITEM_COLUMNS} {ITEM_FROM} WHERE i.same_as IS NULL AND s.removed_ms IS NULL");
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
         if let Some(lane) = filter.lane {
             args.push(Box::new(lane.as_str()));
@@ -527,17 +560,6 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn set_mark(&self, id: i64, mark: Mark) -> Result<()> {
-        let changed = self.db().execute("UPDATE items SET mark = ?2 WHERE id = ?1", params![id, mark.as_str()])?;
-        if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
-    }
-
-    /// The owner's own word on whether a message matters; `None` goes back to the verdict.
-    pub fn set_important(&self, id: i64, important: Option<bool>) -> Result<()> {
-        let changed = self.db().execute("UPDATE items SET important = ?2 WHERE id = ?1", params![id, important])?;
-        if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
-    }
-
     /// Makes room for the newest state of a conversation: earlier rows of the same conversation
     /// from this source go, unless the owner kept them or a brief used them. The owner's mark on
     /// importance carries over to the new row through the returned value.
@@ -572,7 +594,7 @@ impl Store {
         let db = self.db();
         let mut stmt = db.prepare(&format!(
             "SELECT i.id, i.author, i.title, s.kind FROM items i JOIN sources s ON s.id = i.source_id
-             WHERE s.kind IN ('mail', 'whatsapp') AND s.enabled = 1 AND i.judged_ms IS NOT NULL AND i.notified = 0
+             WHERE s.kind IN ('mail', 'whatsapp') AND s.enabled = 1 AND s.removed_ms IS NULL AND i.judged_ms IS NOT NULL AND i.notified = 0
                AND i.mark != 'dismissed' AND {IMPORTANT}
              ORDER BY i.found_ms DESC LIMIT ?1"
         ))?;
@@ -600,18 +622,11 @@ impl Store {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT i.important, i.author, i.title FROM items i JOIN sources s ON s.id = i.source_id
-             WHERE i.important IS NOT NULL AND s.kind IN ('mail', 'whatsapp') AND s.enabled = 1
+             WHERE i.important IS NOT NULL AND s.kind IN ('mail', 'whatsapp') AND s.enabled = 1 AND s.removed_ms IS NULL
              ORDER BY i.id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
-    pub fn set_opp_status(&self, id: i64, status: Option<OppStatus>) -> Result<()> {
-        let changed = self
-            .db()
-            .execute("UPDATE items SET opp_status = ?2 WHERE id = ?1", params![id, status.map(OppStatus::as_str)])?;
-        if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
     }
 
     /// Opportunities marked interested whose deadline falls between the two days (inclusive).
@@ -620,6 +635,7 @@ impl Store {
         let mut stmt = db.prepare(&format!(
             "SELECT {ITEM_COLUMNS} {ITEM_FROM}
              WHERE i.opp_status = 'interested' AND json_extract(i.opp, '$.deadline') BETWEEN ?1 AND ?2
+               AND s.removed_ms IS NULL
              ORDER BY json_extract(i.opp, '$.deadline')"
         ))?;
         let rows = stmt.query_map(params![from_day, to_day], item_of)?;
@@ -726,14 +742,23 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Housekeeping after a run: stories older than `keep_days` that the owner did not keep and no
-    /// brief used are deleted, and mail text older than a week is cleared.
+    /// Housekeeping after a run: sources removed more than seven days ago go with their stories,
+    /// stories older than `keep_days` that the owner did not keep and no brief used are deleted,
+    /// and mail text older than a week is cleared.
     pub fn tidy(&self, now_ms: i64, keep_days: u32) -> Result<()> {
         let db = self.db();
         let cutoff = now_ms - i64::from(keep_days.max(7)) * DAY_MS;
+        let gone: Vec<i64> = db
+            .prepare("SELECT id FROM sources WHERE removed_ms <= ?1")?
+            .query_map([now_ms - REMOVED_KEEP_MS], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for id in gone {
+            delete_source(&db, id)?;
+        }
         db.execute(
             "DELETE FROM items WHERE found_ms < ?1 AND mark IN ('none', 'dismissed', 'less') AND brief_id IS NULL
-               AND opp_status IS NULL AND id NOT IN (SELECT same_as FROM items WHERE same_as IS NOT NULL)",
+               AND opp_status IS NULL AND id NOT IN (SELECT same_as FROM items WHERE same_as IS NOT NULL)
+               AND source_id NOT IN (SELECT id FROM sources WHERE removed_ms IS NOT NULL)",
             [cutoff],
         )?;
         db.execute(
@@ -743,6 +768,132 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+// What a change does inside its transaction.
+
+pub(crate) fn get<T: DeserializeOwned>(db: &Connection, key: &str) -> Result<Option<T>> {
+    let text: Option<String> =
+        db.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional()?;
+    Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
+}
+
+pub(crate) fn put<T: Serialize>(db: &Connection, key: &str, value: &T) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+        params![key, serde_json::to_string(value)?],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn remove(db: &Connection, key: &str) -> Result<()> {
+    db.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+    Ok(())
+}
+
+/// Every source that has not been removed.
+pub(crate) fn sources(db: &Connection) -> Result<Vec<Source>> {
+    let mut stmt =
+        db.prepare(&format!("{SOURCE_SELECT} ORDER BY s.kind IN ('mail', 'whatsapp'), s.name COLLATE NOCASE"))?;
+    let rows = stmt.query_map([], source_of)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// A source that has not been removed.
+pub(crate) fn source(db: &Connection, id: i64) -> Result<Option<Source>> {
+    Ok(db.query_row(&format!("{SOURCE_SELECT} AND s.id = ?1"), [id], source_of).optional()?)
+}
+
+pub(crate) fn save_source(db: &Connection, source: &Source) -> Result<i64> {
+    let config = serde_json::to_string(&source.config)?;
+    let lane = source.lane_hint.map(Lane::as_str);
+    if source.id == 0 {
+        db.execute(
+            "INSERT INTO sources (kind, name, config, lane_hint, enabled, every_min) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![source.kind.as_str(), source.name, config, lane, source.enabled as i64, source.every_min],
+        )?;
+        Ok(db.last_insert_rowid())
+    } else {
+        let changed = db.execute(
+            "UPDATE sources SET name = ?2, config = ?3, lane_hint = ?4, enabled = ?5, every_min = ?6 WHERE id = ?1",
+            params![source.id, source.name, config, lane, source.enabled as i64, source.every_min],
+        )?;
+        if changed == 0 { Err(Error::NotFound) } else { Ok(source.id) }
+    }
+}
+
+/// Puts a source back under its own id: unmarks a removed one, or adds it again when its removal
+/// is older than the seven days.
+pub(crate) fn restore_source(db: &Connection, source: &Source) -> Result<()> {
+    let known = db.execute(
+        "UPDATE sources SET kind = ?2, removed_ms = NULL WHERE id = ?1",
+        params![source.id, source.kind.as_str()],
+    )?;
+    if known == 0 {
+        db.execute(
+            "INSERT INTO sources (id, kind, name, config) VALUES (?1, ?2, '', '{}')",
+            params![source.id, source.kind.as_str()],
+        )?;
+    }
+    save_source(db, source)?;
+    Ok(())
+}
+
+/// Takes a source out of every list and run, keeping it and its stories for seven days. Stories
+/// elsewhere that were counted as further coverage of its stories stand on their own again.
+pub(crate) fn remove_source(db: &Connection, id: i64, now_ms: i64) -> Result<()> {
+    db.execute(
+        "UPDATE items SET same_as = NULL WHERE source_id != ?1
+           AND same_as IN (SELECT id FROM items WHERE source_id = ?1)",
+        [id],
+    )?;
+    db.execute("UPDATE sources SET removed_ms = ?2 WHERE id = ?1", params![id, now_ms])?;
+    Ok(())
+}
+
+/// Removes the source and everything collected from it, for good: its account is gone, or it was
+/// removed more than seven days ago.
+pub(crate) fn delete_source(db: &Connection, id: i64) -> Result<()> {
+    delete_items_of(db, id)?;
+    db.execute("DELETE FROM sources WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// Removes what was collected from a source, keeping the source.
+pub(crate) fn delete_items_of(db: &Connection, source_id: i64) -> Result<()> {
+    db.execute(
+        "UPDATE items SET same_as = NULL WHERE same_as IN (SELECT id FROM items WHERE source_id = ?1)",
+        [source_id],
+    )?;
+    db.execute("DELETE FROM items WHERE source_id = ?1", [source_id])?;
+    Ok(())
+}
+
+/// Forgets what a collector remembered, so that it starts afresh.
+pub(crate) fn clear_source_state(db: &Connection, id: i64) -> Result<()> {
+    db.execute("UPDATE sources SET state = 'null' WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// What the owner said about a story.
+pub(crate) fn marks(db: &Connection, id: i64) -> Result<Option<ItemMarks>> {
+    Ok(db
+        .query_row("SELECT mark, important, opp_status FROM items WHERE id = ?1", [id], |r| {
+            Ok(ItemMarks {
+                mark: Mark::parse(&r.get::<_, String>(0)?),
+                important: r.get(1)?,
+                opp_status: r.get::<_, Option<String>>(2)?.as_deref().and_then(OppStatus::parse),
+            })
+        })
+        .optional()?)
+}
+
+pub(crate) fn set_marks(db: &Connection, id: i64, marks: &ItemMarks) -> Result<()> {
+    let changed = db.execute(
+        "UPDATE items SET mark = ?2, important = ?3, opp_status = ?4 WHERE id = ?1",
+        params![id, marks.mark.as_str(), marks.important, marks.opp_status.map(OppStatus::as_str)],
+    )?;
+    if changed == 0 { Err(Error::NotFound) } else { Ok(()) }
 }
 
 /// Fills what `new` does not know from `old`.

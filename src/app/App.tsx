@@ -50,6 +50,8 @@ export function App() {
   const view = useDigest((s) => s.view);
   const show = useDigest((s) => s.show);
   const run = useDigest((s) => s.run);
+  // The digest views load again from scratch when another program wrote to the data.
+  const outside = useDigest((s) => s.outside);
   const inMail = view === "mail";
   const [dialog, setDialog] = useState(false);
   const [search, setSearch] = useState("");
@@ -203,15 +205,15 @@ export function App() {
       </header>
 
       {view === "today" ? (
-        <Today />
+        <Today key={outside} />
       ) : view === "inbox" ? (
-        <Inbox />
+        <Inbox key={outside} />
       ) : view === "opportunities" ? (
-        <Opportunities />
+        <Opportunities key={outside} />
       ) : view === "library" ? (
-        <Library />
+        <Library key={outside} />
       ) : view === "sources" ? (
-        <Sources />
+        <Sources key={outside} />
       ) : view === "settings" ? (
         <Settings onAccounts={() => setDialog(true)} />
       ) : !ready ? (

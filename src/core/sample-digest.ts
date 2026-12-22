@@ -2,6 +2,7 @@
 // the dev server (see api.ts). `?empty` gives the first-run state; `?trouble` a failing run.
 import type {
   Brief,
+  Changed,
   ChatMessage,
   DigestApi,
   Entry,
@@ -459,6 +460,7 @@ export function sampleDigest(): DigestApi {
     notify: true,
     keepDays: 60,
     readOnly: true,
+    franziskaAccess: true,
   };
   const keys = { anthropic: false, model: false, x: !empty, reddit: false };
   const status: RunStatus = {
@@ -560,6 +562,8 @@ export function sampleDigest(): DigestApi {
     ],
   };
 
+  const dataListeners = new Set<(changed: Changed[]) => void>();
+  const changed = (...what: Changed[]) => dataListeners.forEach((l) => l(what));
   const listeners = new Set<(s: RunStatus) => void>();
   const tell = (step: string, detail: string) => {
     Object.assign(status, { running: step !== "", step, detail });
@@ -668,6 +672,7 @@ export function sampleDigest(): DigestApi {
     async markItem(id, mark) {
       const found = items.find((i) => i.id === id);
       if (found) found.mark = mark;
+      changed({ kind: "item", id });
     },
     async setImportant(id, important) {
       const found = items.find((i) => i.id === id);
@@ -675,10 +680,12 @@ export function sampleDigest(): DigestApi {
       found.importantSet = important;
       found.important =
         important ?? (found.lane !== null && found.lane !== "none" && (found.score ?? 0) >= 7);
+      changed({ kind: "item", id });
     },
     async setOpportunityStatus(id, value) {
       const found = items.find((i) => i.id === id);
       if (found) found.oppStatus = value;
+      changed({ kind: "item", id });
     },
     async listSources() {
       await wait();
@@ -695,11 +702,13 @@ export function sampleDigest(): DigestApi {
       const saved = { ...given, id: given.id || nextId++, name: given.name || given.config.target };
       if (at >= 0) sources[at] = saved;
       else sources.push(saved);
+      changed({ kind: "source", id: saved.id });
       return { ...saved };
     },
     async deleteSource(id) {
       const at = sources.findIndex((s) => s.id === id);
       if (at >= 0) sources.splice(at, 1);
+      changed({ kind: "source", id });
     },
     async trySource(given) {
       await wait(700);
@@ -718,9 +727,10 @@ export function sampleDigest(): DigestApi {
       await wait();
       return { ...settings };
     },
-    async saveSettings(given) {
+    async saveSettings(patch) {
       await wait();
-      settings = { ...given };
+      settings = { ...settings, ...patch };
+      changed(...("profile" in patch ? [{ kind: "profile" as const }] : []), { kind: "settings" });
       return { ...settings };
     },
     async keyStatus() {
@@ -729,6 +739,11 @@ export function sampleDigest(): DigestApi {
     async setKey(name, value) {
       await wait();
       keys[name] = value.trim() !== "";
+      changed({ kind: "keys" });
+    },
+    async onDataChanged(listener) {
+      dataListeners.add(listener);
+      return () => dataListeners.delete(listener);
     },
     async onRun(listener) {
       listeners.add(listener);

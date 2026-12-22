@@ -8,11 +8,13 @@ mod whatsapp_commands;
 use std::sync::Arc;
 use std::time::Duration;
 
-use envoy_digest::{DigestService, RunReport};
+use envoy_digest::{Changed, DigestService, Host, NoLog, RunReport};
 use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
+use envoy_whatsapp::Link;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Notify;
 
@@ -20,8 +22,47 @@ use tokio::sync::Notify;
 const DEV: bool = cfg!(debug_assertions);
 /// Given by the autostart entry, so that starting with Windows does not put a window on screen.
 const HIDDEN: &str = "--hidden";
+/// Given by a program that starts Envoy to use it; the same as `--hidden`.
+const BACKGROUND: &str = "--background";
+
+fn wants_no_window(args: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
+    args.into_iter().any(|a| a.as_ref() == HIDDEN || a.as_ref() == BACKGROUND)
+}
+
+/// What a change means outside the digest library.
+struct ShellHost {
+    app: AppHandle,
+    mail: Arc<MailService>,
+    link: Arc<Link>,
+}
+
+impl Host for ShellHost {
+    // Read-only mode is enforced by the mail service and the WhatsApp link themselves.
+    fn set_read_only(&self, on: bool) {
+        self.mail.set_read_only(on);
+        self.link.set_read_only(on);
+    }
+
+    // Starting with Windows is the operating system's setting; keep it in step with ours.
+    fn set_autostart(&self, on: bool) {
+        let launcher = self.app.autolaunch();
+        let _ = if on { launcher.enable() } else { launcher.disable() };
+    }
+
+    fn changed(&self, changed: &[Changed]) {
+        let _ = self.app.emit(digest_commands::DATA_EVENT, changed);
+    }
+}
+
+/// Takes up what another process (the command line) wrote to the data since the last look.
+fn look_outside(app: &AppHandle) {
+    if let Some(digest) = app.try_state::<Arc<DigestService>>() {
+        let _ = digest.notice_external_changes();
+    }
+}
 
 fn show(app: &AppHandle) {
+    look_outside(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -55,6 +96,16 @@ fn tell(app: &AppHandle, digest: &DigestService, report: &RunReport) {
     }
 }
 
+/// Looks once a minute for changes made by another process, also while a run is going on.
+fn watch_outside(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            look_outside(&app);
+        }
+    });
+}
+
 /// Once a minute, runs whatever the schedule says is due. A WhatsApp message that arrives wakes
 /// it sooner: half a minute later (so a burst is read together) the chats are looked at.
 fn keep_time(app: AppHandle, digest: Arc<DigestService>, arrived: Arc<Notify>) {
@@ -80,7 +131,12 @@ fn keep_time(app: AppHandle, digest: Arc<DigestService>, arrived: Arc<Notify>) {
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        // A second start asking for no window leaves the running one as it is.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !wants_no_window(&args) {
+                show(app);
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![HIDDEN])))
@@ -97,7 +153,11 @@ pub fn run() {
             let arrived = Arc::new(Notify::new());
             let link = {
                 let (handle, arrived) = (app.handle().clone(), arrived.clone());
-                Arc::new(envoy_whatsapp::Link::new(&data_dir, chats.clone(), move || {
+                Arc::new(Link::new(&data_dir, chats.clone(), move || {
+                    // A link that came or went changes the sources; this is before the window hears.
+                    if let Some(digest) = handle.try_state::<Arc<DigestService>>() {
+                        let _ = digest.sync_accounts();
+                    }
                     let _ = handle.emit(whatsapp_commands::EVENT, ());
                     arrived.notify_one();
                 }))
@@ -117,11 +177,11 @@ pub fn run() {
                 secrets,
                 mail: mail.clone(),
                 whatsapp: chats,
+                // Mail and the link start read-only; opening the service opens them up only if the
+                // owner's saved setting says so.
+                host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
+                log: Arc::new(NoLog::default()),
             })?);
-            // Both start read-only; they open up only if the owner's saved setting says so.
-            let read_only = digest.settings().map_or(true, |s| s.read_only);
-            mail.set_read_only(read_only);
-            link.set_read_only(read_only);
             app.manage(mail);
             app.manage(digest.clone());
 
@@ -149,12 +209,13 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            if std::env::args().any(|a| a == HIDDEN)
+            if wants_no_window(std::env::args())
                 && let Some(window) = app.get_webview_window("main")
             {
                 let _ = window.hide();
             }
             keep_time(app.handle().clone(), digest, arrived);
+            watch_outside(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

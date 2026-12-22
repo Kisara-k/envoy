@@ -4,7 +4,7 @@ mod support;
 
 use envoy_digest::{Error, ItemFilter, KeyName, Lane, RunWhat, SourceKind};
 use serde_json::{Value, json};
-use support::{carried, default_model, is_judging, quiet, rss, source, world};
+use support::{carried, default_model, is_judging, owner, quiet, rss, save, source, world};
 
 fn feed(prefix: &str, n: usize, base: &str) -> String {
     let items: Vec<(String, String, String)> = (1..=n)
@@ -26,10 +26,10 @@ async fn a_brief_keeps_its_limits_and_takes_links_from_the_stories() {
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set("/k.xml", feed("K", 9, "https://k.example"));
     w.fake.set("/o.xml", feed("O", 5, "https://o.example"));
-    w.digest.save_source(&source(SourceKind::Feed, "Knowledge", &w.fake.url("/k.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "Knowledge", &w.fake.url("/k.xml")), &owner()).unwrap();
     let mut opp = source(SourceKind::Feed, "Contests", &w.fake.url("/o.xml"));
     opp.lane_hint = Some(Lane::Opportunity);
-    w.digest.save_source(&opp).unwrap();
+    w.digest.save_source(&opp, &owner()).unwrap();
     w.fake.model(|asked| {
         let mut answer = default_model(asked);
         if is_judging(asked) {
@@ -98,7 +98,7 @@ async fn a_quiet_day_gives_an_empty_brief_without_asking_the_model() {
     let w = world();
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     w.fake.set("/k.xml", feed("K", 3, "https://k.example"));
-    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml")), &owner()).unwrap();
     w.fake.model(|asked| {
         assert!(is_judging(asked), "nothing scored well enough to compose from");
         let mut answer = default_model(asked);
@@ -134,7 +134,7 @@ async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
     );
     let mut opp = source(SourceKind::Feed, "Contests", &w.fake.url("/o.xml"));
     opp.lane_hint = Some(Lane::Opportunity);
-    w.digest.save_source(&opp).unwrap();
+    w.digest.save_source(&opp, &owner()).unwrap();
     let day = soon.clone();
     w.fake.model(move |asked| {
         let mut answer = default_model(asked);
@@ -194,11 +194,11 @@ async fn opportunity_facts_count_as_read_only_when_the_page_says_them() {
     assert_eq!(listed.len(), 2);
     let open = listed.iter().find(|i| i.title.starts_with("Open")).unwrap().id;
     assert!(w.digest.overview().unwrap().deadlines.is_empty(), "not marked yet");
-    w.digest.set_opportunity_status(open, Some(OppStatus::Interested)).unwrap();
+    w.digest.set_opportunity_status(open, Some(OppStatus::Interested), &owner()).unwrap();
     let deadlines = w.digest.overview().unwrap().deadlines;
     assert_eq!(deadlines.iter().map(|i| i.id).collect::<Vec<_>>(), vec![open]);
     for status in [OppStatus::Applied, OppStatus::Dismissed] {
-        w.digest.set_opportunity_status(open, Some(status)).unwrap();
+        w.digest.set_opportunity_status(open, Some(status), &owner()).unwrap();
         assert!(w.digest.overview().unwrap().deadlines.is_empty());
     }
     let again = w.digest.list_items(&ItemFilter { lane: Some(Lane::Opportunity), ..Default::default() }).unwrap();
@@ -211,9 +211,9 @@ async fn the_schedule_writes_one_brief_a_day_and_gives_up_after_three_failures()
     w.digest.set_key(KeyName::Anthropic, "k").unwrap();
     let mut settings = w.digest.settings().unwrap();
     settings.brief_time = "00:00".into();
-    w.digest.save_settings(&settings).unwrap();
+    save(&w.digest, &settings).unwrap();
     w.fake.fail("/k.xml", 503);
-    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml")), &owner()).unwrap();
 
     // Every source failing: no brief, and no request to the model.
     let first = w.digest.run_if_due(&quiet).await;

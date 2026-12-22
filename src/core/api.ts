@@ -2,7 +2,7 @@
 // digest_commands.rs and whatsapp_commands.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { RunStatus } from "./digest-types";
+import type { Changed, RunStatus } from "./digest-types";
 import type { Api } from "./types";
 
 const tauri: Api = {
@@ -34,10 +34,11 @@ const tauri: Api = {
   deleteSource: (id) => invoke("delete_source", { id }),
   trySource: (source) => invoke("try_source", { source }),
   getSettings: () => invoke("get_settings"),
-  saveSettings: (settings) => invoke("save_settings", { settings }),
+  saveSettings: (patch) => invoke("save_settings", { patch }),
   keyStatus: () => invoke("key_status"),
   setKey: (name, value) => invoke("set_key", { name, value }),
   onRun: (listener) => listen<RunStatus>("envoy://run", (event) => listener(event.payload)),
+  onDataChanged: (listener) => listen<Changed[]>("envoy://data-changed", (event) => listener(event.payload)),
 
   whatsappStatus: () => invoke("whatsapp_status"),
   whatsappLink: () => invoke("whatsapp_link"),

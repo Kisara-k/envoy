@@ -6,7 +6,7 @@ mod support;
 use envoy_digest::{ItemFilter, KeyName, Lane, RunWhat, SourceKind};
 use serde_json::Value;
 use support::google::FakeThread;
-use support::{carried, is_judging, quiet, rss, source, world};
+use support::{carried, is_judging, owner, quiet, rss, source, world};
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -36,13 +36,14 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     );
     w.google.connect(&w.mail, "me@example.com").await;
     w.fake.set("/k.xml", rss(&[("A public story about compilers and tools", "https://k.example/1", "text")]));
-    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml"))).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "K", &w.fake.url("/k.xml")), &owner()).unwrap();
 
     // A connected account gets a source that is off.
+    w.digest.sync_accounts().unwrap();
     let sources = w.digest.list_sources().unwrap();
     let mail = sources.iter().find(|s| s.kind == SourceKind::Mail).unwrap().clone();
     assert_eq!((mail.name.as_str(), mail.enabled), ("me@example.com", false));
-    assert!(w.digest.delete_source(mail.id).is_err());
+    assert!(w.digest.delete_source(mail.id, &owner()).is_err());
 
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
     let bodies = |w: &support::World| w.fake.seen("/v1/messages").iter().map(|s| s.body.clone()).collect::<Vec<_>>();
@@ -53,7 +54,7 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     // Switched on: mail is judged in requests of its own and can reach the brief.
     let mut on = mail.clone();
     on.enabled = true;
-    w.digest.save_source(&on).unwrap();
+    w.digest.save_source(&on, &owner()).unwrap();
     let before = bodies(&w).len();
     let report = w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
     assert!(report.errors.is_empty() && report.new_items == 2, "{report:?} {:?}", w.google.lock().log);
@@ -79,12 +80,12 @@ async fn mail_is_read_for_the_brief_only_when_its_account_is_switched_on() {
     // Switched off again: what was collected from the account is removed.
     let mut off = on.clone();
     off.enabled = false;
-    w.digest.save_source(&off).unwrap();
+    w.digest.save_source(&off, &owner()).unwrap();
     assert!(w.digest.list_items(&ItemFilter { source_id: Some(mail.id), ..Default::default() }).unwrap().is_empty());
     assert!(w.digest.list_items(&ItemFilter { lane: Some(Lane::Mail), ..Default::default() }).unwrap().is_empty());
 
     // Removing the account removes its source.
-    w.digest.save_source(&on).unwrap();
+    w.digest.save_source(&on, &owner()).unwrap();
     w.digest.run(RunWhat::Collect, &quiet).await.unwrap();
     let account = w.mail.list_accounts().unwrap()[0].id.clone();
     w.digest.forget_account(&account).await.unwrap();

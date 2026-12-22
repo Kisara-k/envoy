@@ -3,7 +3,7 @@
 mod support;
 
 use envoy_digest::{ItemFilter, KeyName, Lane, Mark, RunWhat, SourceKind};
-use support::{quiet, rss, source, world};
+use support::{owner, quiet, rss, source, world};
 
 #[tokio::test]
 async fn search_and_filters_combine_and_a_brief_exports_as_markdown() {
@@ -20,8 +20,8 @@ async fn search_and_filters_combine_and_a_brief_exports_as_markdown() {
         "/b.xml",
         rss(&[("A compiler for spreadsheets was announced", "https://b.example/sheet", "Formulas compile.")]),
     );
-    let a = w.digest.save_source(&source(SourceKind::Feed, "A", &w.fake.url("/a.xml"))).unwrap();
-    w.digest.save_source(&source(SourceKind::Feed, "B", &w.fake.url("/b.xml"))).unwrap();
+    let a = w.digest.save_source(&source(SourceKind::Feed, "A", &w.fake.url("/a.xml")), &owner()).unwrap();
+    w.digest.save_source(&source(SourceKind::Feed, "B", &w.fake.url("/b.xml")), &owner()).unwrap();
     w.digest.run(RunWhat::Brief, &quiet).await.unwrap();
 
     let find = |f: ItemFilter| w.digest.list_items(&f).unwrap();
@@ -45,7 +45,7 @@ async fn search_and_filters_combine_and_a_brief_exports_as_markdown() {
     assert_eq!(find(ItemFilter { lane: Some(Lane::Knowledge), relevant_only: true, ..Default::default() }).len(), 3);
 
     let tomato = find(ItemFilter { query: Some("tomatoes".into()), ..Default::default() })[0].id;
-    w.digest.mark_item(tomato, Mark::Saved).unwrap();
+    w.digest.mark_item(tomato, Mark::Saved, &owner()).unwrap();
     assert_eq!(find(ItemFilter { mark: Some(Mark::Saved), ..Default::default() }).len(), 1);
     assert_eq!(
         find(ItemFilter {
@@ -57,7 +57,7 @@ async fn search_and_filters_combine_and_a_brief_exports_as_markdown() {
         .len(),
         0
     );
-    w.digest.mark_item(tomato, Mark::Dismissed).unwrap();
+    w.digest.mark_item(tomato, Mark::Dismissed, &owner()).unwrap();
     assert_eq!(find(ItemFilter::default()).len(), 2, "dismissed stories leave the list");
     assert_eq!(find(ItemFilter { limit: Some(1), offset: Some(1), ..Default::default() }).len(), 1);
 

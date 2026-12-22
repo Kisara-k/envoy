@@ -13,6 +13,10 @@ interface State {
   run: RunStatus;
   /** Goes up whenever stories may have changed, so that lists load again. */
   version: number;
+  /** Goes up when settings, the profile or the stored keys may have changed. */
+  settingsVersion: number;
+  /** Goes up when another program wrote to Envoy's data, so that views start over. */
+  outside: number;
 
   init(): Promise<void>;
   show(view: ViewName): void;
@@ -28,8 +32,19 @@ export const useDigest = create<State>((set, get) => ({
   overview: null,
   run: { running: false, step: "", detail: "", last: null },
   version: 0,
+  settingsVersion: 0,
+  outside: 0,
 
   async init() {
+    void api.onDataChanged((changed) => {
+      const has = (...kinds: string[]) => changed.some((c) => kinds.includes(c.kind));
+      if (has("settings", "profile", "keys", "everything")) {
+        set((s) => ({ settingsVersion: s.settingsVersion + 1 }));
+        api.getSettings().then((s) => useMail.setState({ readOnly: s.readOnly }), say);
+      }
+      if (has("everything")) set((s) => ({ outside: s.outside + 1 }));
+      void get().reload();
+    });
     void api.onRun((run) => {
       const was = get().run.running;
       set({ run });

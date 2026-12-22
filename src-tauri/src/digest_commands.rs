@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use envoy_digest::{
-    Brief, BriefRef, DigestService, Error, Item, ItemFilter, KeyName, KeyStatus, Mark, OppStatus, Overview, RunReport,
-    RunStatus, RunWhat, Settings, Source, Trial,
+    Brief, BriefRef, ChangeCtx, DigestService, Error, Item, ItemFilter, KeyName, KeyStatus, Mark, OppStatus, Overview,
+    RunReport, RunStatus, RunWhat, Settings, SettingsPatch, Source, Trial,
 };
 use tauri::{AppHandle, Emitter, State};
-use tauri_plugin_autostart::ManagerExt;
 
 type Service<'a> = State<'a, Arc<DigestService>>;
 type Result<T> = std::result::Result<T, Error>;
 
 /// The event the window listens to for the progress of a run.
 pub const RUN_EVENT: &str = "envoy://run";
+/// The event that says what is no longer as it was; its payload is a list of `Changed`.
+pub const DATA_EVENT: &str = "envoy://data-changed";
 
 pub fn announce(app: &AppHandle) -> impl Fn(&RunStatus) + Send + Sync + use<> {
     let app = app.clone();
@@ -60,17 +61,17 @@ pub fn list_items(service: Service<'_>, filter: ItemFilter) -> Result<Vec<Item>>
 
 #[tauri::command]
 pub fn mark_item(service: Service<'_>, id: i64, mark: Mark) -> Result<()> {
-    service.mark_item(id, mark)
+    service.mark_item(id, mark, &ChangeCtx::owner("Marked a story"))
 }
 
 #[tauri::command]
 pub fn set_important(service: Service<'_>, id: i64, important: Option<bool>) -> Result<()> {
-    service.set_important(id, important)
+    service.set_important(id, important, &ChangeCtx::owner("Marked a message's importance"))
 }
 
 #[tauri::command]
 pub fn set_opportunity_status(service: Service<'_>, id: i64, status: Option<OppStatus>) -> Result<()> {
-    service.set_opportunity_status(id, status)
+    service.set_opportunity_status(id, status, &ChangeCtx::owner("Set an opportunity's status"))
 }
 
 #[tauri::command]
@@ -85,12 +86,13 @@ pub fn starter_sources(service: Service<'_>) -> Result<Vec<Source>> {
 
 #[tauri::command]
 pub fn save_source(service: Service<'_>, source: Source) -> Result<Source> {
-    service.save_source(&source)
+    let label = if source.id == 0 { "Added a source" } else { "Changed a source" };
+    service.save_source(&source, &ChangeCtx::owner(label))
 }
 
 #[tauri::command]
 pub fn delete_source(service: Service<'_>, id: i64) -> Result<()> {
-    service.delete_source(id)
+    service.delete_source(id, &ChangeCtx::owner("Removed a source"))
 }
 
 #[tauri::command]
@@ -103,23 +105,10 @@ pub fn get_settings(service: Service<'_>) -> Result<Settings> {
     service.settings()
 }
 
+/// Saves the fields given, never the whole object, so that a change made elsewhere stays.
 #[tauri::command]
-pub fn save_settings(
-    app: AppHandle,
-    service: Service<'_>,
-    mail: State<'_, Arc<envoy_mail::MailService>>,
-    link: State<'_, Arc<envoy_whatsapp::Link>>,
-    settings: Settings,
-) -> Result<Settings> {
-    service.save_settings(&settings)?;
-    let saved = service.settings()?;
-    // Read-only mode is enforced by the mail service and the WhatsApp link themselves.
-    mail.set_read_only(saved.read_only);
-    link.set_read_only(saved.read_only);
-    // Starting with Windows is the operating system's setting; keep it in step with ours.
-    let launcher = app.autolaunch();
-    let _ = if saved.autostart { launcher.enable() } else { launcher.disable() };
-    Ok(saved)
+pub fn save_settings(service: Service<'_>, patch: SettingsPatch) -> Result<Settings> {
+    service.set_settings(&patch, &ChangeCtx::owner("Changed settings"))
 }
 
 #[tauri::command]

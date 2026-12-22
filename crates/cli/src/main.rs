@@ -5,7 +5,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use envoy_digest::{DigestService, KeyName, RunStatus, RunWhat};
+use envoy_digest::{ChangeCtx, Changed, DigestService, Host, KeyName, NoLog, RunStatus, RunWhat, SettingsPatch};
 use envoy_mail::{KeyringStore, MailService, paths};
 
 const HELP: &str = "Envoy, from the command line.
@@ -25,6 +25,20 @@ Usage: envoy-cli [--dev] <command>
   ENVOY_HOME        Environment variable: use this folder for data
 
 The key for reddit is written as client-id:client-secret.";
+
+/// The command line's side of a change: the mail service follows read-only mode. Starting with
+/// Windows is applied by the window when it notices the change.
+struct MailHost(Arc<MailService>);
+
+impl Host for MailHost {
+    fn set_read_only(&self, on: bool) {
+        self.0.set_read_only(on);
+    }
+
+    fn set_autostart(&self, _on: bool) {}
+
+    fn changed(&self, _changed: &[Changed]) {}
+}
 
 fn progress(status: &RunStatus) {
     if status.running {
@@ -98,8 +112,9 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
         }
         ["starters"] => {
             let starters = service.starter_sources()?;
+            let ctx = service.group(&ChangeCtx::owner("Add the starter sources"))?;
             for source in &starters {
-                service.save_source(source)?;
+                service.save_source(source, &ctx)?;
                 println!("Added {}", source.name);
             }
             if starters.is_empty() {
@@ -107,10 +122,10 @@ async fn command(service: &DigestService, args: &[String]) -> Result<(), Box<dyn
             }
         }
         ["profile", file] => {
-            let mut settings = service.settings()?;
-            settings.profile = std::fs::read_to_string(file)?;
-            service.save_settings(&settings)?;
-            println!("Profile set ({} characters).", service.settings()?.profile.chars().count());
+            let profile = std::fs::read_to_string(file)?;
+            let patch = SettingsPatch::from_iter([("profile".to_string(), profile.into())]);
+            let saved = service.set_settings(&patch, &ChangeCtx::owner("Set the profile"))?;
+            println!("Profile set ({} characters).", saved.profile.chars().count());
         }
         ["key", name, var] => {
             let key = match *name {
@@ -149,11 +164,14 @@ async fn main() -> ExitCode {
     })
     .map_err(|e| e.to_string())
     .and_then(|mail| {
+        let mail = Arc::new(mail);
         DigestService::open(envoy_digest::Config {
             data_dir,
             endpoints: envoy_digest::Endpoints::default(),
             secrets,
-            mail: Arc::new(mail),
+            mail: mail.clone(),
+            host: Arc::new(MailHost(mail)),
+            log: Arc::new(NoLog::default()),
             whatsapp: Arc::new(envoy_whatsapp::Store::open(&whatsapp_dir).map_err(|e| e.to_string())?),
         })
         .map_err(|e| e.to_string())

@@ -187,7 +187,15 @@ export interface Settings {
   keepDays: number;
   /** Read-only mode: nothing changed in Gmail, nothing sent to WhatsApp. */
   readOnly: boolean;
+  /** Whether Franziska may connect. Nothing serves her yet. */
+  franziskaAccess: boolean;
 }
+
+/** Something that is no longer as it was (crates/digest/src/host.rs). "everything": another program wrote. */
+export type Changed =
+  | { kind: "source" | "item"; id: number }
+  | { kind: "view"; id: string }
+  | { kind: "settings" | "profile" | "keys" | "everything" };
 
 export interface KeyStatus {
   anthropic: boolean;
@@ -234,11 +242,14 @@ export interface DigestApi {
   deleteSource(id: number): Promise<void>;
   trySource(source: Source): Promise<Trial>;
   getSettings(): Promise<Settings>;
-  saveSettings(settings: Settings): Promise<Settings>;
+  /** Saves only the fields given; the others stay as they are stored. */
+  saveSettings(patch: Partial<Settings>): Promise<Settings>;
   keyStatus(): Promise<KeyStatus>;
   setKey(name: KeyName, value: string): Promise<void>;
   /** Calls back with the progress of runs, whoever started them. Returns how to stop listening. */
   onRun(listener: (status: RunStatus) => void): Promise<() => void>;
+  /** Calls back after any change, whoever made it. Returns how to stop listening. */
+  onDataChanged(listener: (changed: Changed[]) => void): Promise<() => void>;
 
   whatsappStatus(): Promise<LinkStatus>;
   whatsappLink(): Promise<LinkStatus>;

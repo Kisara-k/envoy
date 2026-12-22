@@ -28,8 +28,8 @@ pub async fn whatsapp_link(link: State<'_, Arc<Link>>) -> Result<LinkStatus> {
 #[tauri::command]
 pub async fn whatsapp_unlink(link: State<'_, Arc<Link>>, digest: State<'_, Arc<DigestService>>) -> Result<LinkStatus> {
     link.unlink().await?;
-    // Listing the sources is what drops the WhatsApp source and its items once the link is gone.
-    let _ = digest.list_sources();
+    // Drops the WhatsApp source and its items now that the link is gone.
+    let _ = digest.sync_accounts();
     link.status()
 }
 

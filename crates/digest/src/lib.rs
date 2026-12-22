@@ -5,7 +5,9 @@
 
 mod brief;
 mod catalog;
+mod changes;
 mod error;
+mod host;
 mod judge;
 mod llm;
 mod model;
@@ -16,7 +18,9 @@ mod store;
 mod text;
 
 pub use brief::markdown;
+pub use changes::{Change, ChangeCtx, ChangeLog, NoLog, Origin, Target};
 pub use error::{Error, Result};
+pub use host::{Changed, Host, NoHost};
 pub use llm::find_claude;
 pub use model::*;
 pub use service::{Config, DigestService};
