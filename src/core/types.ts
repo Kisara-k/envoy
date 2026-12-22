@@ -1,3 +1,4 @@
+import type { AssistApi } from "./assist-types";
 import type { DigestApi } from "./digest-types";
 
 // Mirrors crates/mail/src/model.rs. Change both together.
@@ -122,4 +123,4 @@ export interface MailApi {
   openLink(url: string): Promise<void>;
 }
 
-export type Api = MailApi & DigestApi;
+export type Api = MailApi & DigestApi & AssistApi;

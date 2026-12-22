@@ -1,5 +1,5 @@
-// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs,
-// digest_commands.rs and whatsapp_commands.rs; change them together.
+// The only file that talks to the shell. Mirrors src-tauri/src/commands.rs, digest_commands.rs,
+// assist_commands.rs and whatsapp_commands.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Changed, RunStatus } from "./digest-types";
@@ -45,6 +45,22 @@ const tauri: Api = {
   onRun: (listener) => listen<RunStatus>("envoy://run", (event) => listener(event.payload)),
   onDataChanged: (listener) => listen<Changed[]>("envoy://data-changed", (event) => listener(event.payload)),
 
+  assistRequests: (limit) => invoke("assist_requests", { limit }),
+  assistSubmit: (text) => invoke("assist_submit", { text }),
+  assistFollowUp: (id, text) => invoke("assist_follow_up", { id, text }),
+  assistAnswer: (id, questionId, text) => invoke("assist_answer", { id, questionId, text }),
+  assistCancel: (id) => invoke("assist_cancel", { id }),
+  assistResume: (id) => invoke("assist_resume", { id }),
+  historyChanges: (query) => invoke("history_changes", { query }),
+  historyProfileVersions: () => invoke("history_profile_versions"),
+  historyUndoChange: (id) => invoke("history_undo_change", { id }),
+  historyUndoSome: (ids) => invoke("history_undo_some", { ids }),
+  historyUndoRequest: (request) => invoke("history_undo_request", { request }),
+  historyResolve: (conflict, keep) => invoke("history_resolve", { conflict, keep }),
+  historyRestoreProfile: (change) => invoke("history_restore_profile", { change }),
+  historyErase: (change, confirmed) => invoke("history_erase", { change, confirmed }),
+  onRequests: (listener) => listen<number>("envoy://requests", (event) => listener(event.payload)),
+
   whatsappStatus: () => invoke("whatsapp_status"),
   whatsappLink: () => invoke("whatsapp_link"),
   whatsappUnlink: () => invoke("whatsapp_unlink"),
@@ -61,10 +77,13 @@ const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 const backend: Promise<Api> =
   inTauri || !import.meta.env.DEV
     ? Promise.resolve(tauri)
-    : Promise.all([import("./sample"), import("./sample-digest")]).then(([mail, digest]) => ({
-        ...mail.sampleApi(),
-        ...digest.sampleDigest(),
-      }));
+    : Promise.all([import("./sample"), import("./sample-digest"), import("./sample-assist")]).then(
+        ([mail, digest, assist]) => ({
+          ...mail.sampleApi(),
+          ...digest.sampleDigest(),
+          ...assist.sampleAssist(),
+        }),
+      );
 
 export const api = new Proxy({} as Api, {
   get:

@@ -10,10 +10,12 @@ import {
   Rss,
   Search,
   Settings as Cog,
+  Sparkles,
   Target,
   UsersRound,
   X,
 } from "lucide-react";
+import { useAssist } from "../core/assist";
 import { useDigest, type ViewName } from "../core/digest";
 import { Inbox } from "./digest/Inbox";
 import { Library } from "./digest/Library";
@@ -25,6 +27,8 @@ import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
 import { installTips } from "../design/tips";
 import { AccountsDialog } from "./AccountsDialog";
+import { AskBar } from "./assist/AskBar";
+import { AssistPage } from "./assist/AssistPage";
 import { Reader } from "./Reader";
 import { Sidebar } from "./Sidebar";
 import { ThreadList } from "./ThreadList";
@@ -52,7 +56,13 @@ export function App() {
   const run = useDigest((s) => s.run);
   // The digest views load again from scratch when another program wrote to the data.
   const outside = useDigest((s) => s.outside);
-  const inMail = view === "mail";
+  // The Assistant's page lies over the chosen view; choosing a view puts it away.
+  const assisting = useAssist((s) => s.open);
+  const inMail = view === "mail" && !assisting;
+  const go = (name: ViewName) => {
+    useAssist.getState().close();
+    show(name);
+  };
   const [dialog, setDialog] = useState(false);
   const [search, setSearch] = useState("");
   const searchBox = useRef<HTMLInputElement>(null);
@@ -60,6 +70,7 @@ export function App() {
   useEffect(() => installTips(), []);
   useEffect(() => void useMail.getState().init(), []);
   useEffect(() => void useDigest.getState().init(), []);
+  useEffect(() => void useAssist.getState().init(), []);
   useEffect(() => setSearch(query ?? ""), [query]);
 
   // New mail and changes made elsewhere: look again every minute while the window is visible,
@@ -85,7 +96,7 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.ctrlKey || e.altKey || e.metaKey || el.closest("input, textarea, select, dialog")) return;
-      if (useDigest.getState().view !== "mail") return;
+      if (useDigest.getState().view !== "mail" || useAssist.getState().open) return;
       const s = useMail.getState();
       if (e.key === "/") {
         e.preventDefault();
@@ -140,15 +151,24 @@ export function App() {
           {VIEWS.map(([name, label, Icon]) => (
             <button
               key={name}
-              aria-current={view === name}
+              aria-current={!assisting && view === name}
               aria-label={label}
               data-tip={label}
-              onClick={() => show(name)}
+              onClick={() => go(name)}
             >
               <Icon size={16} />
               <span>{label}</span>
             </button>
           ))}
+          <button
+            aria-current={assisting}
+            aria-label="Assistant"
+            data-tip="Assistant: requests and changes"
+            onClick={() => useAssist.getState().show()}
+          >
+            <Sparkles size={16} />
+            <span>Assistant</span>
+          </button>
         </nav>
         {inMail && hasAccounts && (
           <form className="search" role="search" onSubmit={submit}>
@@ -195,16 +215,20 @@ export function App() {
           <button
             className="icon-btn"
             aria-label="Settings"
-            aria-current={view === "settings"}
+            aria-current={!assisting && view === "settings"}
             data-tip="Settings"
-            onClick={() => show("settings")}
+            onClick={() => go("settings")}
           >
             <Cog size={17} />
           </button>
         </div>
       </header>
 
-      {view === "today" ? (
+      <AskBar />
+
+      {assisting ? (
+        <AssistPage />
+      ) : view === "today" ? (
         <Today key={outside} />
       ) : view === "inbox" ? (
         <Inbox key={outside} />
