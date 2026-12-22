@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-15
+updated: 2026-12-22
 branch: main
 history: [2026-12-15-mail-client-becomes-digest-app, 2026-12-15-fixed-pipeline-with-two-model-steps, 2026-12-15-social-sources-through-official-apis, 2026-12-15-whatsapp-as-a-linked-device, 2026-12-15-model-engines-and-no-shared-service]
 plan: docs/PLAN.md
@@ -41,6 +41,8 @@ the first run against real services and a real phone.
   (`cargo test -p envoy-whatsapp`, `cargo test -p envoy-digest --test messages`); a new link reaches the
   pairing code against WhatsApp and unlinking removes the session (the ignored `link` test, run by hand);
   the Inbox on sample data at 1440 x 900 and 900 x 600 (rows, open chat, reply, flag, linking card).
+- [verified] User guide in `docs/guide/` (2026-12-22); `pnpm guide:shots` regenerates its git-ignored
+  screenshots from sample data through the installed Edge. Rerun it after a view changes.
 - [unverified] WhatsApp with a real account: receiving, group names, a reply, that the phone still
   notifies and no read receipt is sent, the notification for important messages (PLAN D14).
 - [unverified] Tray icon, close-to-tray, notification and autostart in the real window; a keyboard pass

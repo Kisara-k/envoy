@@ -112,5 +112,7 @@ What is kept where, and what Envoy can and cannot do with your mail, is describe
 
 ## Documentation
 
-Start at [docs/README.md](docs/README.md): specification, architecture, plan and current status,
+The [user guide](docs/guide/README.md) shows each view and everyday tasks.
+
+For development, start at [docs/README.md](docs/README.md): specification, architecture, plan and current status,
 development history. Development commands (lint, tests, verify) are in [AGENTS.md](AGENTS.md).
