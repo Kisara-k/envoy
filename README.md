@@ -1,8 +1,8 @@
 # envoy
 
 A personal digest for someone who does not follow feeds. Envoy reads the sources you choose (feeds, Hacker
-News, Devpost, pages you watch, Reddit, X, and the Gmail accounts you switch on), has Claude judge every
-story against a description of what you care about, and writes one short brief a day: what is worth
+News, Devpost, pages you watch, Reddit, X, and the Gmail accounts you switch on), has a model you choose
+judge every story against a description of what you care about, and writes one short brief a day: what is worth
 knowing, what you could take part in, and which mail needs you. The mail window is still there for
 acting on what the brief surfaces.
 
@@ -22,18 +22,16 @@ sample data at http://localhost:1440 (add `?empty` or `?trouble` for the first-r
 
 ## First brief
 
-1. In **Settings**, under Model, choose how Envoy reaches a model:
-   - **Claude plan** (the default): Envoy runs Claude Code on this computer, signed in with your Claude
-     subscription. Install [Claude Code](https://code.claude.com/docs/en/setup), run `claude` once in a
-     terminal and sign in. No key is stored and nothing is billed per request; requests count against
-     your plan's limits.
-   - **OpenRouter or Ollama**: any OpenAI-compatible endpoint. Give the address
-     (`https://openrouter.ai/api/v1`, or `http://localhost:11434/v1` for Ollama on this computer), the
-     model names, and for OpenRouter a key. With Ollama nothing leaves the computer.
-   - **Anthropic API key**: billed per request; the key is kept in Windows Credential Manager.
+1. In **Settings**, under Models, give the presets Quick, Standard and Deep a model. The providers are:
+   - **Claude**: Envoy runs Claude Code on this computer, signed in with your Claude subscription. Install
+     [Claude Code](https://code.claude.com/docs/en/setup), run `claude` once in a terminal and sign in.
+     No key is stored; requests count against your plan's limits.
+   - **OpenRouter**: needs a key, kept in Windows Credential Manager and billed by OpenRouter.
+   - **Ollama**: models on this computer; nothing you send leaves it.
 
-   Judging uses a small model and the brief one request to a strong one; the limits in Settings bound
-   what a day can use.
+   Presets are shared with your other applications. Judging uses Quick, the brief Deep and the Assistant
+   Standard; the page shows what each task runs on and lets you change it. The limits in Settings bound
+   how many stories a day are judged.
 2. In **Settings**, describe what you care about in a few lines. This decides what reaches you.
 3. In **Sources**, add the suggested sources, then your own: any RSS or Atom feed, a page to watch for
    new text (an events or announcements page), Hacker News or Devpost searches.
@@ -49,13 +47,23 @@ Optional sources that need your own keys:
 - **X**: a bearer token from https://developer.x.com/. X charges per post read; the daily limit in
   Settings bounds it. Not yet tried against the real service.
 - **Mail**: connect Gmail (below), then switch the account on under Sources. Only then is its recent
-  inbox mail sent to Claude.
+  inbox mail sent to the model.
 
 The same operations work without the window:
 
 ```powershell
 cargo run --release -p envoy-cli -- help
 ```
+
+## Tell Envoy what to do
+
+The box at the top of every view takes an instruction or a question: "drop the noisy feeds", "what did I
+miss while I was away?", "move the brief to 7". Envoy's Assistant carries it out. The **Assistant** view
+lists each request and every change, yours included, with an Undo. It asks first before erasing a recorded
+change, removing more than three sources at once or switching off a mail or WhatsApp source, unless your
+words asked for exactly that. It cannot send anything, change Gmail or WhatsApp, or reach accounts or keys.
+While **Franziska can use Envoy** is on in Settings (it is on at first), that application can read
+everything here, mail and chats included; see [docs/security.md](docs/security.md).
 
 ## Read-only mode
 
@@ -76,7 +84,7 @@ read receipts, loads no older messages, and sends only replies you type, but non
 
 1. In **Inbox**, choose **Link WhatsApp**, confirm, and scan the code with your phone (WhatsApp, Settings,
    Linked devices, Link a device).
-2. Switch **WhatsApp** on in the same place. Only then are chats sent to Claude for judging: direct chats,
+2. Switch **WhatsApp** on in the same place. Only then are chats sent to the model for judging: direct chats,
    and group chats if you tick Groups.
 3. Chats and mail that need you show as **Important**, with the reason. Flag a row to overrule the verdict;
    your marks become examples. Open a chat to read it and reply.

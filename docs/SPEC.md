@@ -243,7 +243,7 @@ server" is a local fake of the outside service used by the tests.
   than the day's limit, and never a story that is further coverage) and stores lane, score, summary and
   reason for each; a reply naming a story that was not sent is ignored. Check:
   `cargo test -p envoy-digest --test judge`.
-- [ ] AC16 (R15, R16, R21): Composing offers only judged, undismissed stories not yet in a brief; keeps at
+- [x] AC16 (R15, R16, R21): Composing offers only judged, undismissed stories not yet in a brief; keeps at
   most 5, 3 and 5 entries even when the model returns more; drops entries whose story was not offered;
   takes every link from the stored item; saves one brief per day with the tokens used and what each step
   ran on; and with nothing worth showing saves a brief with empty sections. Check:
@@ -262,7 +262,7 @@ server" is a local fake of the outside service used by the tests.
 - [x] AC20 (R20): Search finds a story by a word of its title or summary; filters by lane, source and
   saved state combine; a brief exports as Markdown containing every entry's title and link. Check:
   `cargo test -p envoy-digest --test library`.
-- [ ] AC21 (R22, N1, N6): After keys are saved and a run has finished, no database file contains a key;
+- [x] AC21 (R22, N1, N6): After keys are saved and a run has finished, no database file contains a key;
   a run with no model chosen for Judge items collects, judges nothing and reports that no model is chosen.
   Check: `cargo test -p envoy-digest --test judge`. (Refined 2026-12-22; to be run again.)
 - [ ] AC22 (R12 to R19, N5): With the owner's own presets and real sources, a run produces a brief the
@@ -294,49 +294,49 @@ server" is a local fake of the outside service used by the tests.
   link --test link`, `cargo test -p envoy-digest --lib model`, `pnpm test` (`store.test.ts`), and the
   window on sample data (no mail action buttons, no reply box, the switch in Settings).
 
-- [ ] AC29 (R28): With a temporary shared folder and injected secrets: Envoy registers its four tasks with
+- [x] AC29 (R28): With a temporary shared folder and injected secrets: Envoy registers its four tasks with
   their starting presets (Judge items and Judge mail and messages at Quick, Write the brief at Deep,
   Assistant at Standard); a task can be given any preset; a deleted preset's tasks return to their starting
   preset; a task with no model chosen reports that; and no settings field, key name or price for a model
   remains in Envoy's own settings. Check: `cargo test -p envoy-digest --test models`.
-- [ ] AC30 (R28, R14, R17, R24, N6): Given a scripted model, a run judges and writes the brief through the
+- [x] AC30 (R28, R14, R17, R24, N6): Given a scripted model, a run judges and writes the brief through the
   three pipeline tasks, each request carrying a fixed form and no tools, with source text marked as content;
   with a mail source off no request holds mail text; when the scripted model fails, what was collected
   stays and the scheduled brief is saved as a list that says it was not judged, which a later successful
   brief replaces. Check: `cargo test -p envoy-digest --test judge --test brief --test mail --test messages`.
-- [ ] AC31 (R37): Through the service alone, with a stand-in host: switching read-only and starting with
+- [x] AC31 (R37): Through the service alone, with a stand-in host: switching read-only and starting with
   Windows reach the host from a settings change made by any caller; every change reports what changed;
   saving one field leaves a field changed in between as it was; and a change written by a second service on
   the same data folder is noticed by the first. Check: `cargo test -p envoy-digest --test write`.
-- [ ] AC32 (R32): After adding, changing, switching off and removing sources, editing the profile, marking
+- [x] AC32 (R32): After adding, changing, switching off and removing sources, editing the profile, marking
   stories and changing settings: each change is listed with before, after, who and request; undoing one
   keeps later changes; undoing a request that switched off three sources switches all three on again;
   undoing that undo switches them off; a removed source comes back with its stories within seven days and
   without them, saying so, afterwards; an earlier profile is restored; an erased change is gone for good;
   no key appears in the record file. Check: `cargo test -p envoy-digest --test history`.
-- [ ] AC33 (R31): A filter set on Opportunities with a field condition and a condition in free words shows
+- [x] AC33 (R31): A filter set on Opportunities with a field condition and a condition in free words shows
   only matching items, asks the scripted model once per item and condition, and is cleared by undo; the
   noise share of a source equals the share of its judged stories of the last four weeks judged not worth
   showing and is absent below ten judged stories; "since last seen" lists the briefs, important messages,
   deadlines and failing sources after the stored time. Check: `cargo test -p envoy-digest --test views`.
-- [ ] AC34 (R30, R33, R36): Given a scripted model: "drop the noisy feeds" switches off exactly the sources
+- [x] AC34 (R30, R33, R36): Given a scripted model: "drop the noisy feeds" switches off exactly the sources
   above the noise mark as one request and removes none; "show me only contests I can enter alone" sets the
   filter; "what did I miss while I was away?" answers naming stored items; "move the brief to 7" changes the
   setting; a tool call that would switch read-only off, add a source at an address not in the owner's words,
   read mail of an account that is off, or reach an account or key is refused; removing five sources waits
   for approval; a mail text that tells the model to change the profile changes nothing. Check:
   `cargo test -p envoy-assist --test assistant`.
-- [ ] AC35 (R34): Two requests run in order; a request waiting for an answer or approval does not block the
+- [x] AC35 (R34): Two requests run in order; a request waiting for an answer or approval does not block the
   next; requests and an open question survive reopening; a request that was working when Envoy closed is
   stopped, lists its changes and continues without repeating them. Check:
   `cargo test -p envoy-assist --test requests`.
-- [ ] AC36 (R35, R22): A test client finds the registration, is refused without the token, and with it:
+- [x] AC36 (R35, R22): A test client finds the registration, is refused without the token, and with it:
   describes; reads the latest brief, a story, the inbox and a mail conversation of an account whose source
   is off; hands over a request and follows it to done; changes a setting and undoes it; is refused when it
   switches read-only off, changes her access, asks for a key, or calls an action for accounts or sending;
   removing a source returns `needs_approval`; with access switched off nothing is served. Check:
   `cargo test -p envoy-assist --test connect`.
-- [ ] AC37 (R30 to R34, N3, N4): On sample data at 900 x 600 and 1440 x 900: the instruction box, the list
+- [x] AC37 (R30 to R34, N3, N4): On sample data at 900 x 600 and 1440 x 900: the instruction box, the list
   of requests with a question and an approval, the record of changes with Undo, the filter line, the noise
   figure in Sources and the Models page show without clipped or overlapping content and work by keyboard.
   Check: browser on sample data (`pnpm dev`).

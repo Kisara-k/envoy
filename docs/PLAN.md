@@ -28,12 +28,13 @@ Status: `planned`, `active`, `done`. Each milestone leaves the repository workin
 
 ## Current milestone: M3
 Tasks, waves and owned paths are in [plans/m3-assistant.md](plans/m3-assistant.md). In short:
-- [ ] A0 One write layer and events (alone), then C1 the shared library copied in (coordinator)
-- [ ] A1 Models - with A2 History
-- [ ] A3 Data for the examples (view filter, noise share, last seen) - with A4 Requests queue
-- [ ] A5 Assistant - with A6 Instruction box, requests and history in the window
-- [ ] A7 Connection for Franziska
-- [ ] A8 Live walk, release build, documents (coordinator)
+- [x] A0 One write layer and events (alone), then C1 the shared library copied in (coordinator)
+- [x] A1 Models - with A2 History
+- [x] A3 Data for the examples (view filter, noise share, last seen) - with A4 Requests queue
+- [x] A5 Assistant - with A6 Instruction box, requests and history in the window
+- [x] A7 Connection for Franziska
+- [ ] A8 Live walk, release build, documents (coordinator) - left: release build in the main checkout after
+  the merge; AC38 choosing a model on the Models page; AC39 once Franziska offers Envoy
 
 ## Checkpoints
 - C1 after A0 and the library: `pnpm verify` green with unchanged behaviour.

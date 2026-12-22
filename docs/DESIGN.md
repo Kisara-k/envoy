@@ -32,11 +32,11 @@ three-pane mail layout itself is the common one. Selected states have an accent 
 at 35%. Message cards and banners have no border.
 
 ## Layout
-Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources), the state of a
+Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources, Assistant), the state of a
 running collection, Settings. Below 1100 px only the current view keeps its label; the others show their
 icon with a hover box.
 
-Today, Inbox, Opportunities, Library, Sources and Settings are one scrolling page with a centred glass panel (900
+Today, Inbox, Opportunities, Library, Sources, Assistant and Settings are one scrolling page with a centred glass panel (900
 px at most, 760 px for Settings). Today adds a 296 px side column (deadlines this week, collection state,
 earlier briefs) that moves below the brief under 1100 px.
 
@@ -81,6 +81,14 @@ not go below 900 x 600.
 - States: list placeholders while loading, banners above the list for an unreachable server or an expired
   sign-in with the action beside them, a short notice at the bottom when an action is undone.
 - Hover boxes: one styled popover for every `[data-tip]` control, never the browser's `title`.
+
+- Ask bar: one glass input above every view, at most 760 px, with the Assistant's icon in the accent. Its
+  border turns accent with focus; "Working" or "n need you" sits beside the send button.
+- Assistant page: requests newest first; the newest is larger and tinted with the accent. A question is a
+  framed accent block, an approval amber, and both keep their line breaks. Changes are grouped by request,
+  each with Undo; checkboxes are accent outlines. Nothing on the page, its dialogs or the ask bar has a
+  neutral gray fill: fills are clear or mixed from the accent (the owner asked for this about the newest
+  request; applying it to the rest is the agent's choice).
 
 ## Accessibility
 Every action is a button with a name; arrow keys move through the list; `/` focuses search; with a
