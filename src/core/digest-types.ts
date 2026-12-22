@@ -264,6 +264,7 @@ export interface Arrived {
   sinceMs: number;
   briefs: BriefRef[];
   important: Item[];
+  stories: Item[];
   deadlines: Item[];
   failing: Source[];
 }

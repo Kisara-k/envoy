@@ -708,6 +708,20 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Stories of public sources found after `since_ms`, newest first. Those judged not worth
+    /// showing and dismissed ones are left out.
+    pub fn stories_since(&self, since_ms: i64, limit: u32) -> Result<Vec<Item>> {
+        let db = self.db();
+        let mut stmt = db.prepare(&format!(
+            "SELECT {ITEM_COLUMNS} {ITEM_FROM}
+             WHERE s.kind NOT IN ('mail', 'whatsapp') AND s.removed_ms IS NULL AND i.same_as IS NULL
+               AND i.found_ms > ?1 AND i.mark != 'dismissed' AND COALESCE(i.lane, '') != 'none'
+             ORDER BY i.found_ms DESC, i.id DESC LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![since_ms, limit], item_of)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Opportunities, marked interested or found after `since_ms`, with a deadline between the two
     /// days, soonest first. Dismissed ones are left out.
     pub fn deadlines_since(&self, since_ms: i64, from_day: &str, to_day: &str, limit: u32) -> Result<Vec<Item>> {

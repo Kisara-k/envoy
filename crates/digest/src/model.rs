@@ -389,6 +389,9 @@ pub struct Arrived {
     pub briefs: Vec<BriefRef>,
     /// Important messages that arrived since, from sources that are on.
     pub important: Vec<Item>,
+    /// Stories of public sources found since, newest first, without those judged not worth
+    /// showing or dismissed.
+    pub stories: Vec<Item>,
     /// Opportunities, marked interested or found since, whose deadline is between the day of
     /// `since_ms` and seven days from today, soonest first.
     pub deadlines: Vec<Item>,

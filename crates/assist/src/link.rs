@@ -361,7 +361,7 @@ fn read_kinds() -> Vec<protocol::Entry> {
         offer("item", "One story, conversation or chat row by its id.", one("item id")),
         offer(
             "arrived",
-            "What arrived since the owner was last away: briefs, important messages, deadlines, failing sources.",
+            "What arrived since the owner was last away: briefs, important messages, new stories, deadlines, failing sources.",
             none(),
         ),
         offer(

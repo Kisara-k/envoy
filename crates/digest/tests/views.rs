@@ -287,6 +287,11 @@ fn since_you_last_looked_lists_what_came_after() {
 
     let first = w.digest.seen().unwrap();
     assert_eq!(first.away_from_ms, None);
+    // Never away: everything counts, also what arrived before the latest look.
+    w.add(feed, Story { found_ms: now() - HOUR_MS, ..story("First find") });
+    let new = w.digest.arrived_since(None).unwrap();
+    assert_eq!(new.since_ms, 0);
+    assert_eq!(new.stories.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["First find"]);
     // A short gap is not an absence.
     put("last_seen_ms", now() - 11 * HOUR_MS);
     assert_eq!(w.digest.seen().unwrap().away_from_ms, None);

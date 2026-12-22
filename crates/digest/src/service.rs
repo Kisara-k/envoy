@@ -824,7 +824,8 @@ impl DigestService {
     }
 
     /// What came after `since_ms`. `None` means since the owner was last away: the last look when
-    /// that is more than twelve hours ago, else the start of the latest such absence.
+    /// that is more than twelve hours ago, else the start of the latest such absence. Someone who
+    /// has never been away has seen nothing yet to count from, so everything is listed.
     pub fn arrived_since(&self, since_ms: Option<i64>) -> Result<Arrived> {
         let since_ms = match since_ms {
             Some(since) => since,
@@ -833,11 +834,13 @@ impl DigestService {
                 let away: Option<i64> = self.store.get("away_from_ms")?;
                 match last {
                     Some(last) if now_ms() - last > views::AWAY_AFTER_MS => last,
-                    _ => away.or(last).unwrap_or(0),
+                    _ => away.unwrap_or(0),
                 }
             }
         };
-        let from_day = local(since_ms).map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default();
+        // A deadline that passed before anyone ever looked was not missed.
+        let from = if since_ms == 0 { Some(Local::now().naive_local()) } else { local(since_ms) };
+        let from_day = from.map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default();
         let until = (Local::now() + TimeDelta::days(7)).format("%Y-%m-%d").to_string();
         let failing = self
             .store
@@ -848,6 +851,7 @@ impl DigestService {
             since_ms,
             briefs: self.store.briefs(since_ms, ARRIVED_MOST)?,
             important: self.store.important_since(since_ms, ARRIVED_MOST)?,
+            stories: self.store.stories_since(since_ms, ARRIVED_MOST)?,
             deadlines: self.store.deadlines_since(since_ms, &from_day, &until, ARRIVED_MOST)?,
             failing: failing.collect(),
         })

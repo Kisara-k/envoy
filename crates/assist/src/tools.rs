@@ -25,6 +25,7 @@ const SEARCH_DEFAULT: u64 = 20;
 const SEARCH_MOST: u64 = 50;
 const CHANGES_SHOWN: usize = 40;
 const REQUESTS_SHOWN: usize = 10;
+const STORIES_SHOWN: usize = 15;
 
 /// Tools that change something; a call already carried out is not made again after a resume.
 pub(crate) const CHANGING: [&str; 12] = [
@@ -158,7 +159,7 @@ pub(crate) fn definitions() -> Vec<ToolDef> {
         tool("read_brief", "Reads one brief.", json!({ "id": n() }), &["id"]),
         tool(
             "what_arrived",
-            "What arrived while the user was away: briefs, important messages, deadlines and failing sources.",
+            "What arrived while the user was away: briefs, important messages, new stories, deadlines and failing sources.",
             json!({}),
             &[],
         ),
@@ -600,9 +601,11 @@ impl Session {
                 .collect()
         };
         let (important, deadlines) = (items(&arrived.important), items(&arrived.deadlines));
+        let stories = items(&arrived.stories[..arrived.stories.len().min(STORIES_SHOWN)]);
         let failing: Vec<Value> =
             arrived.failing.iter().map(|s| json!({ "id": s.id, "name": s.name, "error": s.last_error })).collect();
         let out = json!({ "sinceMs": arrived.since_ms, "briefs": briefs, "important": important,
+                          "stories": stories, "storiesFound": arrived.stories.len(),
                           "deadlines": deadlines, "failing": failing });
         Ok(self.content("what arrived", out, from, ""))
     }
