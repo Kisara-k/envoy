@@ -1,7 +1,18 @@
 // What the views outside mail share: which view is showing, the overview, and the state of runs.
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { api } from "./api";
-import type { Item, Mark, Overview, RunStatus, RunWhat } from "./digest-types";
+import type {
+  Item,
+  ItemFilter,
+  ListName,
+  Mark,
+  Overview,
+  RunStatus,
+  RunWhat,
+  ViewFilter,
+  ViewList,
+} from "./digest-types";
 import { useMail } from "./store";
 import { messageOf } from "./types";
 
@@ -87,3 +98,58 @@ export const useDigest = create<State>((set, get) => ({
     }
   },
 }));
+
+/**
+ * The list of a view under its saved filter, `pages` pages of `list.limit`. It loads again after any
+ * change and keeps what is shown meanwhile; when the view's own choice changes it starts over.
+ */
+export function useList(name: ListName, list: ItemFilter & { limit: number }, pages = 1) {
+  const version = useDigest((s) => s.version);
+  const key = JSON.stringify(list);
+  const [filter, setFilter] = useState<ViewFilter | null>(null);
+  const [loaded, setLoaded] = useState<(ViewList & { key: string; more: boolean }) | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const request = useRef(0);
+
+  useEffect(() => {
+    const mine = ++request.current;
+    const current = () => mine === request.current;
+    const load = async () => {
+      setLoading(true);
+      setFailed(null);
+      try {
+        // The filter first: its line and Clear are there while a condition is still being checked.
+        const saved = await api.viewFilter(name);
+        if (!current()) return;
+        setFilter(saved);
+        const items: Item[] = [];
+        let page: ViewList;
+        let at = 0;
+        do {
+          page = await api.view(name, { ...list, offset: at * list.limit });
+          if (!current()) return;
+          items.push(...page.items);
+          at++;
+        } while (at < pages && page.items.length === list.limit);
+        setLoaded({ ...page, items, key, more: page.items.length === list.limit });
+      } catch (error) {
+        if (current()) setFailed(messageOf(error));
+      }
+      if (current()) setLoading(false);
+    };
+    void load();
+    // `key` stands for `list`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, key, pages, version, attempt]);
+
+  return {
+    filter,
+    result: loaded?.key === key ? loaded : null,
+    loading,
+    failed,
+    retry: () => setAttempt((a) => a + 1),
+    clear: () => void api.setView(name, null).catch(say),
+  };
+}
