@@ -322,6 +322,30 @@ impl DigestService {
         Ok(())
     }
 
+    /// As `apply_target`, but only if the target still holds `expected`: the check and the write
+    /// are one step, so a change made in between by this or another program is never overwritten.
+    /// `false` means it had changed and nothing was written.
+    pub fn apply_target_if(&self, target: &Target, expected: Option<&str>, content: Option<&str>) -> Result<bool> {
+        let done = self.store.transaction(
+            |db| {
+                if read(db, target)?.as_deref() != expected {
+                    return Ok(false);
+                }
+                Self::put_target(db, target, content)?;
+                Ok(true)
+            },
+            |_| Ok(()),
+            |()| (),
+        )?;
+        if done {
+            if matches!(target, Target::Settings | Target::Profile) {
+                self.apply_settings();
+            }
+            self.host.changed(&[changed(target)]);
+        }
+        Ok(done)
+    }
+
     fn put_target(db: &Connection, target: &Target, content: Option<&str>) -> Result<()> {
         let gone = || Error::Other("This cannot be removed".into());
         match (target, content) {
@@ -613,6 +637,11 @@ impl DigestService {
     }
 
     // Items and briefs.
+
+    /// One story by id, whatever its mark; `None` when it is gone.
+    pub fn item(&self, id: i64) -> Result<Option<Item>> {
+        self.store.item(id)
+    }
 
     pub fn list_items(&self, filter: &ItemFilter) -> Result<Vec<Item>> {
         self.store.items(filter)

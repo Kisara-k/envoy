@@ -8,7 +8,8 @@ mod whatsapp_commands;
 use std::sync::Arc;
 use std::time::Duration;
 
-use envoy_digest::{Changed, DigestService, Host, NoLog, RunReport};
+use envoy_digest::history::History;
+use envoy_digest::{Changed, DigestService, Host, RunReport};
 use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
 use envoy_whatsapp::Link;
 use tauri::menu::{Menu, MenuItem};
@@ -171,6 +172,8 @@ pub fn run() {
             }
             app.manage(chats.clone());
             app.manage(link.clone());
+            let history = Arc::new(History::open(&data_dir.join("history.db"))?);
+            app.manage(history.clone());
             let digest = Arc::new(DigestService::open(envoy_digest::Config {
                 data_dir,
                 endpoints: envoy_digest::Endpoints::default(),
@@ -180,7 +183,7 @@ pub fn run() {
                 // Mail and the link start read-only; opening the service opens them up only if the
                 // owner's saved setting says so.
                 host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
-                log: Arc::new(NoLog::default()),
+                log: history,
             })?);
             app.manage(mail);
             app.manage(digest.clone());

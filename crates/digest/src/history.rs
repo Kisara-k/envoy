@@ -3,14 +3,14 @@
 //! undo, restore and erase operations over it that the window, the command line, the Assistant and
 //! Franziska call. Undo writes through `DigestService::apply_target`, which records nothing.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_kit::history::{
     self as journal, Applier, ChangeId, ChangeRow, Filter, Journal, Merge, NewChange, RequestId, UndoOutcome,
 };
-use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -18,12 +18,10 @@ pub use agent_kit::history::{Conflict, Keep, RequestState, Target as RecordTarge
 
 use crate::changes::{Change, ChangeCtx, ChangeLog, Origin, Target};
 use crate::error::{Error, Result};
-use crate::model::{ItemFilter, Mark};
+
 use crate::service::DigestService;
 
 /// The most pages of stories looked through for the title of one that was changed.
-const TITLE_PAGES: u32 = 10;
-const PAGE: u32 = 200;
 const TITLE_CHARS: usize = 80;
 
 const ERASED: &str = "That change was erased for good.";
@@ -140,8 +138,9 @@ fn failed(e: journal::Error) -> Error {
     }
 }
 
-/// Writes targets for an undo.
-struct Writer<'a>(&'a DigestService);
+/// Writes targets for an undo. It remembers what it last read of each target, so a write goes
+/// through only if the target still holds that.
+struct Writer<'a>(&'a DigestService, RefCell<HashMap<(String, String), Option<String>>>);
 
 fn target_of(target: &RecordTarget) -> std::result::Result<Target, String> {
     Target::parse(&target.kind, &target.id).ok_or_else(|| "The record names something Envoy does not know.".into())
@@ -149,11 +148,22 @@ fn target_of(target: &RecordTarget) -> std::result::Result<Target, String> {
 
 impl Applier for Writer<'_> {
     fn current(&self, target: &RecordTarget) -> std::result::Result<Option<String>, String> {
-        self.0.read_target(&target_of(target)?).map_err(|e| e.to_string())
+        let now = self.0.read_target(&target_of(target)?).map_err(|e| e.to_string())?;
+        self.1.borrow_mut().insert((target.kind.clone(), target.id.clone()), now.clone());
+        Ok(now)
     }
 
     fn apply(&self, target: &RecordTarget, content: Option<&str>) -> std::result::Result<(), String> {
-        self.0.apply_target(&target_of(target)?, content).map_err(|e| e.to_string())
+        let seen = self.1.borrow_mut().remove(&(target.kind.clone(), target.id.clone()));
+        let target = target_of(target)?;
+        match seen {
+            Some(expected) => match self.0.apply_target_if(&target, expected.as_deref(), content) {
+                Ok(true) => Ok(()),
+                Ok(false) => Err("This changed while it was being undone. Try again.".into()),
+                Err(e) => Err(e.to_string()),
+            },
+            None => self.0.apply_target(&target, content).map_err(|e| e.to_string()),
+        }
     }
 
     fn rename(&self, _from: &RecordTarget, _to: &RecordTarget) -> std::result::Result<(), String> {
@@ -168,7 +178,6 @@ impl Applier for Writer<'_> {
 /// The record of changes.
 pub struct History {
     journal: Journal,
-    path: PathBuf,
     /// One undo, restore, resolve or erase at a time. Never taken by `record`, which runs inside the
     /// service's write transaction.
     one_at_a_time: Mutex<()>,
@@ -177,7 +186,7 @@ pub struct History {
 impl History {
     /// Opens the record at `path` (`history.db` in the data folder), creating it when missing.
     pub fn open(path: &Path) -> Result<Self> {
-        Ok(Self { journal: Journal::open(path).map_err(failed)?, path: path.into(), one_at_a_time: Mutex::new(()) })
+        Ok(Self { journal: Journal::open(path).map_err(failed)?, one_at_a_time: Mutex::new(()) })
     }
 
     // Requests made by the caller.
@@ -268,13 +277,9 @@ impl History {
             .collect())
     }
 
-    /// The texts before and after each row. The library lists rows without them, so they are read
-    /// from its table; `tests/history.rs` fails if a new library version moves them.
+    /// The texts before and after each row.
     fn texts(&self, rows: &[ChangeRow]) -> Result<HashMap<i64, Texts>> {
-        let db = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        db.busy_timeout(std::time::Duration::from_secs(5))?;
-        let mut one = db.prepare("SELECT before, after FROM changes WHERE id = ?1")?;
-        rows.iter().map(|r| Ok((r.id.0, one.query_row([r.id.0], |t| Ok((t.get(0)?, t.get(1)?)))?))).collect()
+        rows.iter().map(|r| Ok((r.id.0, self.journal.texts(r.id).map_err(failed)?))).collect()
     }
 
     // Undo.
@@ -340,7 +345,7 @@ impl History {
         }
 
         let sources = Sources::before(service, take.iter().map(|r| &r.target))?;
-        let writer = Writer(service);
+        let writer = Writer(service, RefCell::default());
         let origin = journal_origin(origin);
         let outcome: UndoOutcome = match request {
             Some(request) if !left_out => self.journal.undo_request(request, origin, &writer),
@@ -383,7 +388,9 @@ impl History {
             return Err(Error::Other(message.into()));
         }
         let sources = Sources::before(service, [&conflict.target])?;
-        self.journal.resolve(conflict, keep, journal_origin(origin), &Writer(service)).map_err(failed)?;
+        self.journal
+            .resolve(conflict, keep, journal_origin(origin), &Writer(service, RefCell::default()))
+            .map_err(failed)?;
         sources.after(service)
     }
 
@@ -393,7 +400,7 @@ impl History {
         let target = RecordTarget::new("profile", "");
         let outcome = self
             .journal
-            .restore(&target, ChangeId(change), journal_origin(origin), &Writer(service))
+            .restore(&target, ChangeId(change), journal_origin(origin), &Writer(service, RefCell::default()))
             .map_err(failed)?;
         Ok(Undone {
             request: outcome.request.0,
@@ -621,28 +628,12 @@ impl Names {
         })
     }
 
-    /// The title of a story, looked for among those that carry its present mark.
+    /// The title of a story, cut short.
     fn title(&mut self, service: &DigestService, id: i64) -> Result<Option<String>> {
         if let Some(known) = self.titles.get(&id) {
             return Ok(known.clone());
         }
-        let mark = object(service.read_target(&Target::Item(id))?.as_deref())
-            .and_then(|m| serde_json::from_value::<Mark>(m.get("mark")?.clone()).ok());
-        let mut title = None;
-        if let Some(mark) = mark {
-            let mark = (mark != Mark::None).then_some(mark);
-            for page in 0..TITLE_PAGES {
-                let filter = ItemFilter { mark, limit: Some(PAGE), offset: Some(page * PAGE), ..Default::default() };
-                let items = service.list_items(&filter)?;
-                let last = items.len() < PAGE as usize;
-                if let Some(item) = items.into_iter().find(|i| i.id == id) {
-                    title = Some(item.title.chars().take(TITLE_CHARS).collect());
-                }
-                if last || title.is_some() {
-                    break;
-                }
-            }
-        }
+        let title = service.item(id)?.map(|item| item.title.chars().take(TITLE_CHARS).collect());
         self.titles.insert(id, title.clone());
         Ok(title)
     }

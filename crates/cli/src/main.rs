@@ -5,7 +5,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use envoy_digest::{ChangeCtx, Changed, DigestService, Host, KeyName, NoLog, RunStatus, RunWhat, SettingsPatch};
+use envoy_digest::{ChangeCtx, Changed, DigestService, Host, KeyName, RunStatus, RunWhat, SettingsPatch};
 use envoy_mail::{KeyringStore, MailService, paths};
 
 const HELP: &str = "Envoy, from the command line.
@@ -165,13 +165,14 @@ async fn main() -> ExitCode {
     .map_err(|e| e.to_string())
     .and_then(|mail| {
         let mail = Arc::new(mail);
+        let history = envoy_digest::history::History::open(&data_dir.join("history.db")).map_err(|e| e.to_string())?;
         DigestService::open(envoy_digest::Config {
             data_dir,
             endpoints: envoy_digest::Endpoints::default(),
             secrets,
             mail: mail.clone(),
             host: Arc::new(MailHost(mail)),
-            log: Arc::new(NoLog::default()),
+            log: Arc::new(history),
             whatsapp: Arc::new(envoy_whatsapp::Store::open(&whatsapp_dir).map_err(|e| e.to_string())?),
         })
         .map_err(|e| e.to_string())
