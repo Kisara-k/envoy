@@ -1,6 +1,6 @@
 //! The one place a change is recorded. Every write through `DigestService` hands what it changes to
 //! a `ChangeLog` before the write takes effect, and takes the record back when the write then
-//! fails. Nothing is kept yet (`NoLog`); keys never come through here.
+//! fails. `history::History` keeps the records; `NoLog` keeps none. Keys never come through here.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 

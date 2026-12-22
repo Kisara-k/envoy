@@ -7,6 +7,7 @@ mod brief;
 mod catalog;
 mod changes;
 mod error;
+pub mod history;
 mod host;
 mod judge;
 mod llm;
