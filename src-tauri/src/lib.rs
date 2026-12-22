@@ -1,6 +1,7 @@
 //! The desktop shell: a window, a tray icon and a clock over `envoy-mail` and `envoy-digest`.
 //! No mail or digest logic lives here.
 
+mod assist_commands;
 mod commands;
 mod digest_commands;
 mod whatsapp_commands;
@@ -189,7 +190,7 @@ pub fn run() {
             app.manage(history.clone());
             let digest = Arc::new(
                 DigestService::open(envoy_digest::Config {
-                    data_dir,
+                    data_dir: data_dir.clone(),
                     endpoints: envoy_digest::Endpoints::default(),
                     secrets,
                     mail: mail.clone(),
@@ -197,12 +198,13 @@ pub fn run() {
                     // Mail and the link start read-only; opening the service opens them up only if the
                     // owner's saved setting says so.
                     host: Arc::new(ShellHost { app: app.handle().clone(), mail: mail.clone(), link }),
-                    log: history,
+                    log: history.clone(),
                 })?
                 .with_model(Arc::new(ai::Library::open())),
             );
             app.manage(mail);
             app.manage(digest.clone());
+            app.manage(assist_commands::start(app.handle(), data_dir, digest.clone(), history)?);
 
             let open = MenuItem::with_id(app, "open", "Open Envoy", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -292,6 +294,20 @@ pub fn run() {
             whatsapp_commands::whatsapp_unlink,
             whatsapp_commands::whatsapp_messages,
             whatsapp_commands::whatsapp_send,
+            assist_commands::assist_requests,
+            assist_commands::assist_submit,
+            assist_commands::assist_follow_up,
+            assist_commands::assist_answer,
+            assist_commands::assist_cancel,
+            assist_commands::assist_resume,
+            assist_commands::history_changes,
+            assist_commands::history_profile_versions,
+            assist_commands::history_undo_change,
+            assist_commands::history_undo_some,
+            assist_commands::history_undo_request,
+            assist_commands::history_resolve,
+            assist_commands::history_restore_profile,
+            assist_commands::history_erase,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Envoy");

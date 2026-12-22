@@ -1364,6 +1364,7 @@ dependencies = [
 name = "envoy"
 version = "0.1.0"
 dependencies = [
+ "envoy-assist",
  "envoy-digest",
  "envoy-mail",
  "envoy-whatsapp",
