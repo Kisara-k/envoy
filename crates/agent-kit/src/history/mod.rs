@@ -152,6 +152,9 @@ pub enum Merge {
     Lines,
     /// A JSON object merged key by key.
     Fields,
+    /// As `Fields`, and a top-level list of objects with a text `id` each is merged item by item
+    /// (a board of cards, for example).
+    Items,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
