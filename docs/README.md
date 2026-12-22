@@ -17,7 +17,7 @@ the root [README.md](../README.md) repeats the prerequisites and the install and
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Command and verification convention, conditional rules, optional tooling | The workflow changes |
 | [DESIGN.md](DESIGN.md) | Visual direction, tokens and component decisions | The look or a component pattern changes |
 | [security.md](security.md) | What protects credentials and mail, data flows, permissions, how to re-check | A service, permission, store or data flow changes |
-| [guide/](guide/README.md) | The user guide: each view and everyday tasks, for people using Envoy | A view, label or flow changes (then run `pnpm guide:shots`) |
+| [guide/](guide/README.md) | The user guide: each view and everyday tasks, for people using Envoy | Only when the user asks for the guide to be written or refreshed (then run `pnpm guide:shots`); ordinary UI changes leave it alone |
 
 How they differ: the specification says what must be true; the architecture says how it is arranged
 now; plans say what to do next; the handoff says what is true right now; the history keeps the

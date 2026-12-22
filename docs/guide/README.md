@@ -40,5 +40,5 @@ pnpm guide:shots
 ```
 
 That starts the window on sample data, opens it in Microsoft Edge, and writes the pictures to
-`docs/guide/images/`. Run it again after the window changes. The text of the guide does not depend on
+`docs/guide/images/`. The text of the guide does not depend on
 the pictures.

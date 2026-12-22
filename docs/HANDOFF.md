@@ -42,7 +42,8 @@ the first run against real services and a real phone.
   pairing code against WhatsApp and unlinking removes the session (the ignored `link` test, run by hand);
   the Inbox on sample data at 1440 x 900 and 900 x 600 (rows, open chat, reply, flag, linking card).
 - [verified] User guide in `docs/guide/` (2026-12-22); `pnpm guide:shots` regenerates its git-ignored
-  screenshots from sample data through the installed Edge. Rerun it after a view changes.
+  screenshots from sample data through the installed Edge. The guide is refreshed only when the owner
+  asks; ordinary UI changes leave it and the script alone.
 - [unverified] WhatsApp with a real account: receiving, group names, a reply, that the phone still
   notifies and no read receipt is sent, the notification for important messages (PLAN D14).
 - [unverified] Tray icon, close-to-tray, notification and autostart in the real window; a keyboard pass
