@@ -81,17 +81,38 @@
   font-weight: 500;
 }
 
-/* The buttons of this page are tinted with the accent; a neutral fill reads as gray on its cards. */
-.assist .btn:not(.primary, .quiet, .destructive),
-.assist .btn:not(.primary, .quiet, .destructive)[aria-disabled="true"]:hover {
+/* A neutral fill reads as gray on the dark green panels, so the cards, wells, buttons and empty
+   checkboxes of the Assistant are clear or tinted with the accent. The dialogs and the ask bar lie
+   outside the page and are named beside it. */
+.assist,
+.assist-dialog {
+  --card: color-mix(in srgb, var(--accent-fill) 14%, transparent);
+  --well: color-mix(in srgb, var(--accent-fill) 22%, transparent);
+  --control: color-mix(in srgb, var(--accent-fill) 45%, transparent);
+  --hover: color-mix(in srgb, var(--accent-fill) 55%, transparent);
+  --pressed: var(--accent-fill);
+}
+:is(.assist, .assist-dialog, .ask) .btn:not(.primary, .quiet, .destructive),
+:is(.assist, .assist-dialog) .btn:not(.primary, .quiet, .destructive)[aria-disabled="true"]:hover {
   background: color-mix(in srgb, var(--accent-fill) 45%, transparent);
 }
-.assist .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):hover,
-.assist .btn.quiet:not(:disabled):hover {
+:is(.assist, .assist-dialog, .ask)
+  .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):hover {
   background: color-mix(in srgb, var(--accent-fill) 70%, transparent);
 }
-.assist .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):active {
+:is(.assist, .assist-dialog, .ask)
+  .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):active {
   background: var(--accent-fill);
+}
+.assist input[type="checkbox"]:not(:checked) {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 3px;
+  background: transparent;
+}
+.assist input[type="checkbox"]:not(:checked):hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-fill) 45%, transparent);
 }
 
 /* Requests: the newest one is larger and faintly tinted. */
@@ -112,7 +133,7 @@
 }
 .request[data-newest="true"] {
   padding-top: 15px;
-  background: color-mix(in srgb, var(--accent-fill) 14%, var(--card));
+  background: color-mix(in srgb, var(--accent-fill) 30%, transparent);
 }
 .request h3 {
   font-size: 14px;
@@ -388,7 +409,7 @@
   gap: 8px;
   padding: 6px 8px 6px 14px;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--accent-fill) 60%, var(--card));
+  background: color-mix(in srgb, var(--accent-fill) 60%, var(--shell));
   font-size: 12.5px;
 }
 .selection span {

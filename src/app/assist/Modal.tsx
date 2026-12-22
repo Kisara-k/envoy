@@ -17,7 +17,7 @@ export function Modal({
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="dialog glass" aria-labelledby={id} onClose={onClose}>
+    <dialog ref={ref} className="dialog glass assist-dialog" aria-labelledby={id} onClose={onClose}>
       <div className="dialog-head">
         <h2 id={id}>{title}</h2>
       </div>
