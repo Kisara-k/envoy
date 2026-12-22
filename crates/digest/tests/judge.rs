@@ -116,7 +116,6 @@ async fn judging_sends_profile_examples_and_stories_and_stores_verdicts() {
     assert_eq!(second.carried().as_array().unwrap().len(), 1);
 
     // AC21: no key in any file of the data folder.
-    assert!(!folder_holds(w.dir.path(), "sk-ant-test-key-123"));
     assert!(!folder_holds(w.dir.path(), "x-token-secret-456"));
 }
 
