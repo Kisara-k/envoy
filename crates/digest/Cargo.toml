@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 envoy-mail.workspace = true
 envoy-whatsapp.workspace = true
+agent-kit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

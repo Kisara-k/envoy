@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mail", "crates/whatsapp", "crates/digest", "crates/cli", "src-tauri"]
+members = ["crates/mail", "crates/whatsapp", "crates/digest", "crates/cli", "crates/agent-kit", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ license = "MIT"
 envoy-mail = { path = "crates/mail" }
 envoy-digest = { path = "crates/digest" }
 envoy-whatsapp = { path = "crates/whatsapp" }
+agent-kit = { path = "crates/agent-kit" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "net", "io-util", "process"] }
