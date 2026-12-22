@@ -1,5 +1,6 @@
 // Sample briefs, stories and sources for working on the interface in a browser. Loaded only by
-// the dev server (see api.ts). `?empty` gives the first-run state; `?trouble` a failing run.
+// the dev server (see api.ts). `?empty` gives the first-run state; `?trouble` a failing run and a
+// condition no model answers; `?filter` starts with a filter on each view; `?broken` lists that fail.
 import { makeFakeCall, sampleData } from "../agent-kit/models/demo";
 import type { ModelsData } from "../agent-kit/models/types";
 import type {
@@ -9,13 +10,16 @@ import type {
   DigestApi,
   Entry,
   Item,
+  ItemFilter,
   Lane,
   LinkStatus,
+  ListName,
   Opportunity,
   RunStatus,
   Settings,
   Source,
   SourceKind,
+  ViewFilter,
 } from "./digest-types";
 
 const HOUR = 3_600_000;
@@ -589,6 +593,47 @@ export function sampleDigest(): DigestApi {
     ],
   };
 
+  const none: ViewFilter = {
+    sourceId: null,
+    query: null,
+    lane: null,
+    savedOnly: false,
+    importantOnly: false,
+    deadlineWithinDays: null,
+    condition: null,
+  };
+  const filters: Partial<Record<ListName, ViewFilter>> = params.has("filter")
+    ? {
+        opportunities: { ...none, deadlineWithinDays: 14, condition: "I can enter alone" },
+        library: { ...none, condition: "about running models on my own computer" },
+        inbox: { ...none, condition: "asks me to answer" },
+      }
+    : {};
+  // Stands in for the model's yes or no on a condition.
+  const fits = (i: Item) =>
+    /alone|quantis|single|30B|terminal|confirm|take over|be there/i.test(
+      `${i.title} ${i.summary} ${i.opportunity?.team === "1 to 4" ? "alone" : ""}`,
+    );
+  const list = (filter: ItemFilter): Item[] => {
+    const words = (filter.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const found = items
+      .filter((i) => !filter.lane || i.lane === filter.lane)
+      .filter((i) => !filter.sourceId || i.sourceId === filter.sourceId)
+      .filter((i) => (filter.mark ? i.mark === filter.mark : i.mark !== "dismissed"))
+      .filter((i) => !filter.relevantOnly || (i.lane !== null && i.lane !== "none"))
+      .filter((i) => !filter.privateOnly || i.sourceKind === "mail" || i.sourceKind === "whatsapp")
+      .filter((i) => !filter.privateOnly || sources.some((src) => src.id === i.sourceId && src.enabled))
+      .filter((i) => !filter.importantOnly || i.important)
+      .filter((i) => words.every((w) => `${i.title} ${i.summary}`.toLowerCase().includes(w)))
+      .sort((a, b) =>
+        filter.privateOnly
+          ? (b.publishedMs ?? b.foundMs) - (a.publishedMs ?? a.foundMs)
+          : b.foundMs - a.foundMs,
+      );
+    const from = filter.offset ?? 0;
+    return found.slice(from, from + (filter.limit ?? 50)).map((i) => ({ ...i }));
+  };
+
   const dataListeners = new Set<(changed: Changed[]) => void>();
   const changed = (...what: Changed[]) => dataListeners.forEach((l) => l(what));
   const listeners = new Set<(s: RunStatus) => void>();
@@ -683,23 +728,60 @@ export function sampleDigest(): DigestApi {
     },
     async listItems(filter) {
       await wait();
-      const words = (filter.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-      const found = items
-        .filter((i) => !filter.lane || i.lane === filter.lane)
-        .filter((i) => !filter.sourceId || i.sourceId === filter.sourceId)
-        .filter((i) => (filter.mark ? i.mark === filter.mark : i.mark !== "dismissed"))
-        .filter((i) => !filter.relevantOnly || (i.lane !== null && i.lane !== "none"))
-        .filter((i) => !filter.privateOnly || i.sourceKind === "mail" || i.sourceKind === "whatsapp")
-        .filter((i) => !filter.privateOnly || sources.some((src) => src.id === i.sourceId && src.enabled))
-        .filter((i) => !filter.importantOnly || i.important)
-        .filter((i) => words.every((w) => `${i.title} ${i.summary}`.toLowerCase().includes(w)))
-        .sort((a, b) =>
-          filter.privateOnly
-            ? (b.publishedMs ?? b.foundMs) - (a.publishedMs ?? a.foundMs)
-            : b.foundMs - a.foundMs,
+      return list(filter);
+    },
+    async viewFilter(name) {
+      return filters[name] ?? null;
+    },
+    async setView(name, filter) {
+      if (filter) filters[name] = filter;
+      else delete filters[name];
+      changed({ kind: "view", id: name });
+      return filter;
+    },
+    async view(name, choice) {
+      const filter = filters[name] ?? null;
+      await wait(filter?.condition ? 700 : 160);
+      if (params.has("broken")) throw { kind: "other", message: "Local store error: the database is busy" };
+      const base: ItemFilter = {
+        ...choice,
+        ...(name === "opportunities" ? { lane: "opportunity" as const } : {}),
+        ...(name === "inbox" ? { privateOnly: true } : {}),
+      };
+      const result = {
+        filter,
+        items: [] as Item[],
+        limited: false,
+        unchecked: 0,
+        problem: null as string | null,
+      };
+      if (!filter) return { ...result, items: list(base) };
+      const until = day(filter.deadlineWithinDays ?? 0);
+      const passing = list({ ...base, offset: 0, limit: 200 }).filter((i) => {
+        const d = i.opportunity?.deadline;
+        return (
+          (!filter.sourceId || i.sourceId === filter.sourceId) &&
+          (!filter.lane || i.lane === filter.lane) &&
+          (!filter.savedOnly || i.mark === "saved") &&
+          (!filter.importantOnly || i.important) &&
+          (filter.deadlineWithinDays === null || (!!d && d >= day(0) && d <= until))
         );
-      const from = filter.offset ?? 0;
-      return found.slice(from, from + (filter.limit ?? 50)).map((i) => ({ ...i }));
+      });
+      if (filter.condition && trouble)
+        return { ...result, unchecked: passing.length, problem: "Could not reach Claude. Try again later" };
+      const from = choice.offset ?? 0;
+      const shown = filter.condition ? passing.filter(fits) : passing;
+      return { ...result, items: shown.slice(from, from + (choice.limit ?? 60)) };
+    },
+    async sourceNoise() {
+      await wait();
+      const share = (index: number, judged: number, notWorth: number) => ({
+        sourceId: sources[index].id,
+        judged,
+        notWorth,
+        share: notWorth / judged,
+      });
+      return empty ? [] : [share(0, 48, 21), share(2, 24, 21), share(7, 14, 9)].filter((n) => n.sourceId);
     },
     async markItem(id, mark) {
       const found = items.find((i) => i.id === id);
@@ -812,6 +894,7 @@ export function sampleDigest(): DigestApi {
       if (at >= 0) {
         const gone = sources.splice(at, 1)[0];
         for (let i = items.length - 1; i >= 0; i--) if (items[i].sourceId === gone.id) items.splice(i, 1);
+        changed({ kind: "source", id: gone.id });
       }
       return { ...link };
     },

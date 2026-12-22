@@ -25,13 +25,19 @@ use crate::model::*;
 use crate::schedule::{self, MAX_ATTEMPTS, Past};
 use crate::sources::{self, Collected, Ctx};
 use crate::store::{self, ItemMarks, Pending, Store, Verdict};
-use crate::{catalog, text};
+use crate::{catalog, text, views};
 
 const DAY_MS: i64 = 86_400_000;
 /// Requests to the model that run at the same time while judging.
 const JUDGE_AT_ONCE: usize = 3;
 /// Pages read at the same time for the shortlist.
 const PAGES_AT_ONCE: usize = 6;
+/// The most stories gone through to fill a filtered list.
+const LOOK_THROUGH: u32 = 5_000;
+/// The most entries of each kind that "since you last looked" names.
+const ARRIVED_MOST: u32 = 50;
+/// What a story the model could not judge says instead of a reason.
+const UNJUDGEABLE: &str = "Could not be judged";
 
 pub struct Config {
     pub data_dir: PathBuf,
@@ -59,6 +65,8 @@ pub struct DigestService {
     lock_path: PathBuf,
     host: Arc<dyn Host>,
     log: Arc<dyn ChangeLog>,
+    /// Held while a view's condition is asked, so that no story is asked about twice at once.
+    asking: futures::lock::Mutex<()>,
     /// The database's `data_version` when it was last looked at.
     seen_version: Mutex<i64>,
 }
@@ -130,6 +138,7 @@ impl DigestService {
             lock_path: config.data_dir.join("envoy.lock"),
             host: config.host,
             log: config.log,
+            asking: futures::lock::Mutex::new(()),
             seen_version,
         };
         // Settings that cannot be read leave everything read-only.
@@ -636,8 +645,216 @@ impl DigestService {
         })
     }
 
+    // Views.
+
+    /// The saved filter of a view.
+    pub fn view_filter(&self, name: ListName) -> Result<Option<ViewFilter>> {
+        Ok(self.store.get::<ViewFilter>(&view_key(name.as_str()))?.filter(|f| !f.is_empty()))
+    }
+
+    /// Saves a view's filter, or clears it with `None` or an empty one. Returns what is saved now.
+    /// A field the view does not have, or a source that does not exist, is refused.
+    pub fn set_view(&self, name: ListName, filter: Option<&ViewFilter>, ctx: &ChangeCtx) -> Result<Option<ViewFilter>> {
+        let clean = views::check(name, filter)?;
+        self.change(ctx, |db| {
+            if let Some(id) = clean.as_ref().and_then(|f| f.source_id)
+                && store::source(db, id)?.is_none()
+            {
+                return Err(Error::NotFound);
+            }
+            let target = Target::View(name.as_str().into());
+            let before = read(db, &target)?;
+            match &clean {
+                Some(filter) => store::put(db, &view_key(name.as_str()), &serde_json::to_value(filter)?)?,
+                None => store::remove(db, &view_key(name.as_str()))?,
+            }
+            let after = read(db, &target)?;
+            Ok((clean.clone(), vec![Change { target, before, after }]))
+        })
+    }
+
+    /// What a view shows: `list` is the view's own choice (tab, search, paging), and the saved
+    /// filter narrows it. Opportunities is always the opportunity lane and the Inbox always the
+    /// messages. A condition in free words is asked of a model once per story and condition, so
+    /// this can take a while the first time; when the model fails, the stories not yet answered are
+    /// left out and `problem` says why.
+    pub async fn view(&self, name: ListName, list: &ItemFilter) -> Result<ViewList> {
+        let mut list = list.clone();
+        match name {
+            ListName::Opportunities => list.lane = Some(Lane::Opportunity),
+            ListName::Inbox => list.private_only = true,
+            ListName::Library => {}
+        }
+        let Some(filter) = self.view_filter(name)? else {
+            return Ok(ViewList { items: self.store.items(&list)?, ..ViewList::default() });
+        };
+        let skip = list.offset.unwrap_or(0) as usize;
+        let take = list.limit.unwrap_or(60).min(200) as usize;
+        let words: Vec<&str> = [&list.query, &filter.query].into_iter().filter_map(|q| q.as_deref()).collect();
+        let mut page = ItemFilter { query: Some(words.join(" ")), limit: Some(200), offset: Some(0), ..list.clone() };
+        let today = today();
+        let ahead = i64::from(filter.deadline_within_days.unwrap_or(0));
+        let last = (Local::now() + TimeDelta::days(ahead)).format("%Y-%m-%d").to_string();
+        let mut out = ViewList::default();
+        let mut found = Vec::new();
+        let mut at = 0;
+        'pages: loop {
+            page.offset = Some(at);
+            let items = self.store.items(&page)?;
+            let full = items.len() == 200;
+            for item in items {
+                if views::passes(&filter, &item, &today, &last) {
+                    if found.len() == views::CONSIDER {
+                        out.limited = true;
+                        break 'pages;
+                    }
+                    found.push(item);
+                }
+            }
+            at += 200;
+            if !full {
+                break;
+            }
+            if at >= LOOK_THROUGH {
+                out.limited = true;
+                break;
+            }
+        }
+        if let Some(condition) = &filter.condition {
+            let (fits, unchecked, problem) = self.fitting(condition, found).await?;
+            (found, out.unchecked, out.problem) = (fits, unchecked, problem);
+        }
+        out.items = found.into_iter().skip(skip).take(take).collect();
+        out.filter = Some(filter);
+        Ok(out)
+    }
+
+    /// The stories that fit a condition, how many could not be answered, and why. Messages go to
+    /// the task that judges messages, and only from sources that are switched on; everything else
+    /// to the one that judges stories. A batch the model declines is split until the story that
+    /// causes it stands alone and counts as not fitting, as does one it twice leaves out.
+    async fn fitting(&self, condition: &str, found: Vec<Item>) -> Result<(Vec<Item>, u32, Option<String>)> {
+        let _turn = self.asking.lock().await;
+        let ids: Vec<i64> = found.iter().map(|i| i.id).collect();
+        let mut known = self.store.answers(condition, &ids)?;
+        let on: HashSet<i64> = self.store.sources()?.iter().filter(|s| s.enabled).map(|s| s.id).collect();
+        let system = views::system(condition, &today());
+        let mut problem = None;
+        for (private, task) in [(false, ai::JUDGE), (true, ai::JUDGE_MAIL)] {
+            let mut waiting = Vec::new();
+            for item in &found {
+                let allowed = !private || on.contains(&item.source_id);
+                if item.source_kind.is_private() == private && allowed && !known.contains_key(&item.id) {
+                    waiting.push((item.clone(), self.store.item_text(item.id)?));
+                }
+            }
+            let mut queue: VecDeque<Vec<(Item, String)>> =
+                waiting.chunks(views::BATCH).map(<[(Item, String)]>::to_vec).collect();
+            let mut missed = HashSet::new();
+            while let Some(batch) = queue.pop_front() {
+                let request = ai::form_request(system.clone(), views::user(&batch), views::schema());
+                let reply = self.model.answer(task, request).await.and_then(|answer| {
+                    answer.structured.ok_or_else(|| Error::BadAnswer("The model answered without the form".into()))
+                });
+                let answers = match reply {
+                    Ok(value) => views::answers(&value, &batch),
+                    Err(Error::BadAnswer(_)) if batch.len() == 1 => vec![(batch[0].0.id, false)],
+                    Err(Error::BadAnswer(_)) => {
+                        let (a, b) = batch.split_at(batch.len() / 2);
+                        queue.push_back(a.to_vec());
+                        queue.push_back(b.to_vec());
+                        continue;
+                    }
+                    Err(e) => {
+                        problem.get_or_insert(e.to_string());
+                        break;
+                    }
+                };
+                for (id, fits) in &answers {
+                    self.store.set_answer(*id, condition, *fits)?;
+                    known.insert(*id, *fits);
+                }
+                let mut again = Vec::new();
+                for pending in batch {
+                    let id = pending.0.id;
+                    if answers.iter().any(|(answered, _)| *answered == id) {
+                        continue;
+                    }
+                    if missed.insert(id) {
+                        again.push(pending);
+                    } else {
+                        self.store.set_answer(id, condition, false)?;
+                        known.insert(id, false);
+                    }
+                }
+                if !again.is_empty() {
+                    queue.push_back(again);
+                }
+            }
+        }
+        let unchecked = found.iter().filter(|i| !known.contains_key(&i.id)).count() as u32;
+        Ok((found.into_iter().filter(|i| known.get(&i.id) == Some(&true)).collect(), unchecked, problem))
+    }
+
+    /// The share of each source's recent stories that were not worth showing.
+    pub fn source_noise(&self) -> Result<Vec<SourceNoise>> {
+        let since = now_ms() - views::NOISE_DAYS * DAY_MS;
+        self.store.noise(since, views::NOT_WORTH_BELOW, views::NOISE_FROM, UNJUDGEABLE)
+    }
+
+    /// Records that the owner is looking at Envoy now. After more than twelve hours without, the
+    /// earlier time is kept as the start of the absence. This is not a change and is not recorded.
+    pub fn seen(&self) -> Result<Seen> {
+        self.store.transaction(
+            |db| {
+                let now = now_ms();
+                let mut away_from_ms: Option<i64> = store::get(db, "away_from_ms")?;
+                if let Some(last) = store::get::<i64>(db, "last_seen_ms")?
+                    && now - last > views::AWAY_AFTER_MS
+                {
+                    away_from_ms = Some(last);
+                    store::put(db, "away_from_ms", &last)?;
+                }
+                store::put(db, "last_seen_ms", &now)?;
+                Ok(Seen { last_seen_ms: now, away_from_ms })
+            },
+            |_| Ok(()),
+            |()| (),
+        )
+    }
+
+    /// What came after `since_ms`. `None` means since the owner was last away: the last look when
+    /// that is more than twelve hours ago, else the start of the latest such absence.
+    pub fn arrived_since(&self, since_ms: Option<i64>) -> Result<Arrived> {
+        let since_ms = match since_ms {
+            Some(since) => since,
+            None => {
+                let last: Option<i64> = self.store.get("last_seen_ms")?;
+                let away: Option<i64> = self.store.get("away_from_ms")?;
+                match last {
+                    Some(last) if now_ms() - last > views::AWAY_AFTER_MS => last,
+                    _ => away.or(last).unwrap_or(0),
+                }
+            }
+        };
+        let from_day = local(since_ms).map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default();
+        let until = (Local::now() + TimeDelta::days(7)).format("%Y-%m-%d").to_string();
+        let failing = self
+            .store
+            .sources()?
+            .into_iter()
+            .filter(|s| s.enabled && s.last_error.is_some() && s.last_run_ms.is_some_and(|at| at > since_ms));
+        Ok(Arrived {
+            since_ms,
+            briefs: self.store.briefs(since_ms, ARRIVED_MOST)?,
+            important: self.store.important_since(since_ms, ARRIVED_MOST)?,
+            deadlines: self.store.deadlines_since(since_ms, &from_day, &until, ARRIVED_MOST)?,
+            failing: failing.collect(),
+        })
+    }
+
     pub fn list_briefs(&self) -> Result<Vec<BriefRef>> {
-        self.store.briefs(60)
+        self.store.briefs(0, 60)
     }
 
     pub fn get_brief(&self, id: i64) -> Result<Brief> {
@@ -1034,7 +1251,7 @@ impl DigestService {
             lane: Lane::None,
             score: 0,
             summary: String::new(),
-            why: "Could not be judged".into(),
+            why: UNJUDGEABLE.into(),
             tags: vec![],
             opportunity: None,
         };

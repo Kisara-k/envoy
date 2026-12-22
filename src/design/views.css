@@ -588,6 +588,41 @@ button.story-title:hover {
   padding: 14px;
 }
 
+/* The saved filter above a list */
+.filter-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--selected-line);
+  background: color-mix(in srgb, var(--accent-fill) 38%, var(--card));
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.filter-line > svg {
+  flex: none;
+  color: var(--accent);
+}
+.filter-line > p:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.filter-problem {
+  display: flex;
+  align-items: flex-start;
+  flex-basis: 100%;
+  gap: 7px;
+  padding-bottom: 3px;
+  color: var(--danger);
+}
+.filter-problem svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 /* Sources */
 .source-list {
   display: grid;
@@ -621,6 +656,9 @@ button.story-title:hover {
   gap: 5px;
   font-size: 12px;
   line-height: 1.35;
+}
+.source-name .noise {
+  color: #f3c987;
 }
 .source[data-off="true"] .source-name b {
   color: var(--muted);

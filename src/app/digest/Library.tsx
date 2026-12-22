@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { LibraryBig, Search, X } from "lucide-react";
 import { api } from "../../core/api";
-import { say, useDigest } from "../../core/digest";
-import type { Item, ItemFilter, Lane, Source } from "../../core/digest-types";
+import { say, useDigest, useList } from "../../core/digest";
+import type { Lane, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
+import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { Marks, StoryTitle } from "./Story";
 
 const PAGE = 40;
@@ -24,50 +25,31 @@ const LANES: Record<Lane, string> = {
 };
 
 export function Library() {
-  const run = useDigest((s) => s.overview?.status.last?.finishedMs);
+  const version = useDigest((s) => s.version);
   const [show, setShow] = useState<Show>("relevant");
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [sourceId, setSourceId] = useState(0);
   const [sources, setSources] = useState<Source[]>([]);
-  const [items, setItems] = useState<Item[] | null>(null);
-  const [more, setMore] = useState(false);
-  const request = useRef(0);
+  const [pages, setPages] = useState(1);
+  const list = useList(
+    "library",
+    {
+      lane: show === "knowledge" || show === "opportunity" || show === "mail" ? show : null,
+      mark: show === "saved" ? "saved" : null,
+      relevantOnly: show === "relevant",
+      sourceId: sourceId || null,
+      query: query || null,
+      limit: PAGE,
+    },
+    pages,
+  );
+  const items = list.result?.items ?? null;
 
   useEffect(() => {
     api.listSources().then(setSources, say);
-  }, []);
-
-  const filter = (offset: number): ItemFilter => ({
-    lane: show === "knowledge" || show === "opportunity" || show === "mail" ? show : null,
-    mark: show === "saved" ? "saved" : null,
-    relevantOnly: show === "relevant",
-    sourceId: sourceId || null,
-    query: query || null,
-    limit: PAGE,
-    offset,
-  });
-
-  useEffect(() => {
-    const mine = ++request.current;
-    setItems(null);
-    api.listItems(filter(0)).then((found) => {
-      if (mine !== request.current) return;
-      setItems(found);
-      setMore(found.length === PAGE);
-    }, say);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, query, sourceId, run]);
-
-  const loadMore = async () => {
-    try {
-      const found = await api.listItems(filter(items?.length ?? 0));
-      setItems((have) => [...(have ?? []), ...found]);
-      setMore(found.length === PAGE);
-    } catch (error) {
-      say(error);
-    }
-  };
+  }, [version]);
+  useEffect(() => setPages(1), [show, query, sourceId]);
 
   return (
     <div className="page">
@@ -129,11 +111,16 @@ export function Library() {
             ))}
           </div>
 
-          {items === null ? (
+          <FilterLine list={list} />
+          {list.failed ? (
+            <LoadError message={list.failed} retry={list.retry} />
+          ) : items === null ? (
             <div className="skeleton" aria-busy="true">
               <i />
               <i />
             </div>
+          ) : items.length === 0 && list.filter ? (
+            <NothingMatches clear={list.clear} />
           ) : items.length === 0 ? (
             <div className="empty">
               <LibraryBig size={34} />
@@ -176,8 +163,12 @@ export function Library() {
                   </li>
                 ))}
               </ol>
-              {more && (
-                <button className="btn quiet more" onClick={() => void loadMore()}>
+              {list.result?.more && (
+                <button
+                  className="btn quiet more"
+                  disabled={list.loading}
+                  onClick={() => setPages(pages + 1)}
+                >
                   Show more
                 </button>
               )}

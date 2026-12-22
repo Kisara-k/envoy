@@ -320,6 +320,91 @@ pub struct ItemFilter {
     pub offset: Option<u32>,
 }
 
+/// A view that can carry a saved filter.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ListName {
+    Opportunities,
+    Library,
+    Inbox,
+}
+
+/// A saved filter of a view. Everything set must match. Which fields a view has:
+/// all of them `source_id`, `query` and `condition`; the Library also `lane` and `saved_only`; the
+/// Inbox `important_only`; Opportunities `deadline_within_days`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ViewFilter {
+    pub source_id: Option<i64>,
+    /// Words that must appear in the title, summary or text.
+    pub query: Option<String>,
+    pub lane: Option<Lane>,
+    pub saved_only: bool,
+    pub important_only: bool,
+    /// A deadline from today to this many days ahead.
+    pub deadline_within_days: Option<u32>,
+    /// A condition in free words ("can enter alone"), answered by a model story by story.
+    pub condition: Option<String>,
+}
+
+impl ViewFilter {
+    pub fn is_empty(&self) -> bool {
+        *self == ViewFilter::default()
+    }
+}
+
+/// What a view shows under its saved filter.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewList {
+    /// The saved filter that was applied; `None` when the view has none.
+    pub filter: Option<ViewFilter>,
+    pub items: Vec<Item>,
+    /// Only the newest matching stories were looked at; there are older ones.
+    pub limited: bool,
+    /// Stories left out because the condition could not be answered for them.
+    pub unchecked: u32,
+    /// Why not, in words for the owner.
+    pub problem: Option<String>,
+}
+
+/// How much of what a source brought was not worth showing, over the last four weeks. Only
+/// sources with at least ten judged stories in that time have one.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceNoise {
+    pub source_id: i64,
+    pub judged: u32,
+    pub not_worth: u32,
+    /// `not_worth / judged`, from 0 to 1; noisy from `NOISY_SHARE`.
+    pub share: f64,
+}
+
+/// What came after a time.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Arrived {
+    pub since_ms: i64,
+    /// Briefs written since, newest first.
+    pub briefs: Vec<BriefRef>,
+    /// Important messages that arrived since, from sources that are on.
+    pub important: Vec<Item>,
+    /// Opportunities, marked interested or found since, whose deadline is between the day of
+    /// `since_ms` and seven days from today, soonest first.
+    pub deadlines: Vec<Item>,
+    /// Sources that are on and whose last read, since then, failed.
+    pub failing: Vec<Source>,
+}
+
+/// When the owner last looked at Envoy.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Seen {
+    pub last_seen_ms: i64,
+    /// The time they had last looked before the latest absence of more than twelve hours.
+    pub away_from_ms: Option<i64>,
+}
+
 /// One entry of a brief. The words are the model's; the link and source are the item's.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

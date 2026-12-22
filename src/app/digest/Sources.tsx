@@ -3,8 +3,15 @@ import { CircleAlert, Plus, Rss, Trash2 } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
 import { ago, every } from "../../core/digest-format";
-import type { Source, SourceKind, Trial } from "../../core/digest-types";
+import {
+  NOISY_SHARE,
+  type Source,
+  type SourceKind,
+  type SourceNoise,
+  type Trial,
+} from "../../core/digest-types";
 import { messageOf } from "../../core/types";
+import { LoadError } from "./Opportunities";
 
 const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
   feed: { name: "Feed", ask: "Feed address", hint: "https://example.org/feed.xml" },
@@ -49,12 +56,25 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   );
 }
 
+function Noise({ noise }: { noise: SourceNoise }) {
+  const noisy = noise.share >= NOISY_SHARE;
+  return (
+    <span className={noisy ? "noise" : "muted"}>
+      {noisy ? "Noisy: " : ""}
+      {Math.round(noise.share * 100)}% not worth showing ({noise.notWorth} of {noise.judged} judged in four
+      weeks)
+    </span>
+  );
+}
+
 function Row({
   source,
+  noise,
   change,
   remove,
 }: {
   source: Source;
+  noise?: SourceNoise;
   change: (s: Source) => void;
   remove?: () => void;
 }) {
@@ -78,6 +98,7 @@ function Row({
           {source.enabled && source.lastError && <CircleAlert className="icon" size={13} />}
           {state}
         </span>
+        {noise && <Noise noise={noise} />}
       </div>
       <span className="tag">
         <span>{KINDS[source.kind].name}</span>
@@ -120,17 +141,25 @@ export function Sources() {
   const show = useDigest((s) => s.show);
   const [sources, setSources] = useState<Source[] | null>(null);
   const [starters, setStarters] = useState<Source[]>([]);
+  const [noise, setNoise] = useState<SourceNoise[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  const version = useDigest((s) => s.version);
   const [draft, setDraft] = useState<Source>(blank("feed"));
   const [trial, setTrial] = useState<Trial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"try" | "add" | null>(null);
 
   const load = () =>
-    Promise.all([api.listSources(), api.starterSources()]).then(([all, suggested]) => {
-      setSources(all);
-      setStarters(suggested);
-    }, say);
-  useEffect(() => void load(), []);
+    Promise.all([api.listSources(), api.starterSources(), api.sourceNoise()]).then(
+      ([all, suggested, shares]) => {
+        setSources(all);
+        setStarters(suggested);
+        setNoise(shares);
+        setFailed(null);
+      },
+      (e) => setFailed(messageOf(e)),
+    );
+  useEffect(() => void load(), [version]);
 
   const change = async (source: Source) => {
     setSources((all) => all?.map((s) => (s.id === source.id ? source : s)) ?? null);
@@ -221,7 +250,9 @@ export function Sources() {
             </section>
           )}
 
-          {sources === null ? (
+          {failed ? (
+            <LoadError message={failed} retry={() => void load()} />
+          ) : sources === null ? (
             <div className="skeleton" aria-busy="true">
               <i />
               <i />
@@ -238,6 +269,7 @@ export function Sources() {
                 <Row
                   key={s.id}
                   source={s}
+                  noise={noise.find((n) => n.sourceId === s.id)}
                   change={(next) => void change(next)}
                   remove={() => void remove(s)}
                 />
@@ -346,8 +378,8 @@ export function Sources() {
           <section className="brief-section">
             <h3>Mail and WhatsApp</h3>
             <p className="muted note">
-              Switch an account on to let Envoy send its recent messages to Claude, show what needs you in the
-              Inbox and bring it into the brief. Off means its messages never leave this computer. Links
+              Switch an account on to let Envoy send its recent messages to the model, show what needs you in
+              the Inbox and bring it into the brief. Off means its messages never leave this computer. Links
               inside messages are never opened.{" "}
               <button className="link" onClick={() => show("inbox")}>
                 WhatsApp is linked under Inbox
@@ -363,7 +395,12 @@ export function Sources() {
             ) : (
               <ul className="source-list">
                 {mail.map((s) => (
-                  <Row key={s.id} source={s} change={(next) => void change(next)} />
+                  <Row
+                    key={s.id}
+                    source={s}
+                    noise={noise.find((n) => n.sourceId === s.id)}
+                    change={(next) => void change(next)}
+                  />
                 ))}
               </ul>
             )}

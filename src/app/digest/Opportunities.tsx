@@ -1,10 +1,97 @@
 import { useEffect, useMemo, useState } from "react";
-import { Target } from "lucide-react";
+import { CircleAlert, ListFilter, Target } from "lucide-react";
 import { api } from "../../core/api";
-import { say, useDigest } from "../../core/digest";
+import { say, useList } from "../../core/digest";
 import { daysUntil } from "../../core/digest-format";
-import type { Item, OppStatus } from "../../core/digest-types";
+import type { Item, Lane, OppStatus, ViewFilter } from "../../core/digest-types";
 import { Facts, StoryTitle } from "./Story";
+
+const LANE_WORDS: Record<Lane, string> = {
+  knowledge: "knowledge",
+  opportunity: "opportunities",
+  mail: "mail",
+  none: "set aside",
+};
+
+/** What a saved filter asks for, in words. */
+function describe(filter: ViewFilter, source: string | undefined): string {
+  return [
+    filter.condition && `"${filter.condition}"`,
+    filter.query && `with the words "${filter.query}"`,
+    filter.sourceId !== null && `from ${source ?? "one source"}`,
+    filter.lane && `${LANE_WORDS[filter.lane]} only`,
+    filter.savedOnly && "saved only",
+    filter.importantOnly && "important only",
+    filter.deadlineWithinDays !== null && `deadline within ${filter.deadlineWithinDays} days`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The removable line above a filtered list, with what is still being checked or could not be. */
+export function FilterLine({ list }: { list: ReturnType<typeof useList> }) {
+  const { filter, result, loading, clear, retry } = list;
+  const [source, setSource] = useState<string>();
+  const sourceId = filter?.sourceId;
+  useEffect(() => {
+    if (sourceId) api.listSources().then((all) => setSource(all.find((s) => s.id === sourceId)?.name), say);
+  }, [sourceId]);
+  if (!filter) return null;
+  return (
+    <div className="filter-line">
+      <ListFilter size={15} aria-hidden="true" />
+      <p>
+        <b>Filtered:</b> {describe(filter, source)}
+        <span className="muted" role="status">
+          {filter.condition && loading ? " Checking stories" : ""}
+          {!loading && result?.limited ? " Only the newest matching stories were checked." : ""}
+        </span>
+      </p>
+      <button className="btn quiet" onClick={clear}>
+        Clear filter
+      </button>
+      {!loading && result?.problem && (
+        <p className="filter-problem" role="alert">
+          <CircleAlert size={14} aria-hidden="true" />
+          <span>
+            {result.unchecked} {result.unchecked === 1 ? "story is" : "stories are"} hidden because they could
+            not be checked. {result.problem}
+          </span>
+          <button className="link" onClick={retry}>
+            Try again
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function LoadError({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div className="empty compact" role="alert">
+      <CircleAlert size={30} />
+      <h2>This could not be loaded</h2>
+      <p>{message}</p>
+      <button className="btn" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/** Shown when a saved filter leaves a list without anything. */
+export function NothingMatches({ clear }: { clear: () => void }) {
+  return (
+    <div className="empty compact">
+      <ListFilter size={30} />
+      <h2>Nothing matches the filter</h2>
+      <p>Clear it to see the whole list again.</p>
+      <button className="btn" onClick={clear}>
+        Clear filter
+      </button>
+    </div>
+  );
+}
 
 type Tab = "open" | "interested" | "applied" | "passed";
 const TABS: [Tab, string][] = [
@@ -24,21 +111,17 @@ function place(item: Item): Tab {
 }
 
 export function Opportunities() {
-  const version = useDigest((s) => s.overview?.status.last?.finishedMs);
-  const [items, setItems] = useState<Item[] | null>(null);
+  const list = useList("opportunities", { limit: 200 });
+  const items = list.result?.items ?? null;
   const [tab, setTab] = useState<Tab>("open");
-
-  useEffect(() => {
-    api.listItems({ lane: "opportunity", limit: 200 }).then(setItems, say);
-  }, [version]);
 
   const shown = useMemo(() => {
     // "Open" includes the ones marked interested: they are still open, and still need doing.
-    const list = (items ?? []).filter(
+    const found = (items ?? []).filter(
       (i) => place(i) === tab || (tab === "open" && place(i) === "interested"),
     );
     // Soonest deadline first; those without a date after, best first.
-    return list.sort((a, b) => {
+    return found.sort((a, b) => {
       const da = a.opportunity?.deadline ?? "9999";
       const db = b.opportunity?.deadline ?? "9999";
       return da === db ? (b.score ?? 0) - (a.score ?? 0) : da < db ? -1 : 1;
@@ -49,7 +132,6 @@ export function Opportunities() {
     const next = item.oppStatus === status ? null : status;
     try {
       await api.setOpportunityStatus(item.id, next);
-      setItems((all) => all?.map((i) => (i.id === item.id ? { ...i, oppStatus: next } : i)) ?? null);
     } catch (error) {
       say(error);
     }
@@ -77,11 +159,16 @@ export function Opportunities() {
               </button>
             ))}
           </div>
-          {items === null ? (
+          <FilterLine list={list} />
+          {list.failed ? (
+            <LoadError message={list.failed} retry={list.retry} />
+          ) : items === null ? (
             <div className="skeleton" aria-busy="true">
               <i />
               <i />
             </div>
+          ) : items.length === 0 && list.filter ? (
+            <NothingMatches clear={list.clear} />
           ) : shown.length === 0 ? (
             <div className="empty">
               <Target size={34} />

@@ -9,11 +9,12 @@ import {
   Send,
 } from "lucide-react";
 import { api } from "../../core/api";
-import { say, useDigest } from "../../core/digest";
+import { say, useDigest, useList } from "../../core/digest";
 import { useMail } from "../../core/store";
 import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
+import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { open } from "./Story";
 
 type Show = "important" | "all";
@@ -121,7 +122,7 @@ function Reading({
   const chat = sources.find((s) => s.kind === "whatsapp");
   const state = (s: Source) =>
     !s.enabled
-      ? "Off: nothing is sent to Claude"
+      ? "Off: nothing is sent to the model"
       : s.lastError
         ? s.lastError
         : s.lastOkMs
@@ -384,17 +385,16 @@ function Row({
 }
 
 export function Inbox() {
-  const finished = useDigest((s) => s.overview?.status.last?.finishedMs);
+  const version = useDigest((s) => s.version);
   const running = useDigest((s) => s.run.running);
   const start = useDigest((s) => s.start);
   const [show, setShow] = useState<Show>("important");
-  const [items, setItems] = useState<Item[] | null>(null);
+  const list = useList("inbox", { importantOnly: show === "important", limit: 100 });
+  const items = list.result?.items ?? null;
   const [sources, setSources] = useState<Source[]>([]);
   const [link, setLink] = useState<LinkStatus | null>(null);
   const [linking, setLinking] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [tick, setTick] = useState(0);
-  const request = useRef(0);
 
   const loadSources = () =>
     api
@@ -408,23 +408,14 @@ export function Inbox() {
     look();
     const stop = api.onWhatsApp(look);
     return () => void stop.then((off) => off());
-  }, []);
+  }, [version]);
   useEffect(() => {
     if (link?.state === "connected") setLinking(false);
   }, [link?.state]);
 
-  useEffect(() => {
-    const mine = ++request.current;
-    api.listItems({ privateOnly: true, importantOnly: show === "important", limit: 100 }).then((found) => {
-      if (mine === request.current) setItems(found);
-    }, say);
-  }, [show, finished, tick]);
-
   const change = async (next: Source) => {
     try {
       await api.saveSource(next);
-      await loadSources();
-      setTick((t) => t + 1);
     } catch (error) {
       say(error);
     }
@@ -432,8 +423,6 @@ export function Inbox() {
   const unlink = async () => {
     try {
       setLink(await api.whatsappUnlink());
-      await loadSources();
-      setTick((t) => t + 1);
     } catch (error) {
       say(error);
     }
@@ -441,7 +430,6 @@ export function Inbox() {
   const setImportant = async (item: Item, important: boolean | null) => {
     try {
       await api.setImportant(item.id, important);
-      setTick((t) => t + 1);
     } catch (error) {
       say(error);
     }
@@ -495,11 +483,16 @@ export function Inbox() {
             </button>
           </div>
 
-          {items === null ? (
+          <FilterLine list={list} />
+          {list.failed ? (
+            <LoadError message={list.failed} retry={list.retry} />
+          ) : items === null ? (
             <div className="skeleton" aria-busy="true">
               <i />
               <i />
             </div>
+          ) : items.length === 0 && on > 0 && list.filter ? (
+            <NothingMatches clear={list.clear} />
           ) : items.length === 0 ? (
             <div className="empty compact">
               <InboxIcon size={34} />
@@ -512,7 +505,7 @@ export function Inbox() {
               </h2>
               <p>
                 {on === 0
-                  ? "Switch a mail account or WhatsApp on above. Until then nothing from them is sent to Claude."
+                  ? "Switch a mail account or WhatsApp on above. Until then nothing from them is sent to the model."
                   : show === "important"
                     ? "Envoy found nothing important in what it has read. Everything shows the rest."
                     : "Messages appear here after Envoy has read and judged them."}
