@@ -4,6 +4,7 @@ paths:
   - "crates/digest/**"
   - "crates/whatsapp/**"
   - "crates/cli/**"
+  - "crates/assist/**"
   - "src/core/digest-types.ts"
   - "src-tauri/src/**"
   - "src/core/api.ts"
@@ -13,12 +14,16 @@ paths:
 # Mail code
 
 - Mail logic belongs in `crates/mail` behind `MailService`, WhatsApp in `crates/whatsapp` (`Link`,
-  `Store`), everything else in `crates/digest` behind `DigestService`; `src-tauri` and `crates/cli` only map commands onto them.
+  `Store`), requests, the Assistant and the connection for Franziska in `crates/assist`, everything else in
+  `crates/digest` behind `DigestService`; `src-tauri` and `crates/cli` only map commands onto them.
 - `src-tauri/src/commands.rs`, `digest_commands.rs` and `whatsapp_commands.rs` mirror `src/core/api.ts` by hand, as do
   `crates/mail/src/model.rs` and `src/core/types.ts`, and `crates/digest/src/model.rs` and
   `src/core/digest-types.ts`. Change both sides together.
-- The model gets no tools and never supplies a link: entries name stories by id and links come from
-  stored items. Pages are never fetched for items that came from mail or a chat.
+- The pipeline's model calls (judging, the brief, a filter's condition) get no tools and never supply a
+  link: entries name stories by id and links come from stored items. Pages are never fetched for items
+  that came from mail or a chat. Only the Assistant has tools (`crates/assist/src/tools.rs`): they call
+  `DigestService` and the record of changes, never Gmail, WhatsApp, keys or accounts, and limits on them
+  are decided in code (`guard.rs`), not in the prompt.
 - Only `Link::send_text` sends a WhatsApp message, and only with text the owner typed. Never call it
   from the digest library, a schedule or anything a model's answer reaches. Never announce presence or
   send read receipts.

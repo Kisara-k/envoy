@@ -15,7 +15,7 @@ From the repository root.
 - Install: `pnpm install`
 - Run: `pnpm app:dev`; UI on sample data: `pnpm dev`
 - Build: `pnpm app:build`
-- Format: `pnpm format`; `cargo fmt --all`
+- Format: `pnpm format`; `cargo fmt -p <crate>` (never `--all`)
 - Verify (scope to the change): `pnpm verify`
 
 ## Rules
