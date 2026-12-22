@@ -81,6 +81,9 @@ pub struct Step {
     /// taken effect.
     pub result: Option<String>,
     pub is_error: bool,
+    /// How many follow-ups had been said when the run that made the call started.
+    #[serde(default)]
+    pub follow_ups: usize,
 }
 
 /// Something said about a request after it was handed over ("drop the third one").

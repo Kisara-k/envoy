@@ -362,6 +362,29 @@ async fn requests_that_fail_keep_the_reason_and_take_follow_ups() {
 }
 
 #[tokio::test]
+async fn a_follow_up_repeats_an_earlier_call() {
+    let mut w = World::new(vec![]);
+    let service = w.service.clone();
+    let again = service.clone();
+    let set = |service: Arc<DigestService>| {
+        script(move |job| async move {
+            set_brief_time(&job, &service, "06:00");
+            done("Moved the brief.")
+        })
+    };
+    w.worker.runs.lock().unwrap().extend([set(service.clone()), set(again)]);
+    let id = w.submit("Move the brief to 6");
+    w.settled(id).await;
+    let journal = w.assist.get(id).unwrap().journal.unwrap();
+    w.history.undo_request(&service, Origin::Owner, journal).unwrap();
+
+    w.assist.follow_up(id, "move it again", None, Origin::Owner).unwrap();
+    w.until(id, |r| r.state == State::Done && r.changes == 2).await;
+    assert_eq!(service.settings().unwrap().brief_time, "06:00");
+    w.close().await;
+}
+
+#[tokio::test]
 async fn requests_report_progress_and_wait_for_a_change() {
     let release = Arc::new(Notify::new());
     let held = release.clone();

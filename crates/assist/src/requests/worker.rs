@@ -49,6 +49,8 @@ pub struct Job {
     cancel: CancellationToken,
     /// The steps saved before this run started, and those already handed out by `replay`.
     earlier: Arc<Vec<Step>>,
+    /// The follow-ups said before this run started.
+    follow_ups: usize,
     replayed: Arc<Mutex<HashSet<u32>>>,
 }
 
@@ -64,6 +66,7 @@ impl Job {
             ctx: ChangeCtx { request: Some(journal), origin, label: request.text.clone() },
             cancel,
             earlier: Arc::new(request.steps.clone()),
+            follow_ups: request.follow_ups.len(),
             replayed: Arc::default(),
         }
     }
@@ -100,7 +103,14 @@ impl Job {
     pub fn begin_step(&self, name: &str, args: &Value) -> Result<u32> {
         self.queue.update(self.id, |r| {
             let id = r.steps.last().map_or(1, |s| s.id + 1);
-            r.steps.push(Step { id, name: name.to_string(), args: args.clone(), result: None, is_error: false });
+            r.steps.push(Step {
+                id,
+                name: name.to_string(),
+                args: args.clone(),
+                result: None,
+                is_error: false,
+                follow_ups: self.follow_ups,
+            });
             Ok(id)
         })
     }
@@ -116,13 +126,19 @@ impl Job {
         })
     }
 
-    /// The saved result of the same call made successfully in an earlier run of this request. A tool
-    /// that changes something returns it instead of doing the change again. Each earlier call is
-    /// handed out once per run.
+    /// The saved result of the same call made successfully in an earlier run that this one resumes
+    /// (after a stop or an answer). A tool that changes something returns it instead of doing the
+    /// change again. Each earlier call is handed out once per run. A run that takes up a follow-up
+    /// said since that call gets none: repeating the call may be what was asked.
     pub fn replay(&self, name: &str, args: &Value) -> Option<String> {
         let mut replayed = self.replayed.lock().unwrap_or_else(PoisonError::into_inner);
         let step = self.earlier.iter().find(|s| {
-            s.name == name && s.args == *args && !s.is_error && s.result.is_some() && !replayed.contains(&s.id)
+            s.follow_ups == self.follow_ups
+                && s.name == name
+                && s.args == *args
+                && !s.is_error
+                && s.result.is_some()
+                && !replayed.contains(&s.id)
         })?;
         replayed.insert(step.id);
         step.result.clone()
