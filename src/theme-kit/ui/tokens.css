@@ -185,6 +185,8 @@
     --ui-button-border-color: var(--t-button-border-color, transparent);
     --ui-button-primary-bg: var(--t-accent);
     --ui-button-primary-bg-hover: var(--t-accent-hover);
+    --ui-button-on-bg: var(--t-accent-subtle); /* a button that stays on */
+    --ui-button-on-text: var(--t-accent-text);
     --ui-button-primary-text: var(--t-on-accent);
     --ui-chip-bg-selected: color-mix(in srgb, var(--t-accent) 22%, var(--t-raised));
     --ui-badge-height: 18px;

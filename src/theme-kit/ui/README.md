@@ -38,6 +38,7 @@ Needs: theme-kit's stylesheet (`--t-*`), React 19, `lucide-react` for icons, `re
 | Control | Use | Notes |
 |---|---|---|
 | Button | `<button class="btn">`, plus `primary`, `ghost`, `danger`, `small`, `icon` | |
+| Button that stays on | `<button class="btn" aria-pressed>` | Accent text on a pale accent fill while on |
 | Text field | `<input class="input">` | `aria-invalid="true"` shows the error edge |
 | Dropdown | `<Select value onChange options={[{ value, label }]}>` | Opens on press. Up/Down, PageUp/PageDown, Home/End, Enter or Space, Escape, and typing jumps to an option. Never a `<select>` |
 | Searchable dropdown | `<Combobox value onChange options={[{ value, label }]}>` | For a list too long to scroll, such as time zones. Type to filter (spaces match `_` and `/`), Up/Down, PageUp/PageDown, Enter, Escape. ARIA combobox with a listbox popover |
