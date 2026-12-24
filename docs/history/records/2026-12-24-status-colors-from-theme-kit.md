@@ -6,6 +6,7 @@ kind: decision
 summary: theme-kit 5.0.0 holds one value for each color with a meaning; Envoy refers to them, and the kinds of story got their own tokens.
 tags: [ui, design, theme, shared-library]
 decided-by: owner
+owner-words: "So those kinds of generalizations should be in the kit, and by extension applied to everywhere." (2026-12-24)
 related: [2026-12-24-appearance-from-theme-kit]
 ---
 
