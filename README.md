@@ -19,6 +19,7 @@ pnpm app:dev
 `pnpm app:dev` opens the window with its own development data. `pnpm dev` serves only the front end on
 sample data at http://localhost:1440 (add `?empty` or `?trouble` for the first-run and error states).
 `pnpm app:build` produces `target\release\envoy.exe`.
+`pnpm demo` makes pictures and videos of how Envoy is used in `demo/` (git-ignored); see `scripts/demo.mjs`.
 
 ## First brief
 

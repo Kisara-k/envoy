@@ -18,7 +18,8 @@
     "rust:clippy": "cargo clippy --workspace --all-targets -q -- -D warnings",
     "rust:fmt": "cargo fmt -p envoy -p envoy-digest -p envoy-mail -p envoy-whatsapp -p envoy-cli -p envoy-assist --check",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm rust:fmt && pnpm rust:clippy && pnpm rust:test",
-    "guide:shots": "node scripts/guide-shots.mjs"
+    "guide:shots": "node scripts/guide-shots.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
