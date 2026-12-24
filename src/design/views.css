@@ -556,6 +556,10 @@ button.story-title:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
+/* The shared Models page: only where it sits is Envoy's. */
+.models {
+  scroll-margin-top: 8px;
+}
 .save-bar {
   position: sticky;
   bottom: 0;

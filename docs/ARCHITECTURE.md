@@ -64,7 +64,7 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `theme-kit` | Copy of the shared library, never edited: settings, presets and stylesheet in Rust; tokens, controls, the Appearance settings, tooltips and toasts for the front end. Envoy's own defaults are in `theme-kit.json` | `crates/theme-kit/`, `src/theme-kit/` |
 | Command line | `status`, `run`, `brief`, `show`, `sources`, `starters`, `profile`, `key` on the same libraries; the owner's real data unless `--dev` or `ENVOY_HOME` says otherwise | `crates/cli/src/main.rs` |
 | Front end | Views and interaction state. Talks to the shell only through `src/core/api.ts` | `src/` |
-| Styles | `index.css` sets the layer order (`reset, ui-kit, app, theme, user`); `tokens.css` holds Envoy's own values (`--app-...`) for dark and light; `models.css` fits the shared Models page to them and stands outside the layers, because that page's own stylesheet does | `src/design/` |
+| Styles | `index.css` sets the layer order (`reset, ui-kit, app, theme, user`); `tokens.css` holds Envoy's own values (`--app-...`) for dark and light; the shared controls and the shared Models page keep the look of their libraries | `src/design/` |
 | Stand-ins | Fake Google (`crates/mail/tests/support/`), fake sources and a scripted model (`crates/digest/tests/support/`) | tests |
 
 ## Dependencies

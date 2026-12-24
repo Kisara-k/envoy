@@ -7,7 +7,6 @@
 @import "./app.css" layer(app);
 @import "./views.css" layer(app);
 @import "./assist.css" layer(app);
-@import "./models.css";
 
 @layer reset {
   html,

@@ -29,9 +29,10 @@ const CHANGES = ["set_key", "set_provider", "save_preset", "delete_preset", "set
 
 export function Models() {
   const reload = useDigest((s) => s.reload);
-  // The shared page keeps its forms to itself: anything typed counts until a change is stored.
+  // The shared page keeps its forms to itself: anything typed or chosen counts until a change is stored.
   const [typed, setTyped] = useState(false);
   useUnsaved(typed);
+  const edited = useCallback(() => setTyped(true), []);
   const call = useCallback<Call>(
     async (cmd, args) => {
       const result = await api.modelsUi(cmd, args);
@@ -47,13 +48,13 @@ export function Models() {
     [reload],
   );
   return (
-    <section className="brief-section models" id="models" onInput={() => setTyped(true)}>
+    <section className="brief-section models" id="models">
       <h3>Models</h3>
       <p className="secondary note">
         Which model each of Envoy's tasks runs on. Presets and provider keys are shared with your other
         applications.
       </p>
-      <ModelsPage call={call} app="envoy" />
+      <ModelsPage call={call} app="envoy" onEdit={edited} />
     </section>
   );
 }
