@@ -24,7 +24,7 @@ by colour and have their own values (`--app-tone-...`, `--app-lane-...`).
 
 ## Direction
 Given by the owner: the glass look of the image-translate page. A deep dark canvas lit by two soft radial
-gradients (base tint, accent), panels with a hairline border and a soft shadow. Green default: deep green
+gradients (base tint, accent), panels with a hairline border. Green default: deep green
 tint, mint accent. Light mode keeps the same tint and accent on a pale ground. The first values came from that
 page's stylesheet, so the direction is the owner's reference, not researched from other mail clients; the
 three-pane mail layout itself is the common one. Selected states have an accent fill. Message cards and banners have no border.
@@ -80,17 +80,17 @@ not go below 900 x 600.
   sign-in with the action beside them, a toast at the bottom right when an action failed or an undo was made.
 - Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`.
 - Controls: lists, number and time boxes, switches, segmented choices and toasts are the kit's. None is drawn by
-  the browser. The shared Models page brings its own list boxes, which `models.css` draws like the kit's.
+  the browser. The shared Models page is drawn with them too. Envoy never sets a `--t-` or
+  `--ui-` value and does not restyle the kit's classes, so they look the same in every application.
 - Appearance stands in Settings outside the form: it applies at once, the form waits for Save.
 
 - Ask bar: one glass input above every view, at most 760 px, with the Assistant's icon in the accent. Its
   border turns accent with focus; "Working" or "n need you" sits beside the send button.
 - Assistant page: requests newest first; the newest is larger and tinted with the accent. A question is a
   framed accent block, an approval is tinted as a warning, and both keep their line breaks. Changes are grouped by request,
-  each with Undo; checkboxes are accent outlines. Nothing on the page, its dialogs or the ask bar has a
-  neutral gray fill: fills are clear or mixed from the accent, for which `tokens.css` sets the fill tokens of
-  `.assist`, `.assist-dialog` and `.ask` (the owner asked for this about the newest
-  request; applying it to the rest is the agent's choice).
+  each with Undo. Cards and wells on the page and in its dialogs are clear or mixed from the accent, never
+  gray (the owner asked for this about the newest request; applying it to the other cards is the agent's
+  choice). The controls on them are the kit's.
 
 ## Accessibility
 Every action is a button with a name; arrow keys move through the list; `/` focuses search; with a

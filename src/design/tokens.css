@@ -3,7 +3,6 @@
 @layer app {
   :root {
     --app-gutter: clamp(12px, 1.4vw, 22px);
-    --app-panel-shadow: 0 12px 40px rgb(7 7 17 / 0.24);
 
     /* What is chosen or open, and the line around what asks for attention. */
     --app-selected: var(--t-accent-subtle);
@@ -16,7 +15,6 @@
     --app-card-radius: calc(var(--t-radius) * 0.7);
     --app-well-radius: calc(var(--t-radius) * 0.6);
     --app-row-radius: min(var(--ui-control-radius), 11px);
-    --app-text-box-radius: min(var(--ui-field-radius), 12px);
 
     --app-mail-paper: #fff; /* messages are shown as they were written, in both modes */
     --app-mono: "Cascadia Mono", Consolas, monospace;
@@ -37,7 +35,6 @@
   }
 
   :root[data-theme="light"] {
-    --app-panel-shadow: 0 12px 40px rgb(20 40 30 / 0.08);
     --app-tone-1: #0b8a62;
     --app-tone-2: #1f6fc4;
     --app-tone-3: #a86a00;
@@ -50,18 +47,12 @@
     --app-lane-opportunity: #865900;
   }
 
-  /* The Assistant's fills are clear or tinted with the accent, never gray (docs/DESIGN.md). Its dialogs
+  /* The Assistant's cards and wells are clear or tinted with the accent, never gray (docs/DESIGN.md). Its dialogs
      and the instruction box lie outside its page. */
   .assist,
   .assist-dialog,
   .ask {
     --app-card: color-mix(in srgb, var(--t-accent) 5%, transparent);
     --app-well: color-mix(in srgb, var(--t-accent) 7%, transparent);
-    --ui-button-bg: color-mix(in srgb, var(--t-accent) 12%, transparent);
-    --ui-button-bg-hover: color-mix(in srgb, var(--t-accent) 20%, transparent);
-    --ui-hover-bg-soft: color-mix(in srgb, var(--t-accent) 9%, transparent);
-    --ui-field-bg: color-mix(in srgb, var(--t-accent) 6%, transparent);
-    --ui-check-bg: transparent;
-    --ui-check-border-color: color-mix(in srgb, var(--t-accent-text) 60%, transparent);
   }
 }

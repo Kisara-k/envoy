@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-24
 branch: main
-history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit]
+history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere]
 plan: docs/plans/m3-assistant.md
 ---
 
@@ -37,6 +37,8 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - [verified 2026-12-24, browser on sample data] AC40's views: every view, dark and light at 1440 x 900 and
   900 x 600; at 1440 x 900 also square with full borders, round without borders, and another accent with
   more contrast. Keyboard use of the new switches, number and time boxes and lists.
+- [verified 2026-12-24, browser on sample data] The shared Models page with the kit's controls and the views without
+  Envoy's own control styles: dark and light, 1440 x 900 and 900 x 600.
 - [verified 2026-12-24, development build] Light mode, corners, a saved preset and a change made by hand in the
   file apply at once; light stays after a restart, with a light title bar. The styles are on the page before
   its content; the opening itself was not filmed.
@@ -95,7 +97,6 @@ All open: none is accepted by the owner.
 - Futures returned by `MailService` and `DigestService` must stay `Send`; only `cargo check -p envoy` shows
   the error.
 - After changing `theme-kit.json` or syncing theme-kit, run `ENVOY_WRITE_SAMPLE=1 cargo test -p envoy sample`.
-- `src/design/models.css` stands outside the CSS layers on purpose: the shared Models page's stylesheet does too.
 - `pnpm rust:fmt` only checks; format with `cargo fmt -p <crate>`, then `pnpm format`.
 - Same-story merging works on titles: test stories need titles that differ in most words.
 - The fake Gmail matches only the plain words of a search.

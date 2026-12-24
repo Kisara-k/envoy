@@ -716,11 +716,6 @@
 }
 
 /* The shared controls, where Envoy needs something of its own */
-.pane,
-.topbar,
-.ask {
-  box-shadow: var(--ui-panel-edge), var(--app-panel-shadow);
-}
 .btn.icon[aria-pressed="true"],
 .btn.icon[aria-current="page"] {
   color: var(--t-accent-text);
@@ -731,18 +726,10 @@
 .btn.icon[aria-current="page"] {
   background: var(--app-selected);
 }
-textarea.input {
-  height: auto;
-  padding: 8px 10px;
-  border-radius: var(--app-text-box-radius);
-  line-height: var(--ui-line-height);
-  resize: vertical;
-}
 .tag {
   flex: none;
   gap: 5px;
   max-width: 34ch;
-  font-weight: var(--ui-weight-medium);
 }
 .tag span {
   overflow: hidden;
@@ -787,8 +774,6 @@ textarea.input {
 .dialog {
   color: var(--t-text);
   border: 0;
-  padding: 16px;
-  max-height: calc(100% - 40px);
 }
 .dialog::backdrop {
   background: var(--ui-backdrop);
