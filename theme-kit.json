@@ -1,0 +1,14 @@
+{
+  "app": "envoy",
+  "defaults": {
+    "mode": "dark",
+    "accent": "#5fd3a8",
+    "surface": "#1e3a30",
+    "radius": 17,
+    "field_corners": 10,
+    "button_corners": "linked",
+    "panel_border": 22,
+    "field_border": "linked",
+    "button_border": 0
+  }
+}

@@ -77,7 +77,11 @@ async fn a_task_takes_any_preset_and_returns_to_its_own_when_that_one_is_deleted
 
 #[test]
 fn envoy_keeps_no_model_setting_key_or_price_of_its_own() {
-    let names = |value: Value| value.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+    let names = |value: Value| {
+        let mut names: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
+        names.sort();
+        names
+    };
     let settings = names(serde_json::to_value(Settings::default()).unwrap());
     let keys = names(serde_json::to_value(KeyStatus::default()).unwrap());
     for name in settings.iter().chain(&keys) {

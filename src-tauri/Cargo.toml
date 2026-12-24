@@ -19,6 +19,7 @@ envoy-mail.workspace = true
 envoy-digest.workspace = true
 envoy-assist.workspace = true
 envoy-whatsapp = { workspace = true, features = ["link"] }
+theme-kit.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-notification = "2"
