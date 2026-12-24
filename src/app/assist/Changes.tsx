@@ -53,12 +53,12 @@ function Erase({ entry, onClose }: { entry: ChangeEntry; onClose: () => void }) 
             cannot be taken back.
           </p>
           <div className="dialog-foot">
-            <button type="button" className="btn quiet" autoFocus onClick={close}>
+            <button type="button" className="btn ghost" autoFocus onClick={close}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn destructive"
+              className="btn danger"
               onClick={() => {
                 close();
                 void useAssist.getState().act(() => api.historyErase(entry.id, true));
@@ -121,10 +121,10 @@ export function ChangeRow({
         )}
         <button
           type="button"
-          className="icon-btn disclose"
+          className="btn ghost icon disclose"
           aria-expanded={open}
           aria-label={`Details of: ${entry.what}`}
-          data-tip="What it was before and after"
+          data-tooltip="What it was before and after"
           onClick={() => setOpen(!open)}
         >
           <ChevronDown size={16} />
@@ -133,11 +133,11 @@ export function ChangeRow({
       {open && (
         <div className="change-detail">
           {entry.erased ? (
-            <p className="muted note">The recorded text was erased for good.</p>
+            <p className="secondary note">The recorded text was erased for good.</p>
           ) : (
             <>
               <Values before={entry.before} after={entry.after} />
-              <button type="button" className="btn quiet danger" onClick={() => setErasing(true)}>
+              <button type="button" className="btn ghost danger" onClick={() => setErasing(true)}>
                 Erase for good
               </button>
             </>
@@ -202,7 +202,7 @@ export function ChangeList() {
       {chosen.length > 0 && (
         <div className="selection">
           <span>{chosen.length} selected</span>
-          <button type="button" className="btn quiet" onClick={() => setSelected([])}>
+          <button type="button" className="btn ghost" onClick={() => setSelected([])}>
             Clear
           </button>
           <button
@@ -246,7 +246,7 @@ export function ChangeList() {
         })}
       </ol>
       {entries.length >= limit && (
-        <button type="button" className="btn quiet more" onClick={() => setLimit(limit + PAGE)}>
+        <button type="button" className="btn ghost more" onClick={() => setLimit(limit + PAGE)}>
           Show older changes
         </button>
       )}

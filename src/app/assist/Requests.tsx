@@ -78,6 +78,7 @@ function Question({ request, act }: { request: RequestView; act: (c: () => Promi
         }}
       >
         <input
+          className="input"
           value={text}
           aria-label={`Answer to: ${question.text}`}
           placeholder={question.options.length > 0 ? "Or type something else" : "Type your answer"}
@@ -181,7 +182,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
             {allUndone ? ", all undone" : undone > 0 ? `, ${undone} undone` : ""}
           </button>
         ) : (
-          (state === "done" || state === "stopped") && <span className="muted">Nothing was changed</span>
+          (state === "done" || state === "stopped") && <span className="secondary">Nothing was changed</span>
         )}
         <span className="grow" />
         {changes > 0 && journal !== null && (
@@ -189,7 +190,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
             type="button"
             className="btn undo"
             aria-disabled={allUndone || busy || working}
-            data-tip={working ? "Stop it first, or wait until it finishes" : undefined}
+            data-tooltip={working ? "Stop it first, or wait until it finishes" : undefined}
             onClick={() =>
               !allUndone &&
               !busy &&
@@ -213,7 +214,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
         {!needsOwner(request) && (
           <button
             type="button"
-            className="btn quiet"
+            className="btn ghost"
             aria-expanded={adding}
             onClick={() => setAdding(!adding)}
           >
@@ -221,7 +222,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
           </button>
         )}
         {(running || needsOwner(request)) && (
-          <button type="button" className="btn quiet" disabled={stopping} onClick={() => void stop()}>
+          <button type="button" className="btn ghost" disabled={stopping} onClick={() => void stop()}>
             <Square size={13} />
             {stopping && working ? "Stopping" : "Stop"}
           </button>
@@ -241,6 +242,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
           }}
         >
           <input
+            className="input"
             autoFocus
             value={more}
             aria-label={`Add to the request: ${request.text}`}
@@ -296,7 +298,7 @@ export function Requests() {
         ))}
       </ol>
       {requests.length >= limit && (
-        <button type="button" className="btn quiet more" onClick={() => useAssist.getState().older()}>
+        <button type="button" className="btn ghost more" onClick={() => useAssist.getState().older()}>
           Show older requests
         </button>
       )}

@@ -84,6 +84,8 @@ written by strangers, gives collected text to a language model, and fetches web 
   builds) holds the port and the connection token, readable by any program of the same Windows user.
 - Stored locally also: `history.db` (the record of changes, with texts before and after) and `requests.db`
   (requests and their transcripts; stored text a tool read is not kept there, but answers are).
+- `%APPDATA%\envoy\appearance.toml` and the shared appearance presets hold colors and sizes only, nothing
+  personal. Settings can open their folders in Explorer.
 - Stored locally in `%LOCALAPPDATA%\Envoy\envoy.db`, unencrypted: sources, collected stories with up to
   4,000 characters of text, verdicts, briefs, settings including the interest profile.
 - Stored locally in `%LOCALAPPDATA%\Envoy\whatsapp.db`, unencrypted: the text of WhatsApp messages

@@ -4,6 +4,7 @@ import { api } from "../../core/api";
 import { say, useList } from "../../core/digest";
 import { daysUntil } from "../../core/digest-format";
 import type { Item, Lane, OppStatus, ViewFilter } from "../../core/digest-types";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { Facts, StoryTitle } from "./Story";
 
 const LANE_WORDS: Record<Lane, string> = {
@@ -42,12 +43,12 @@ export function FilterLine({ list }: { list: ReturnType<typeof useList> }) {
       <ListFilter size={15} aria-hidden="true" />
       <p>
         <b>Filtered:</b> {describe(filter, source)}
-        <span className="muted" role="status">
+        <span className="secondary" role="status">
           {filter.condition && loading ? " Checking stories" : ""}
           {!loading && result?.limited ? " Only the newest matching stories were checked." : ""}
         </span>
       </p>
-      <button className="btn quiet" onClick={clear}>
+      <button className="btn ghost" onClick={clear}>
         Clear filter
       </button>
       {!loading && result?.problem && (
@@ -92,6 +93,12 @@ export function NothingMatches({ clear }: { clear: () => void }) {
     </div>
   );
 }
+
+const DECISIONS: { value: OppStatus; label: string }[] = [
+  { value: "interested", label: "Interested" },
+  { value: "applied", label: "Applied" },
+  { value: "dismissed", label: "Not for me" },
+];
 
 type Tab = "open" | "interested" | "applied" | "passed";
 const TABS: [Tab, string][] = [
@@ -142,22 +149,25 @@ export function Opportunities() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>Opportunities</h2>
-              <p className="muted">
+              <p className="secondary">
                 Contests, hackathons, grants and calls that Envoy judged worth your time.
               </p>
             </div>
           </header>
-          <div className="tabs" role="tablist" aria-label="Which opportunities">
-            {TABS.map(([name, label]) => (
-              <button key={name} role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>
-                {label}
-                {items && <span className="count">{count(name)}</span>}
-              </button>
-            ))}
+          <div>
+            <ToggleBar
+              aria-label="Which opportunities"
+              value={tab}
+              onChange={setTab}
+              options={TABS.map(([value, label]) => ({
+                value,
+                label: items ? `${label} ${count(value)}` : label,
+              }))}
+            />
           </div>
           <FilterLine list={list} />
           {list.failed ? (
@@ -185,23 +195,12 @@ export function Opportunities() {
                 <li key={item.id} className="entry">
                   <div className="entry-head">
                     <StoryTitle title={item.title} url={item.url} />
-                    <div className="choice" role="group" aria-label="Your decision">
-                      {(
-                        [
-                          ["interested", "Interested"],
-                          ["applied", "Applied"],
-                          ["dismissed", "Not for me"],
-                        ] as [OppStatus, string][]
-                      ).map(([status, label]) => (
-                        <button
-                          key={status}
-                          aria-pressed={item.oppStatus === status}
-                          onClick={() => void set(item, status)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <ToggleBar
+                      aria-label="Your decision"
+                      value={item.oppStatus ?? undefined}
+                      options={DECISIONS}
+                      onChange={(status) => void set(item, status)}
+                    />
                   </div>
                   {item.summary && <p className="blurb">{item.summary}</p>}
                   {item.why && (
@@ -212,7 +211,7 @@ export function Opportunities() {
                   )}
                   {item.opportunity && <Facts opportunity={item.opportunity} />}
                   <div className="entry-foot">
-                    <span className="tag">
+                    <span className="badge tag">
                       <span>{item.sourceName}</span>
                     </span>
                   </div>

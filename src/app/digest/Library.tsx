@@ -4,18 +4,20 @@ import { api } from "../../core/api";
 import { say, useDigest, useList } from "../../core/digest";
 import type { Lane, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
+import { Select } from "../../theme-kit/ui/Combobox";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { Marks, StoryTitle } from "./Story";
 
 const PAGE = 40;
 type Show = "relevant" | "knowledge" | "opportunity" | "mail" | "saved" | "all";
-const SHOWS: [Show, string][] = [
-  ["relevant", "Relevant"],
-  ["knowledge", "Knowledge"],
-  ["opportunity", "Opportunities"],
-  ["mail", "Mail"],
-  ["saved", "Saved"],
-  ["all", "Everything"],
+const SHOWS: { value: Show; label: string }[] = [
+  { value: "relevant", label: "Relevant" },
+  { value: "knowledge", label: "Knowledge" },
+  { value: "opportunity", label: "Opportunities" },
+  { value: "mail", label: "Mail" },
+  { value: "saved", label: "Saved" },
+  { value: "all", label: "Everything" },
 ];
 const LANES: Record<Lane, string> = {
   knowledge: "Knowledge",
@@ -54,11 +56,11 @@ export function Library() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>Library</h2>
-              <p className="muted">Everything Envoy collected, with what it made of each story.</p>
+              <p className="secondary">Everything Envoy collected, with what it made of each story.</p>
             </div>
           </header>
           <div className="filters">
@@ -72,6 +74,7 @@ export function Library() {
             >
               <Search size={16} />
               <input
+                className="input"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Search stories"
@@ -80,7 +83,7 @@ export function Library() {
               {text && (
                 <button
                   type="button"
-                  className="icon-btn clear"
+                  className="btn ghost icon small clear"
                   aria-label="Clear search"
                   onClick={() => {
                     setText("");
@@ -91,24 +94,18 @@ export function Library() {
                 </button>
               )}
             </form>
-            <label className="select">
-              <span className="sr-only">Source</span>
-              <select value={sourceId} onChange={(e) => setSourceId(Number(e.target.value))}>
-                <option value={0}>All sources</option>
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              aria-label="Source"
+              value={String(sourceId)}
+              onChange={(id) => setSourceId(Number(id))}
+              options={[
+                { value: "0", label: "All sources" },
+                ...sources.map((s) => ({ value: String(s.id), label: s.name })),
+              ]}
+            />
           </div>
-          <div className="tabs" role="tablist" aria-label="Which stories">
-            {SHOWS.map(([name, label]) => (
-              <button key={name} role="tab" aria-selected={show === name} onClick={() => setShow(name)}>
-                {label}
-              </button>
-            ))}
+          <div>
+            <ToggleBar aria-label="Which stories" value={show} options={SHOWS} onChange={setShow} />
           </div>
 
           <FilterLine list={list} />
@@ -140,7 +137,7 @@ export function Library() {
                       <StoryTitle title={item.title || "(no title)"} url={item.url} />
                       <p className="blurb">{item.summary || item.excerpt}</p>
                       <div className="entry-foot">
-                        <span className="tag">
+                        <span className="badge tag">
                           <span>{item.sourceName}</span>
                         </span>
                         {item.lane ? (
@@ -148,15 +145,17 @@ export function Library() {
                             {LANES[item.lane]}
                           </span>
                         ) : (
-                          <span className="muted">Not judged yet</span>
+                          <span className="secondary">Not judged yet</span>
                         )}
                         {item.score !== null && item.lane !== "none" && (
-                          <span className="muted" data-tip={item.why || undefined}>
+                          <span className="secondary" data-tooltip={item.why || undefined}>
                             Score {item.score}
                           </span>
                         )}
-                        {item.lane === "none" && item.why && <span className="muted reason">{item.why}</span>}
-                        <span className="muted when">{shortDate(item.publishedMs ?? item.foundMs)}</span>
+                        {item.lane === "none" && item.why && (
+                          <span className="secondary reason">{item.why}</span>
+                        )}
+                        <span className="secondary when">{shortDate(item.publishedMs ?? item.foundMs)}</span>
                       </div>
                     </div>
                     <Marks item={item} />
@@ -165,7 +164,7 @@ export function Library() {
               </ol>
               {list.result?.more && (
                 <button
-                  className="btn quiet more"
+                  className="btn ghost more"
                   disabled={list.loading}
                   onClick={() => setPages(pages + 1)}
                 >

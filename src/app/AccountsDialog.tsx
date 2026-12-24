@@ -69,7 +69,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
   return (
     <dialog
       ref={ref}
-      className="dialog glass"
+      className="dialog"
       aria-labelledby="accounts-title"
       onClose={() => {
         if (s.signingIn) void s.cancelConnect();
@@ -80,7 +80,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
     >
       <div className="dialog-head">
         <h2 id="accounts-title">Accounts</h2>
-        <button className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
+        <button className="btn ghost icon" aria-label="Close" onClick={() => ref.current?.close()}>
           <X size={17} />
         </button>
       </div>
@@ -119,6 +119,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
             <label className="field">
               Paste the downloaded JSON, or the client ID
               <textarea
+                className="input client-json"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 spellCheck={false}
@@ -130,6 +131,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
               <label className="field">
                 Client secret
                 <input
+                  className="input"
                   type="password"
                   value={secret}
                   onChange={(e) => setSecret(e.target.value)}
@@ -142,7 +144,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
                 Save
               </button>
               {editing && (
-                <button type="button" className="btn quiet" onClick={() => setEditing(false)}>
+                <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
                   Cancel
                 </button>
               )}
@@ -150,10 +152,8 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           </form>
         ) : (
           <div className="form-row">
-            <p style={{ flex: 1, color: "var(--muted)", fontSize: 12.5 }}>
-              Your OAuth client is stored in Windows Credential Manager.
-            </p>
-            <button className="btn quiet" onClick={() => setEditing(true)}>
+            <p className="grow secondary">Your OAuth client is stored in Windows Credential Manager.</p>
+            <button className="btn ghost" onClick={() => setEditing(true)}>
               Replace
             </button>
           </div>
@@ -178,7 +178,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
               )}
               {removing === a.id ? (
                 <>
-                  <button className="btn quiet" onClick={() => setRemoving(null)}>
+                  <button className="btn ghost" onClick={() => setRemoving(null)}>
                     Keep
                   </button>
                   <button className="btn danger" onClick={() => void remove(a.id)}>
@@ -186,7 +186,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
                   </button>
                 </>
               ) : (
-                <button className="btn quiet danger" disabled={s.signingIn} onClick={() => setRemoving(a.id)}>
+                <button className="btn ghost danger" disabled={s.signingIn} onClick={() => setRemoving(a.id)}>
                   Remove
                 </button>
               )}
@@ -197,7 +197,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="waiting" role="status">
             <span className="spinner" />
             <p>Finish signing in with Google in your browser.</p>
-            <button className="btn quiet" onClick={() => void s.cancelConnect()}>
+            <button className="btn ghost" onClick={() => void s.cancelConnect()}>
               Cancel
             </button>
           </div>
@@ -207,7 +207,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
               <Plus size={16} />
               Add account
             </button>
-            {!s.clientReady && <p style={{ fontSize: 12.5 }}>Set up Google access first.</p>}
+            {!s.clientReady && <p className="secondary">Set up Google access first.</p>}
           </div>
         )}
         {error && (

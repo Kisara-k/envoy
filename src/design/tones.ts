@@ -1,11 +1,11 @@
 import type { Account } from "../core/types";
 
-// One colour per account, in the order the accounts were added.
-const TONES = ["#5fd3a8", "#6cb6ff", "#f0b35b", "#f08fb0", "#b79cff", "#7fd7e6", "#d6c36a", "#f29a76"];
+// One colour per account, in the order the accounts were added (--app-tone-1 to 8 in tokens.css).
+const TONES = 8;
 
 export function toneOf(accounts: Account[], id: string): string {
   const index = accounts.findIndex((a) => a.id === id);
-  return TONES[(index < 0 ? 0 : index) % TONES.length];
+  return `var(--app-tone-${(Math.max(index, 0) % TONES) + 1})`;
 }
 
 /** The part of the address before the @, which is how accounts are told apart in a list. */

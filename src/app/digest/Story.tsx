@@ -10,7 +10,7 @@ export const open = (url: string | null) => url && void api.openLink(url);
 
 export function StoryTitle({ title, url }: { title: string; url: string | null }) {
   return url ? (
-    <button className="story-title" onClick={() => open(url)} data-tip="Open the source in your browser">
+    <button className="story-title" onClick={() => open(url)} data-tooltip="Open the source in your browser">
       {title}
     </button>
   ) : (
@@ -24,10 +24,10 @@ export function Marks({ item }: { item: Item }) {
   useDigest((s) => s.version);
   const button = (name: "saved" | "more" | "less" | "dismissed", label: string, Icon: typeof Bookmark) => (
     <button
-      className="icon-btn"
+      className="btn ghost icon"
       aria-label={label}
       aria-pressed={item.mark === name}
-      data-tip={label}
+      data-tooltip={label}
       onClick={() => void mark(item, name)}
     >
       <Icon size={16} />
@@ -37,9 +37,9 @@ export function Marks({ item }: { item: Item }) {
     <div className="marks">
       {item.discussion && (
         <button
-          className="icon-btn"
+          className="btn ghost icon"
           aria-label="Open the discussion"
-          data-tip="Open the discussion"
+          data-tooltip="Open the discussion"
           onClick={() => open(item.discussion)}
         >
           <MessagesSquare size={16} />
@@ -54,21 +54,21 @@ export function Marks({ item }: { item: Item }) {
 }
 
 export function Deadline({ opportunity }: { opportunity: Opportunity }) {
-  if (!opportunity.deadline) return <span className="muted">Not stated</span>;
+  if (!opportunity.deadline) return <span className="secondary">Not stated</span>;
   const days = daysUntil(opportunity.deadline);
   return (
     <span className="deadline" data-soon={days >= 0 && days <= 7} data-passed={days < 0}>
       <b>{shortDay(opportunity.deadline)}</b>
       <span>{deadlineText(opportunity.deadline)}</span>
       {opportunity.checked ? (
-        <span className="basis ok" data-tip="Envoy found this date on the opportunity's own page">
+        <span className="basis ok" data-tooltip="Envoy found this date on the opportunity's own page">
           <CircleCheck size={13} />
           Read on its page
         </span>
       ) : (
         <span
           className="basis"
-          data-tip="Taken from a listing or summary. Check the page before relying on it"
+          data-tooltip="Taken from a listing or summary. Check the page before relying on it"
         >
           <CircleHelp size={13} />
           Not confirmed

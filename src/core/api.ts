@@ -1,7 +1,8 @@
 // The only file that talks to the shell. Mirrors src-tauri/src/commands.rs, digest_commands.rs,
-// assist_commands.rs, whatsapp_commands.rs and `take_open` and `set_unsaved` in lib.rs; change them together.
+// assist_commands.rs, whatsapp_commands.rs, theme.rs and `take_open` and `set_unsaved` in lib.rs; change them together.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { tauriBackend, type Backend } from "../theme-kit/appearance";
 import type { Changed, RunStatus } from "./digest-types";
 import type { Api } from "./types";
 
@@ -99,3 +100,9 @@ export const api = new Proxy({} as Api, {
     (...args: unknown[]) =>
       backend.then((b) => (b[name] as (...a: unknown[]) => unknown)(...args)),
 });
+
+/** The operations on the appearance, for core/appearance.ts. */
+const sampleTheme = inTauri || !import.meta.env.DEV ? null : import("./sample-theme");
+export const themeBackend: Backend = sampleTheme
+  ? { call: (op, args) => sampleTheme.then((sample) => sample.call(op, args)) }
+  : tauriBackend(invoke, listen);

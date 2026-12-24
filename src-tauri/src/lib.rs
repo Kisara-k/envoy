@@ -5,6 +5,7 @@ mod assist_commands;
 mod commands;
 mod digest_commands;
 mod lifecycle;
+mod theme;
 mod whatsapp_commands;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -116,8 +117,12 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     let windows = &app.config().app.windows;
     let config = windows.iter().find(|w| w.label == MAIN).ok_or(tauri::Error::WindowNotFound)?;
     app.state::<Unsaved>().0.store(false, Ordering::Relaxed);
-    WebviewWindowBuilder::from_config(app, config)?.build()?;
-    Ok(())
+    // Shown once its colours are set, so that nothing flashes in the wrong mode.
+    let builder = WebviewWindowBuilder::from_config(app, config)?.visible(false);
+    let window = theme::prepare(app, builder).build()?;
+    theme::dress(&window);
+    window.show()?;
+    window.set_focus()
 }
 
 /// Brings the window forward, creating it when there is none. Creating a window in an event handler
@@ -234,6 +239,7 @@ pub fn run() {
             }
             let (app_name, secret_service) = envoy_digest::names(DEV);
             let data_dir = paths::data_dir(app_name);
+            theme::start(app.handle())?;
             let secrets = Arc::new(KeyringStore::new(secret_service));
             let mail = Arc::new(MailService::open(Config {
                 data_dir: data_dir.clone(),
@@ -414,6 +420,7 @@ pub fn run() {
             assist_commands::history_erase,
             take_open,
             set_unsaved,
+            theme::theme,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Envoy")

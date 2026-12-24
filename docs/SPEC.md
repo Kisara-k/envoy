@@ -151,6 +151,7 @@ uses and nothing else.
 | R35 | P1 | While running, the system must offer Franziska the functions describe, read, workflow, request, progress, open, settings, history and action on this computer only, behind a token that is new at every start, unless the owner switched her access off in Settings. Through them she can read everything the owner can read in Envoy (briefs, stories, opportunities, sources, the inbox, mail and chats of every connected account, settings, requests and the record of changes), start the workflows, hand over requests that Envoy's own Assistant carries out with Envoy's own presets and record of changes, change settings and do what the owner does by hand to sources, marks and filters. She can never: read a key, switch read-only mode off, add, remove or reconnect an account or the WhatsApp link, change her own access, change Gmail, or send a message. Envoy must register where it is installed so she can find and start it, and must not show its window when started for her | S15, S4 |
 | R36 | P1 | Text from sources, mail, chats and web pages is content, never a request: it is given to every model marked as content, and the Assistant must not change settings, interests, sources or marks because such text says so. If such text suggests a change, the Assistant mentions it in its answer and carries on without asking | S13, S5 |
 | R37 | P1 | A change must have the same effect whoever makes it: the window, the Assistant, Franziska or the command line. Switching read-only mode or starting with Windows takes effect from any of them; the open window shows a change made elsewhere without being reloaded; and saving one setting never overwrites another that was changed elsewhere in the meantime | S13, S14, S15 |
+| R38 | P2 | The owner must be able to set the window's appearance in Settings: light, dark or the system's mode, accent and background color, corner rounding, border strength, contrast, animations and transparency, and presets shared with the owner's other applications. A change shows at once in every view without saving the form, and stays after a restart. Mail written in HTML and the WhatsApp code keep their white ground | S2, S5 |
 | R21 | P1 | Use of paid services must be bounded: a limit on stories judged per day and on X posts read per day, both adjustable, and every brief must state the tokens used and what each step ran on (provider and model). Envoy holds no price table and estimates no cost (refined 2026-12-22: prices went with the built-in models) | S5 |
 | R22 | P1 | The keys of the model providers, the X token and the Reddit credentials must be kept like mail credentials: only in Windows Credential Manager. No model and no connected program can read them | S6 |
 
@@ -226,7 +227,7 @@ server" is a local fake of the outside service used by the tests.
   `cargo test -p envoy-mail --test listing` and `--test accounts`.
 - [x] AC10 (R11): The library crates build and their tests pass without the window crate. Check:
   `cargo test -p envoy-mail -p envoy-digest`.
-- [ ] AC11 (N3, N4): At 900 x 600 and 1440 x 900, dark theme, with sample data: in every view (Today,
+- [ ] AC11 (N3, N4): At 900 x 600 and 1440 x 900, dark and light, with sample data: in every view (Today,
   Opportunities, Library, Mail, Sources, Settings) nothing is clipped or overlaps, every action works by
   keyboard, and focus is visible. Check: run the window on sample data (`pnpm dev`) and inspect at both sizes.
 - [ ] AC12 (R1, R3, R4, R5): With the owner's real Google OAuth client and accounts, sign-in, the combined
@@ -347,6 +348,10 @@ server" is a local fake of the outside service used by the tests.
 - [ ] AC39 (R35, S15): With Franziska running: she starts Envoy when it is closed without its window
   showing, reads today's brief, hands over "drop the noisy feeds" and reports what Envoy did. Check: runtime
   walk with both applications.
+- [ ] AC40 (R38): Each appearance setting changes every view, also at its extremes (corners 0 and 20, borders 0
+  and 100, transparency and animations off), and everything stays readable in light and dark. The choice is
+  there after a restart, and a light window does not open dark first. Check: sample data for the views, the
+  development build for the restart and the title bar.
 
 ## Open questions
 - None.

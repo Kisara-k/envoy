@@ -29,7 +29,7 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
   };
 
   return (
-    <section className="pane glass list" aria-label="Conversations">
+    <section className="pane card list" aria-label="Conversations">
       <header className="list-head">
         <h2>{titleOf(s.view, labelName)}</h2>
         <p>{account ? account.email : "All accounts"}</p>
@@ -120,7 +120,7 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
   const act = useMail((s) => s.act);
 
   return (
-    <li className={t.unread ? "row unread" : "row"} aria-current={current}>
+    <li className={t.unread ? "thread unread" : "thread"} aria-current={current}>
       <button className="row-main" onClick={() => void open(t)}>
         <span className="unread-dot" />
         <span className="row-lines">
@@ -136,7 +136,7 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
               {t.snippet}
             </span>
             {allAccounts && (
-              <span className="tag">
+              <span className="badge tag">
                 <span
                   className="dot"
                   style={{ "--tone": toneOf(accounts, t.accountId) } as React.CSSProperties}
@@ -151,27 +151,27 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
       {!readOnly && (
         <div className="row-actions">
           <button
-            className="icon-btn"
+            className="btn ghost icon"
             aria-pressed={t.starred}
             aria-label={t.starred ? "Remove star" : "Star"}
-            data-tip={t.starred ? "Remove star" : "Star"}
+            data-tooltip={t.starred ? "Remove star" : "Star"}
             onClick={() => void act(t, t.starred ? "unstar" : "star")}
           >
             <Star size={16} />
           </button>
           <button
-            className="icon-btn"
+            className="btn ghost icon"
             aria-label={t.unread ? "Mark as read" : "Mark as unread"}
-            data-tip={t.unread ? "Mark as read" : "Mark as unread"}
+            data-tooltip={t.unread ? "Mark as read" : "Mark as unread"}
             onClick={() => void act(t, t.unread ? "mark_read" : "mark_unread")}
           >
             {t.unread ? <MailOpen size={16} /> : <Mail size={16} />}
           </button>
           {inInbox && (
             <button
-              className="icon-btn"
+              className="btn ghost icon"
               aria-label="Archive"
-              data-tip="Archive"
+              data-tooltip="Archive"
               onClick={() => void act(t, "archive")}
             >
               <Archive size={16} />
@@ -179,9 +179,9 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
           )}
           {!inBin && (
             <button
-              className="icon-btn"
+              className="btn ghost icon"
               aria-label="Move to bin"
-              data-tip="Move to bin"
+              data-tooltip="Move to bin"
               onClick={() => void act(t, "trash")}
             >
               <Trash2 size={16} />

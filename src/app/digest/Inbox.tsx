@@ -15,10 +15,15 @@ import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
 import { useUnsaved } from "../../core/unsaved";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { open } from "./Story";
 
 type Show = "important" | "all";
+const SHOWS: { value: Show; label: string }[] = [
+  { value: "important", label: "Important" },
+  { value: "all", label: "Everything" },
+];
 
 /** The pairing code, drawn from rows of 1 and 0 with the quiet border scanners expect. */
 function Code({ rows }: { rows: string[] }) {
@@ -64,7 +69,7 @@ function LinkCard({ link, onChange }: { link: LinkStatus; onChange: (next: LinkS
             <li>Go to Settings, then Linked devices.</li>
             <li>Choose Link a device and point the phone at this code.</li>
           </ol>
-          <p className="muted">
+          <p className="secondary">
             The code changes every few seconds. This card closes once the phone has linked.
           </p>
         </div>
@@ -75,7 +80,7 @@ function LinkCard({ link, onChange }: { link: LinkStatus; onChange: (next: LinkS
     <section className="link-card text">
       <div>
         <h3>Link your WhatsApp account</h3>
-        <p className="muted">
+        <p className="secondary">
           Envoy joins your account as a linked device, like WhatsApp Web, and keeps the text of messages that
           arrive from then on. It does not show you as online, send read receipts, or load older messages.
         </p>
@@ -133,18 +138,19 @@ function Reading({
     <ul className="source-list reading">
       {mail.map((s) => (
         <li key={s.id} className="source" data-off={!s.enabled}>
-          <button
-            className="switch"
+          <input
+            type="checkbox"
             role="switch"
-            aria-checked={s.enabled}
+            className="switch"
+            checked={s.enabled}
             aria-label={`Let Envoy judge mail from ${s.name}`}
-            onClick={() => change({ ...s, enabled: !s.enabled })}
+            onChange={(e) => change({ ...s, enabled: e.target.checked })}
           />
           <div className="source-name">
             <b>{s.name}</b>
-            <span className={s.enabled && s.lastError ? "error" : "muted"}>{state(s)}</span>
+            <span className={s.enabled && s.lastError ? "error" : "secondary"}>{state(s)}</span>
           </div>
-          <span className="tag">
+          <span className="badge tag">
             <span>Gmail</span>
           </span>
         </li>
@@ -153,31 +159,32 @@ function Reading({
         <li className="source" data-off="true">
           <div className="source-name">
             <b>No Gmail account connected</b>
-            <span className="muted">Connect one to have its mail judged here</span>
+            <span className="secondary">Connect one to have its mail judged here</span>
           </div>
-          <button className="btn quiet" onClick={() => show("mail")}>
+          <button className="btn ghost" onClick={() => show("mail")}>
             Connect under Mail
           </button>
         </li>
       )}
       {chat && link?.linked ? (
         <li className="source" data-off={!chat.enabled}>
-          <button
-            className="switch"
+          <input
+            type="checkbox"
             role="switch"
-            aria-checked={chat.enabled}
+            className="switch"
+            checked={chat.enabled}
             aria-label="Let Envoy judge WhatsApp chats"
-            onClick={() => change({ ...chat, enabled: !chat.enabled })}
+            onChange={(e) => change({ ...chat, enabled: e.target.checked })}
           />
           <div className="source-name">
             <b>WhatsApp</b>
-            <span className={link.state === "connected" ? "muted" : "error"}>
+            <span className={link.state === "connected" ? "secondary" : "error"}>
               {link.state === "connected" ? state(chat) : "Reconnecting to WhatsApp"}
             </span>
           </div>
           <label
             className="check inline"
-            data-tip="Also judge group chats. Off removes what was read from them"
+            data-tooltip="Also judge group chats. Off removes what was read from them"
           >
             <input
               type="checkbox"
@@ -188,8 +195,8 @@ function Reading({
             <span>Groups</span>
           </label>
           <button
-            className="btn quiet"
-            data-tip="Remove this device from your account and delete every stored message"
+            className="btn ghost"
+            data-tooltip="Remove this device from your account and delete every stored message"
             onClick={onUnlink}
           >
             Unlink
@@ -201,9 +208,9 @@ function Reading({
           <li className="source" data-off="true">
             <div className="source-name">
               <b>WhatsApp</b>
-              <span className="muted">Not linked</span>
+              <span className="secondary">Not linked</span>
             </div>
-            <button className="btn quiet" onClick={onLink}>
+            <button className="btn ghost" onClick={onLink}>
               Link WhatsApp
             </button>
           </li>
@@ -264,7 +271,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
         </ol>
       )}
       {readOnly ? (
-        <p className="muted fine">
+        <p className="secondary fine">
           Read-only mode is on, so you cannot reply from Envoy. Turn it off in Settings to reply.
         </p>
       ) : (
@@ -277,6 +284,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
             }}
           >
             <textarea
+              className="input"
               value={text}
               rows={1}
               disabled={!connected}
@@ -295,7 +303,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
               {sending ? "Sending" : "Send"}
             </button>
           </form>
-          <p className="muted fine">
+          <p className="secondary fine">
             Sent from your WhatsApp account exactly as typed. Envoy never sends on its own.
           </p>
         </>
@@ -325,30 +333,30 @@ function Row({
         <button className="msg-main" aria-expanded={isOpen} onClick={toggle}>
           <span className="msg-title">
             <b>{item.title || "(no subject)"}</b>
-            <span className="muted when">{ago(item.publishedMs ?? item.foundMs)}</span>
+            <span className="secondary when">{ago(item.publishedMs ?? item.foundMs)}</span>
           </span>
           <span className="blurb">{item.summary || item.excerpt}</span>
           <span className="entry-foot">
-            <span className="tag">
+            <span className="badge tag">
               <span>{who}</span>
             </span>
             {item.lane === null ? (
-              <span className="muted">Not judged yet</span>
+              <span className="secondary">Not judged yet</span>
             ) : item.important ? (
               <span className="lane" data-lane="mail">
                 Important
               </span>
             ) : (
-              <span className="muted">Not important</span>
+              <span className="secondary">Not important</span>
             )}
-            {item.why && <span className="muted reason">{item.why}</span>}
+            {item.why && <span className="secondary reason">{item.why}</span>}
           </span>
         </button>
         <button
-          className="icon-btn flag"
+          className="btn ghost icon flag"
           aria-pressed={item.important}
           aria-label={item.important ? `Mark ${item.title} not important` : `Mark ${item.title} important`}
-          data-tip={item.important ? "Mark not important" : "Mark important"}
+          data-tooltip={item.important ? "Mark not important" : "Mark important"}
           onClick={() => setImportant(!item.important)}
         >
           <Flag size={15} />
@@ -358,7 +366,7 @@ function Row({
       {isOpen && (
         <div className="msg-body">
           {item.importantSet !== null && (
-            <p className="muted fine">
+            <p className="secondary fine">
               You marked this {item.importantSet ? "important" : "not important"}. Envoy uses that as an
               example.{" "}
               <button className="link" onClick={() => setImportant(null)}>
@@ -370,10 +378,10 @@ function Row({
             <Chat chat={item.chat} connected={connected} />
           ) : (
             <>
-              <p className="from muted">{item.author}</p>
+              <p className="from secondary">{item.author}</p>
               <p className="excerpt">{item.excerpt}</p>
               <div className="msg-actions">
-                <button className="btn quiet" onClick={() => open(item.url)}>
+                <button className="btn ghost" onClick={() => open(item.url)}>
                   <ExternalLink size={15} />
                   Open in Gmail
                 </button>
@@ -443,18 +451,18 @@ export function Inbox() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>Inbox</h2>
-              <p className="muted">
+              <p className="secondary">
                 Mail and WhatsApp chats, each with Envoy's verdict on whether it needs you. Flag a row to
                 overrule it.
               </p>
             </div>
             <div className="head-actions">
               <button
-                className="btn quiet"
+                className="btn ghost"
                 disabled={running || on === 0}
                 onClick={() => void start("collect")}
               >
@@ -476,13 +484,8 @@ export function Inbox() {
             {pairing && link && <LinkCard link={link} onChange={setLink} />}
           </section>
 
-          <div className="tabs" role="tablist" aria-label="Which messages">
-            <button role="tab" aria-selected={show === "important"} onClick={() => setShow("important")}>
-              Important
-            </button>
-            <button role="tab" aria-selected={show === "all"} onClick={() => setShow("all")}>
-              Everything
-            </button>
+          <div>
+            <ToggleBar aria-label="Which messages" value={show} options={SHOWS} onChange={setShow} />
           </div>
 
           <FilterLine list={list} />

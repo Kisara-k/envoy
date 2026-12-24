@@ -1,7 +1,6 @@
 // The instruction box, in every view, with what the requests need from the owner beside it.
 import { ArrowUp, CircleHelp, Sparkles } from "lucide-react";
 import { needsOwner, useAssist } from "../../core/assist";
-import "../../design/assist.css";
 
 export function AskBar() {
   const draft = useAssist((s) => s.draft);
@@ -14,7 +13,7 @@ export function AskBar() {
   return (
     <div className="ask-row">
       <form
-        className="ask glass"
+        className="ask card"
         onSubmit={(e) => {
           e.preventDefault();
           void useAssist.getState().send();
@@ -53,9 +52,9 @@ export function AskBar() {
         )}
         <button
           type="submit"
-          className="icon-btn send"
+          className="btn ghost icon send"
           aria-label="Send"
-          data-tip="Send (Enter)"
+          data-tooltip="Send (Enter)"
           disabled={!draft.trim() || sending}
         >
           <ArrowUp size={17} />

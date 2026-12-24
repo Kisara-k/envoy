@@ -1,23 +1,22 @@
 // The Assistant's page: its requests, the record of changes and what the profile has been.
 import { useEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
 import { api } from "../../core/api";
 import { useAssist, type AssistTab } from "../../core/assist";
 import { useDigest } from "../../core/digest";
 import type { Keep } from "../../core/assist-types";
+import { toast } from "../../theme-kit/ui/toast";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { openModels } from "../digest/Models";
 import { ChangeList, ProfileHistory } from "./Changes";
 import { Modal } from "./Modal";
 import { Requests } from "./Requests";
 import { Values } from "./Values";
 
-const TABS: [AssistTab, string][] = [
-  ["requests", "Requests"],
-  ["changes", "Changes"],
-  ["profile", "Profile history"],
+const TABS: { value: AssistTab; label: string }[] = [
+  { value: "requests", label: "Requests" },
+  { value: "changes", label: "Changes" },
+  { value: "profile", label: "Profile history" },
 ];
-
-const REPORT_FOR = 7000;
 
 /** What the Assistant's task says is missing, such as a model. */
 function useModelProblem() {
@@ -38,39 +37,14 @@ function useModelProblem() {
   return problem;
 }
 
-/** What an undo did. It goes away by itself unless there is something to read. */
-function ReportNotice() {
+/** Says what an undo did. It stays until dismissed when something could not be undone. */
+function useReport() {
   const report = useAssist((s) => s.report);
   useEffect(() => {
-    if (!report || report.lines.length > 0) return;
-    const timer = window.setTimeout(() => useAssist.setState({ report: null }), REPORT_FOR);
-    return () => window.clearTimeout(timer);
+    if (!report) return;
+    toast([report.title, ...report.lines].join("\n"), report.lines.length > 0 ? "error" : "success");
+    useAssist.setState({ report: null });
   }, [report]);
-  return (
-    <div role="status">
-      {report && (
-        <div className="notice glass report">
-          <Check className="icon" size={17} />
-          <div>
-            <p>{report.title}</p>
-            {report.lines.map((line) => (
-              <p key={line} className="muted">
-                {line}
-              </p>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Dismiss"
-            onClick={() => useAssist.setState({ report: null })}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-    </div>
-  );
 }
 
 function ConflictDialog() {
@@ -100,7 +74,7 @@ function ConflictDialog() {
           </p>
           <Values before={conflict.current} after={conflict.wanted} names={["Now", "After undo"]} />
           <div className="dialog-foot">
-            <button type="button" className="btn quiet dialog-later" onClick={close}>
+            <button type="button" className="btn ghost dialog-later" onClick={close}>
               Decide later
             </button>
             <button type="button" className="btn" autoFocus onClick={() => choose("current", close)}>
@@ -119,28 +93,23 @@ function ConflictDialog() {
 export function AssistPage() {
   const tab = useAssist((s) => s.tab);
   const problem = useModelProblem();
+  useReport();
 
   return (
     <div className="page">
       <div className="page-grid narrow">
-        <main className="pane glass brief assist">
+        <main className="pane card brief assist">
           <header className="page-head">
             <div>
               <h2>Assistant</h2>
-              <p className="muted">Every change can be undone.</p>
+              <p className="secondary">Every change can be undone.</p>
             </div>
-            <div className="choice" role="group" aria-label="Show">
-              {TABS.map(([name, label]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={tab === name}
-                  onClick={() => useAssist.setState({ tab: name })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ToggleBar
+              aria-label="Show"
+              value={tab}
+              options={TABS}
+              onChange={(next) => useAssist.setState({ tab: next })}
+            />
           </header>
           {problem && (
             <p className="model-problem">
@@ -160,7 +129,6 @@ export function AssistPage() {
           {tab === "requests" ? <Requests /> : tab === "changes" ? <ChangeList /> : <ProfileHistory />}
         </main>
       </div>
-      <ReportNotice />
       <ConflictDialog />
     </div>
   );

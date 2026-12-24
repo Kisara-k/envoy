@@ -12,6 +12,7 @@ import {
 } from "../../core/digest-types";
 import { messageOf } from "../../core/types";
 import { useUnsaved } from "../../core/unsaved";
+import { Select } from "../../theme-kit/ui/Combobox";
 import { LoadError } from "./Opportunities";
 
 const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
@@ -45,22 +46,10 @@ const blank = (kind: SourceKind): Source => ({
   itemCount: 0,
 });
 
-function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      className="switch"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-    />
-  );
-}
-
 function Noise({ noise }: { noise: SourceNoise }) {
   const noisy = noise.share >= NOISY_SHARE;
   return (
-    <span className={noisy ? "noise" : "muted"}>
+    <span className={noisy ? "noise" : "secondary"}>
       {noisy ? "Noisy: " : ""}
       {Math.round(noise.share * 100)}% not worth showing ({noise.notWorth} of {noise.judged} judged in four
       weeks)
@@ -88,43 +77,40 @@ function Row({
         : "Not read yet";
   return (
     <li className="source" data-off={!source.enabled}>
-      <Switch
-        on={source.enabled}
-        label={`Collect from ${source.name}`}
-        onChange={(enabled) => change({ ...source, enabled })}
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={source.enabled}
+        aria-label={`Collect from ${source.name}`}
+        onChange={(e) => change({ ...source, enabled: e.target.checked })}
       />
       <div className="source-name">
         <b>{source.name}</b>
-        <span className={source.enabled && source.lastError ? "error" : "muted"}>
+        <span className={source.enabled && source.lastError ? "error" : "secondary"}>
           {source.enabled && source.lastError && <CircleAlert className="icon" size={13} />}
           {state}
         </span>
         {noise && <Noise noise={noise} />}
       </div>
-      <span className="tag">
+      <span className="badge tag">
         <span>{KINDS[source.kind].name}</span>
       </span>
-      <label className="select small">
-        <span className="sr-only">How often</span>
-        <select
-          value={source.everyMin}
-          onChange={(e) => change({ ...source, everyMin: Number(e.target.value) })}
-        >
-          {[...new Set([...EVERY, source.everyMin])]
-            .sort((a, b) => a - b)
-            .map((m) => (
-              <option key={m} value={m}>
-                {every(m)}
-              </option>
-            ))}
-        </select>
-      </label>
-      <span className="muted stories-count">{source.itemCount} stories</span>
+      <Select
+        className="how-often"
+        aria-label={`How often to read ${source.name}`}
+        value={String(source.everyMin)}
+        onChange={(minutes) => change({ ...source, everyMin: Number(minutes) })}
+        options={[...new Set([...EVERY, source.everyMin])]
+          .sort((a, b) => a - b)
+          .map((m) => ({ value: String(m), label: every(m) }))}
+      />
+      <span className="secondary stories-count">{source.itemCount} stories</span>
       {remove ? (
         <button
-          className="icon-btn"
+          className="btn ghost icon"
           aria-label={`Remove ${source.name}`}
-          data-tip="Remove this source and its stories"
+          data-tooltip="Remove this source and its stories"
           onClick={remove}
         >
           <Trash2 size={15} />
@@ -226,11 +212,11 @@ export function Sources() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>Sources</h2>
-              <p className="muted">
+              <p className="secondary">
                 Where Envoy looks. Each source is read on its own schedule and fails on its own.
               </p>
             </div>
@@ -239,7 +225,7 @@ export function Sources() {
           {starters.length > 0 && (
             <section className="setup-card">
               <h3>Suggested sources</h3>
-              <p className="muted">{starters.map((s) => s.name).join(", ")}.</p>
+              <p className="secondary">{starters.map((s) => s.name).join(", ")}.</p>
               <div className="form-row">
                 <button
                   className={publicSources.length === 0 ? "btn primary" : "btn"}
@@ -284,26 +270,21 @@ export function Sources() {
             <form className="add-source" onSubmit={(e) => void add(e)}>
               <label className="field kind">
                 Kind
-                <span className="select">
-                  <select
-                    value={draft.kind}
-                    onChange={(e) => {
-                      setDraft(blank(e.target.value as SourceKind));
-                      setTrial(null);
-                      setError(null);
-                    }}
-                  >
-                    {ADDABLE.map((k) => (
-                      <option key={k} value={k}>
-                        {KINDS[k].name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
+                <Select
+                  aria-label="Kind"
+                  value={draft.kind}
+                  onChange={(kind) => {
+                    setDraft(blank(kind as SourceKind));
+                    setTrial(null);
+                    setError(null);
+                  }}
+                  options={ADDABLE.map((k) => ({ value: k, label: KINDS[k].name }))}
+                />
               </label>
               <label className="field target">
                 {kind.ask}
                 <input
+                  className="input"
                   value={
                     draft.kind === "hacker_news" || draft.kind === "devpost"
                       ? (draft.config.query ?? "")
@@ -321,7 +302,11 @@ export function Sources() {
               </label>
               <label className="field name">
                 Name (optional)
-                <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                <input
+                  className="input"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
               </label>
               <label className="check">
                 <input
@@ -342,13 +327,13 @@ export function Sources() {
               </div>
             </form>
             {draft.kind === "page" && (
-              <p className="muted note">
+              <p className="secondary note">
                 Envoy remembers the page and tells you when new text appears on it. The first read only
                 records it.
               </p>
             )}
             {missingKey && (
-              <p className="muted note">
+              <p className="secondary note">
                 {kind.name} needs your own API key.{" "}
                 <button className="link" onClick={() => show("settings")}>
                   Add it in Settings
@@ -356,7 +341,7 @@ export function Sources() {
               </p>
             )}
             {draft.kind === "x" && (
-              <p className="muted note">
+              <p className="secondary note">
                 X charges for every post read. Envoy stays inside the daily limit set in Settings.
               </p>
             )}
@@ -379,7 +364,7 @@ export function Sources() {
 
           <section className="brief-section">
             <h3>Mail and WhatsApp</h3>
-            <p className="muted note">
+            <p className="secondary note">
               Switch an account on to let Envoy send its recent messages to the model, show what needs you in
               the Inbox and bring it into the brief. Off means its messages never leave this computer. Links
               inside messages are never opened.{" "}
@@ -388,7 +373,7 @@ export function Sources() {
               </button>
             </p>
             {mail.length === 0 ? (
-              <p className="muted note">
+              <p className="secondary note">
                 No account is connected.{" "}
                 <button className="link" onClick={() => show("mail")}>
                   Connect one under Mail

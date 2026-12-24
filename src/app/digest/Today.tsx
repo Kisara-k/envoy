@@ -25,12 +25,12 @@ function EntryCard({ entry, kind }: { entry: Entry; kind: "knowledge" | "opportu
       )}
       {kind === "opportunity" && item?.opportunity && <Facts opportunity={item.opportunity} />}
       <div className="entry-foot">
-        <span className="tag">
+        <span className="badge tag">
           <span>{kind === "mail" && item?.author ? item.author : entry.sourceName}</span>
         </span>
-        {item?.signals && <span className="muted">{item.signals}</span>}
+        {item?.signals && <span className="secondary">{item.signals}</span>}
         {item && item.coverage > 0 && (
-          <span className="muted">
+          <span className="secondary">
             Also in {item.coverage} other {item.coverage === 1 ? "source" : "sources"}
           </span>
         )}
@@ -58,7 +58,7 @@ function Section({
     <section className="brief-section">
       <h3>
         {title}
-        <span className="count">{entries.length}</span>
+        <span className="badge">{entries.length}</span>
       </h3>
       <ol className="entries">
         {entries.map((e) => (
@@ -155,12 +155,12 @@ export function Today() {
   return (
     <div className="page">
       <div className="page-grid with-aside">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>{brief ? longDay(brief.day) : "Today"}</h2>
               {brief && !showingToday && (
-                <p className="muted">
+                <p className="secondary">
                   {older ? "An earlier brief." : "The latest brief. Today's has not been written yet."}{" "}
                   {older && (
                     <button className="link" onClick={() => setOlder(null)}>
@@ -173,9 +173,9 @@ export function Today() {
             <div className="head-actions">
               {brief && (
                 <button
-                  className="icon-btn"
+                  className="btn ghost icon"
                   aria-label="Copy as Markdown"
-                  data-tip="Copy as Markdown"
+                  data-tooltip="Copy as Markdown"
                   onClick={() => void copy()}
                 >
                   {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -184,7 +184,7 @@ export function Today() {
               <button
                 className={overview.isToday ? "btn" : "btn primary"}
                 disabled={run.running || !ready}
-                data-tip={
+                data-tooltip={
                   ready ? "Collect from every source and write the brief again" : "Finish setting up first"
                 }
                 onClick={() => void start("brief")}
@@ -204,7 +204,7 @@ export function Today() {
               <Section title="Opportunities" entries={brief.opportunities} kind="opportunity" />
               <Section title="Messages that need you" entries={brief.mail} kind="mail" />
               {total === 0 && (
-                <p className="muted quiet-day">
+                <p className="secondary quiet-day">
                   Envoy leaves a brief empty when nothing scored well enough. Everything it collected is in
                   the Library.
                 </p>
@@ -224,7 +224,7 @@ export function Today() {
 
         <aside className="side">
           {overview.deadlines.length > 0 && (
-            <section className="pane glass side-card">
+            <section className="pane card side-card">
               <h3>Deadlines this week</h3>
               <ul className="side-list">
                 {overview.deadlines.map((item) => (
@@ -239,7 +239,7 @@ export function Today() {
             </section>
           )}
 
-          <section className="pane glass side-card">
+          <section className="pane card side-card">
             <h3>Collection</h3>
             {run.running ? (
               <p className="running">
@@ -275,7 +275,7 @@ export function Today() {
               </button>
             )}
             <button
-              className="btn quiet"
+              className="btn ghost"
               disabled={run.running || overview.sourcesEnabled === 0}
               onClick={() => void start("collect")}
             >
@@ -287,7 +287,7 @@ export function Today() {
           {brief && <BriefUsage usage={brief.usage} />}
 
           {briefs.length > 1 && (
-            <section className="pane glass side-card">
+            <section className="pane card side-card">
               <h3>Earlier briefs</h3>
               <ul className="side-list">
                 {briefs.slice(0, 14).map((b) => (
@@ -303,9 +303,9 @@ export function Today() {
                     >
                       <span className="side-day">
                         {shortDay(b.day)}
-                        <span className="count">{b.entries}</span>
+                        <span className="badge">{b.entries}</span>
                       </span>
-                      <span className="side-title muted">{b.headline}</span>
+                      <span className="side-title secondary">{b.headline}</span>
                     </button>
                   </li>
                 ))}

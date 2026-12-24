@@ -15,51 +15,28 @@
   flex: 0 1 760px;
   height: 46px;
   padding: 0 6px 0 14px;
-  border-radius: 13px;
+  border-radius: var(--app-card-radius);
 }
 .ask:focus-within {
-  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 var(--ui-focus-width) var(--ui-focus-color),
+    var(--app-panel-shadow);
 }
 .ask > svg {
-  color: var(--accent);
-}
-.ask input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 14px;
-}
-.ask input::placeholder,
-.line-form input::placeholder {
-  color: color-mix(in srgb, var(--muted) 82%, transparent);
-}
-.ask .send:not(:disabled) {
-  background: var(--accent-fill);
-  color: var(--text);
+  color: var(--t-accent-text);
 }
 .ask-state {
   height: 32px;
 }
 .ask-state.attention {
-  background: var(--accent-fill);
-  border-color: var(--selected-line);
-}
-
-.assist .choice {
-  flex: none;
-}
-.assist .choice button {
-  height: 30px;
-  padding: 0 11px;
+  background: var(--app-selected);
+  border-color: var(--app-selected-line);
 }
 .model-problem {
   padding: 8px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent-fill) 24%, transparent);
-  font-size: 12.5px;
+  border-radius: var(--app-well-radius);
+  background: var(--app-tinted);
+  font-size: var(--ui-text-sm);
   line-height: 1.45;
 }
 .assist > .more {
@@ -67,7 +44,7 @@
   margin: 0;
 }
 .assist .empty p {
-  font-size: 13px;
+  font-size: var(--ui-text-md);
 }
 .examples {
   display: flex;
@@ -78,41 +55,7 @@
 }
 .examples .btn {
   margin: 0;
-  font-weight: 500;
-}
-
-/* A neutral fill reads as gray on the dark green panels, so the cards, wells, buttons and empty
-   checkboxes of the Assistant are clear or tinted with the accent. The dialogs and the ask bar lie
-   outside the page and are named beside it. */
-.assist,
-.assist-dialog {
-  --card: color-mix(in srgb, var(--accent-fill) 14%, transparent);
-  --well: color-mix(in srgb, var(--accent-fill) 22%, transparent);
-  --control: color-mix(in srgb, var(--accent-fill) 45%, transparent);
-  --hover: color-mix(in srgb, var(--accent-fill) 55%, transparent);
-  --pressed: var(--accent-fill);
-}
-:is(.assist, .assist-dialog, .ask) .btn:not(.primary, .quiet, .destructive),
-:is(.assist, .assist-dialog) .btn:not(.primary, .quiet, .destructive)[aria-disabled="true"]:hover {
-  background: color-mix(in srgb, var(--accent-fill) 45%, transparent);
-}
-:is(.assist, .assist-dialog, .ask)
-  .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):hover {
-  background: color-mix(in srgb, var(--accent-fill) 70%, transparent);
-}
-:is(.assist, .assist-dialog, .ask)
-  .btn:not(.primary, .quiet, .destructive, :disabled, [aria-disabled="true"]):active {
-  background: var(--accent-fill);
-}
-.assist input[type="checkbox"]:not(:checked) {
-  appearance: none;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 3px;
-  background: transparent;
-}
-.assist input[type="checkbox"]:not(:checked):hover {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent-fill) 45%, transparent);
+  font-weight: var(--ui-weight-medium);
 }
 
 /* Requests: the newest one is larger and faintly tinted. */
@@ -128,21 +71,21 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   padding: 12px 14px 10px 16px;
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--app-card-radius);
+  background: var(--app-card);
 }
 .request[data-newest="true"] {
   padding-top: 15px;
-  background: color-mix(in srgb, var(--accent-fill) 30%, transparent);
+  background: color-mix(in srgb, var(--t-accent) 10%, transparent);
 }
 .request h3 {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-semibold);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .request[data-newest="true"] h3 {
-  font-size: 16px;
+  font-size: var(--ui-text-xl);
 }
 .request-meta {
   display: flex;
@@ -150,8 +93,8 @@
   align-items: center;
   gap: 3px 12px;
   margin-top: 4px;
-  font-size: 11.5px;
-  color: var(--muted);
+  font-size: var(--ui-text-xs);
+  color: var(--t-text-2);
 }
 .state {
   display: inline-flex;
@@ -165,69 +108,69 @@
 .request[data-state="needs_answer"] .state,
 .request[data-state="needs_approval"] .state,
 .request[data-state="working"] .state {
-  color: var(--accent);
+  color: var(--t-accent-text);
 }
 .request[data-state="stopped"] .state {
-  color: var(--danger);
+  color: var(--t-danger);
 }
 .follow-up {
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .follow-up span {
   margin-right: 8px;
-  color: var(--muted);
-  font-size: 11.5px;
+  color: var(--t-text-2);
+  font-size: var(--ui-text-xs);
 }
 .progress {
   display: grid;
   gap: 3px;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
   line-height: 1.45;
-  color: var(--muted);
+  color: var(--t-text-2);
   overflow-wrap: anywhere;
 }
 .request[data-state="working"] .progress li:last-child {
-  color: var(--text);
+  color: var(--t-text);
 }
 .steps-done {
-  font-size: 11.5px;
-  color: var(--muted);
+  font-size: var(--ui-text-xs);
+  color: var(--t-text-2);
 }
 .summary {
-  font-size: 13px;
+  font-size: var(--ui-text-md);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .answer {
   padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--well);
-  font-size: 13px;
+  border-radius: var(--app-well-radius);
+  background: var(--app-well);
+  font-size: var(--ui-text-md);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .stopped-why {
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
   line-height: 1.45;
-  color: var(--danger);
+  color: var(--t-danger);
 }
 .ask-owner {
   display: grid;
   gap: 9px;
   padding: 11px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--selected-line);
-  background: color-mix(in srgb, var(--accent-fill) 34%, var(--card));
-  font-size: 13.5px;
+  border-radius: var(--app-well-radius);
+  border: 1px solid var(--app-selected-line);
+  background: var(--app-tinted);
+  font-size: var(--ui-text-md);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .ask-owner.approval {
-  border-color: #f3c98759;
-  background: color-mix(in srgb, #f3c987 9%, var(--card));
+  border-color: color-mix(in srgb, var(--t-warning) 35%, transparent);
+  background: var(--t-warning-subtle);
 }
 /* A question that lists sources has one to a line. */
 .ask-owner > p {
@@ -242,48 +185,23 @@
   display: flex;
   gap: 6px;
 }
-.line-form input {
-  flex: 1;
-  min-width: 0;
-  height: var(--ctl);
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--well);
-  font-size: 13px;
-}
-.line-form input:focus-visible {
-  outline: 0;
-  border-color: var(--accent);
-}
 .request-foot {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   min-height: 30px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
 }
 .request-foot .grow {
   flex: 1;
-}
-.request-foot .btn,
-.change .btn,
-.group-head .btn,
-.selection .btn {
-  height: 30px;
-  font-size: 12.5px;
-}
-.btn[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.42;
 }
 /* The record of changes */
 .change-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--app-card-radius);
+  background: var(--app-card);
 }
 .change-group .changes {
   gap: 0;
@@ -295,21 +213,21 @@
   padding: 11px 46px 7px 14px;
 }
 .group-head h3 {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .change-text {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--ui-text-md);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .change-meta {
-  font-size: 11.5px;
-  color: var(--muted);
+  font-size: var(--ui-text-xs);
+  color: var(--t-text-2);
 }
 .change-head {
   display: flex;
@@ -318,17 +236,17 @@
   padding: 7px 8px 7px 14px;
 }
 .change[data-undone="true"] .change-text > p:first-child {
-  color: var(--muted);
+  color: var(--t-text-2);
 }
 .change-head input[type="checkbox"],
 .check-gap {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: var(--ui-check-size);
+  height: var(--ui-check-size);
   margin: 0;
 }
 .disclose svg {
-  transition: rotate 140ms ease;
+  transition: rotate var(--ui-duration) var(--ui-ease);
 }
 .disclose[aria-expanded="true"] svg {
   rotate: 180deg;
@@ -341,19 +259,19 @@
 }
 .request .changes {
   gap: 2px;
-  border-radius: 10px;
-  background: var(--well);
+  border-radius: var(--app-well-radius);
+  background: var(--app-well);
 }
 /* Profile history has no groups, so each version is its own card. */
 .assist > .changes > .change {
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--app-card-radius);
+  background: var(--app-card);
 }
 .current-mark {
   flex: none;
   padding-right: 8px;
-  color: var(--accent);
-  font-size: 12px;
+  color: var(--t-accent-text);
+  font-size: var(--ui-text-sm);
 }
 .version-text,
 .versions pre {
@@ -361,10 +279,10 @@
   margin: 0;
   overflow: auto;
   padding: 9px 11px;
-  border-radius: 9px;
-  background: var(--well);
+  border-radius: var(--app-well-radius);
+  background: var(--app-well);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -380,14 +298,14 @@
 }
 .value-name {
   margin-bottom: 3px;
-  font-size: 11.5px;
-  color: var(--muted);
+  font-size: var(--ui-text-xs);
+  color: var(--t-text-2);
 }
 .values {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
   line-height: 1.45;
 }
 .values th,
@@ -400,8 +318,8 @@
 }
 .values thead th,
 .values tbody th {
-  color: var(--muted);
-  font-size: 11.5px;
+  color: var(--t-text-2);
+  font-size: var(--ui-text-xs);
 }
 .selection {
   position: sticky;
@@ -412,9 +330,9 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 6px 8px 6px 14px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--accent-fill) 60%, var(--shell));
-  font-size: 12.5px;
+  border-radius: var(--app-row-radius);
+  background: linear-gradient(var(--app-selected), var(--app-selected)), var(--t-panel-solid);
+  font-size: var(--ui-text-sm);
 }
 .selection span {
   margin-right: auto;
@@ -423,7 +341,7 @@
 /* Dialogs and the undo notice */
 .dialog-text {
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--ui-text-md);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -437,13 +355,27 @@
 .dialog-foot .dialog-later {
   margin-right: auto;
 }
-.btn.destructive {
-  background: color-mix(in srgb, var(--danger) 22%, #141c18);
-  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--ui-text-base);
 }
-.btn.destructive:not(:disabled):hover {
-  background: color-mix(in srgb, var(--danger) 32%, #141c18);
+.ask input::placeholder {
+  color: var(--ui-field-placeholder);
 }
-.notice.report > svg {
-  color: var(--accent);
+.ask .send:enabled {
+  background: var(--app-selected);
+  color: var(--t-accent-text);
+}
+.line-form .input {
+  flex: 1;
+}
+/* Pressed buttons keep the keyboard, so they are marked instead of disabled. */
+.btn[aria-disabled="true"] {
+  cursor: default;
+  opacity: var(--ui-disabled-opacity);
 }

@@ -1,35 +1,29 @@
 ---
 name: Envoy
 description: A dark reading and working tool with tinted glass panels, after the owner's image-translate page.
-colors:
-  canvas: "#131514"
-  baseTint: "#1e3a30"
-  accentChoice: "#5fd3a8"
-  text: "#f3f6f4"
-  mutedText: "#b4bcb7"
-  danger: "#ffb9c6"
-  accountTones: ["#5fd3a8", "#6cb6ff", "#f0b35b", "#f08fb0", "#b79cff", "#7fd7e6", "#d6c36a", "#f29a76"]
-rounded:
-  panel: 17px
-  card: 12px
-  controls: 9px-10px
-motion:
-  controls: 140ms
-  dialog: 170ms
+defaults: # theme-kit.json; the owner can change all of them in Settings
+  mode: dark
+  accent: "#5fd3a8"
+  surface: "#1e3a30"
+  panelCorners: 17px
+  fieldAndButtonCorners: 10px
+  panelAndFieldBorders: 22%
+  buttonBorders: 0%
 ---
 
 # Design
 
-Tokens live in `src/design/app.css` (`.workspace` custom properties); the views outside mail are styled in
-`src/design/views.css` from the same tokens. This file records the decisions.
+Colors, sizes, corners, borders and motion are the tokens of the shared theme-kit (`--t-...`, `--ui-...`),
+worked out from the owner's appearance settings. What only Envoy needs is in `src/design/tokens.css`
+(`--app-...`, with light values). No stylesheet of Envoy writes a color, text size, corner or duration
+itself. This file records the decisions.
 
 ## Direction
 Given by the owner: the glass look of the image-translate page. A deep dark canvas lit by two soft radial
-gradients (base tint, accent), frosted panels with a hairline border (white at 13%), a soft shadow and a
-faint top sheen. Green default: deep green tint, mint accent. The token values were copied from that
+gradients (base tint, accent), panels with a hairline border and a soft shadow. Green default: deep green
+tint, mint accent. Light mode keeps the same tint and accent on a pale ground. The first values came from that
 page's stylesheet, so the direction is the owner's reference, not researched from other mail clients; the
-three-pane mail layout itself is the common one. Selected states have an accent fill and an accent border
-at 35%. Message cards and banners have no border.
+three-pane mail layout itself is the common one. Selected states have an accent fill. Message cards and banners have no border.
 
 ## Layout
 Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources, Assistant), the state of a
@@ -64,7 +58,7 @@ not go below 900 x 600.
 - Lanes are named in colour only as text in Library rows (blue knowledge, amber opportunity, mint mail);
   stories set aside are outlined instead of filled and say why.
 - Section labels are small uppercase muted text with a count chip; choices among a few (which
-  opportunities, which stories, a decision) are segmented buttons with the selected state of nav items.
+  opportunities, which stories, a decision) are segmented buttons.
 - Sources are rows: switch, name with the state of the last read (red with an icon when it failed), kind,
   interval, story count, remove.
 - Settings saves the form as a whole from a bar that stays at the bottom of the panel; keys are stored one
@@ -79,18 +73,23 @@ not go below 900 x 600.
   560 px), a divider, and the read and star toggles. Messages are cards; older read messages fold to one
   line. HTML messages are shown on white, as written; plain text uses the theme.
 - States: list placeholders while loading, banners above the list for an unreachable server or an expired
-  sign-in with the action beside them, a short notice at the bottom when an action is undone.
-- Hover boxes: one styled popover for every `[data-tip]` control, never the browser's `title`.
+  sign-in with the action beside them, a toast at the bottom right when an action failed or an undo was made.
+- Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`. While a dialog
+  is open, `src/design/dialog-tips.ts` lifts them above it.
+- Controls: lists, number and time boxes, switches, segmented choices and toasts are the kit's. None is drawn by
+  the browser. The shared Models page brings its own list boxes, which `models.css` draws like the kit's.
+- Appearance stands in Settings outside the form: it applies at once, the form waits for Save.
 
 - Ask bar: one glass input above every view, at most 760 px, with the Assistant's icon in the accent. Its
   border turns accent with focus; "Working" or "n need you" sits beside the send button.
 - Assistant page: requests newest first; the newest is larger and tinted with the accent. A question is a
   framed accent block, an approval amber, and both keep their line breaks. Changes are grouped by request,
   each with Undo; checkboxes are accent outlines. Nothing on the page, its dialogs or the ask bar has a
-  neutral gray fill: fills are clear or mixed from the accent (the owner asked for this about the newest
+  neutral gray fill: fills are clear or mixed from the accent, for which `tokens.css` sets the fill tokens of
+  `.assist`, `.assist-dialog` and `.ask` (the owner asked for this about the newest
   request; applying it to the rest is the agent's choice).
 
 ## Accessibility
 Every action is a button with a name; arrow keys move through the list; `/` focuses search; with a
-conversation open, `E` archives, `Delete` bins, `S` stars, `U` toggles read, `Esc` closes. Reduced motion
-turns transitions off; reduced transparency makes panels solid.
+conversation open, `E` archives, `Delete` bins, `S` stars, `U` toggles read, `Esc` closes. Animations
+and transparency follow Windows unless set in Settings; "Increase contrast" strengthens text and lines.

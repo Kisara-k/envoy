@@ -15,12 +15,12 @@ export function Sidebar() {
   const folder = view.query ? undefined : view.label;
 
   return (
-    <nav className="pane glass sidebar" aria-label="Mailboxes">
-      <div className="nav-group">
+    <nav className="pane card sidebar" aria-label="Mailboxes">
+      <div className="nav-group glide">
         <p className="nav-title">Accounts</p>
         <button
           className="nav-item"
-          aria-current={view.account === null}
+          aria-current={view.account === null ? "page" : undefined}
           onClick={() => void setView({ account: null, label: "INBOX", query: null })}
         >
           <span className="dot all" />
@@ -31,8 +31,8 @@ export function Sidebar() {
           <button
             key={a.id}
             className="nav-item"
-            aria-current={view.account === a.id}
-            data-tip={a.email}
+            aria-current={view.account === a.id ? "page" : undefined}
+            data-tooltip={a.email}
             onClick={() => void setView({ account: a.id, label: "INBOX", query: null })}
           >
             <span className="dot" style={{ "--tone": toneOf(accounts, a.id) } as React.CSSProperties} />
@@ -46,13 +46,13 @@ export function Sidebar() {
         ))}
       </div>
 
-      <div className="nav-group">
+      <div className="nav-group glide">
         <p className="nav-title">Folders</p>
         {FOLDERS.map((f) => (
           <button
             key={f.name}
             className="nav-item"
-            aria-current={!view.query && folder === f.label}
+            aria-current={!view.query && folder === f.label ? "page" : undefined}
             onClick={() => void setView({ account: view.account, label: f.label, query: null })}
           >
             <f.icon className="icon" size={16} />
@@ -62,13 +62,13 @@ export function Sidebar() {
       </div>
 
       {labels.length > 0 && (
-        <div className="nav-group">
+        <div className="nav-group glide">
           <p className="nav-title">Labels</p>
           {labels.map((l) => (
             <button
               key={l.id}
               className="nav-item"
-              aria-current={!view.query && view.label === l.id}
+              aria-current={!view.query && view.label === l.id ? "page" : undefined}
               onClick={() => void setView({ account: view.account, label: l.id, query: null })}
             >
               <Tag className="icon" size={16} />

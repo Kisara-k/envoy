@@ -1,0 +1,133 @@
+/* The shared Models page on the kit's tokens. Its own stylesheet is in no layer and would win over
+   every layer, so these rules are in none either. */
+.models {
+  scroll-margin-top: 8px;
+}
+.models .ak-models {
+  --ak-bg: transparent;
+  --ak-surface: var(--ui-field-bg);
+  --ak-border: var(--ui-field-border-color);
+  --ak-text: var(--t-text);
+  --ak-muted: var(--t-text-2);
+  --ak-accent: var(--t-accent-text);
+  --ak-danger: var(--t-danger);
+  --ak-radius: var(--ui-field-radius);
+  --ak-gap: 10px;
+  font-size: var(--ui-text-md);
+}
+.models .ak-models h2 {
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-semibold);
+}
+.models .ak-models h3 {
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+}
+.models .ak-models .ak-provider,
+.models .ak-models .ak-setup {
+  background: var(--app-card);
+  border-color: transparent;
+  border-radius: var(--app-card-radius);
+}
+.models .ak-models .ak-notice {
+  background: var(--ui-popover-bg-solid);
+  border-color: var(--ui-popover-border-color);
+  border-radius: var(--ui-popover-radius);
+}
+.models .ak-models :is(thead th, .ak-row-note td, .ak-history li) {
+  border-bottom-color: var(--t-line);
+}
+.models .ak-models :is(input, select, button) {
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-space-sm);
+  font-size: var(--ui-control-font-size);
+}
+.models .ak-models button {
+  padding: 0 var(--ui-space-lg);
+  border-color: var(--ui-button-border-color);
+  border-radius: var(--ui-button-radius);
+  background: var(--ui-button-bg);
+  font-weight: var(--ui-weight-medium);
+}
+.models .ak-models .ak-actions button {
+  padding: 0 var(--ui-space-sm);
+}
+.models .ak-models button:not([aria-disabled="true"]):hover {
+  background: var(--ui-button-bg-hover);
+}
+.models .ak-models button[type="submit"]:not([aria-disabled="true"]) {
+  background: var(--ui-button-primary-bg);
+  color: var(--ui-button-primary-text);
+}
+.models .ak-models button[type="submit"]:not([aria-disabled="true"]):hover {
+  background: var(--ui-button-primary-bg-hover);
+}
+.models .ak-models button[aria-disabled="true"] {
+  opacity: var(--ui-disabled-opacity);
+}
+.models .ak-models button[aria-pressed="true"] {
+  background: var(--app-selected);
+  box-shadow: none;
+}
+.models .ak-models :focus-visible {
+  outline: var(--ui-focus-line);
+  outline-offset: calc(-1 * var(--ui-focus-width));
+}
+.models .ak-models button[type="submit"]:focus-visible {
+  outline-offset: var(--ui-focus-offset);
+}
+
+/* Its lists are the browser's own element, drawn here like the kit's dropdown. */
+.models .ak-models select,
+.models .ak-models select::picker(select) {
+  appearance: base-select;
+}
+.models .ak-models select {
+  align-items: center;
+  overflow: clip;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.models .ak-models select::picker-icon {
+  content: "";
+  flex: none;
+  width: var(--ui-icon-sm);
+  height: var(--ui-icon-sm);
+  margin-inline-start: auto;
+  background: var(--t-text-3);
+  mask: var(--ui-icon-chevron) center / contain no-repeat;
+  transition: rotate var(--ui-duration) var(--ui-ease);
+}
+.models .ak-models select:open::picker-icon {
+  rotate: 180deg;
+}
+.models .ak-models select::picker(select) {
+  margin-block: 4px;
+  padding: var(--ui-space-2xs);
+  border: var(--ui-border-width) solid var(--ui-popover-border-color);
+  border-radius: var(--ui-popover-radius);
+  background: var(--ui-popover-bg);
+  box-shadow: var(--ui-popover-shadow);
+  backdrop-filter: var(--ui-popover-blur);
+}
+.models .ak-models option {
+  min-height: var(--ui-menu-item-height);
+  padding: 3px var(--ui-space-sm);
+  border-radius: var(--ui-menu-item-radius);
+  background: transparent;
+  color: var(--t-text-2);
+}
+.models .ak-models option:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--ui-menu-item-bg-hover);
+  color: var(--t-text);
+}
+.models .ak-models option:checked {
+  color: var(--t-text);
+  font-weight: var(--ui-weight-medium);
+}
+.models .ak-models option::checkmark {
+  order: 1;
+  margin-inline-start: auto;
+  color: var(--ui-menu-item-text-selected);
+}

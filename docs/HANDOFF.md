@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-24
 branch: main
-history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window]
+history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit]
 plan: docs/plans/m3-assistant.md
 ---
 
@@ -19,7 +19,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - Requirements and criteria are in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Tests never call Google, a source or a model. Live checks use the development build, the Claude provider
   with the smallest model, public sources and no accounts.
-- `crates/agent-kit` is a copy of the shared library: never edit it, and never run `cargo fmt --all`.
+- `crates/agent-kit`, `src/agent-kit`, `crates/theme-kit` and `src/theme-kit` are copies of shared libraries: never edit them, and never run `cargo fmt --all`.
 - WhatsApp is an unofficial client against WhatsApp's terms. Only the owner links an account. Never add
   automatic sending, presence or read receipts.
 - `docs_temp/` holds the owner's own notes; never commit it.
@@ -33,6 +33,13 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   source and its undo; undo of one, of several and of a request.
 - [verified 2026-12-22, browser on sample data] AC37 at 900 x 600 and 1440 x 900, with keyboard reach of
   every control and keyboard activation of select, undo, approve, send and clear filter.
+- [verified 2026-12-24] `pnpm verify` and `pnpm app:build` passed with the shared appearance.
+- [verified 2026-12-24, browser on sample data] AC40's views: every view, dark and light at 1440 x 900 and
+  900 x 600; at 1440 x 900 also square with full borders, round without borders, and another accent with
+  more contrast. Keyboard use of the new switches, number and time boxes and lists.
+- [verified 2026-12-24, development build] Light mode, corners, a saved preset and a change made by hand in the
+  file apply at once; light stays after a restart, with a light title bar. The styles are on the page before
+  its content; the opening itself was not filmed.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
 - [verified in part, 2026-12-22, dev builds] AC39: Franziska now offers Envoy (her commit `550c764`). Seen with
   her: starting Envoy in the background when closed, reading today's brief, adding a public source
@@ -56,6 +63,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - The cost estimate per brief and N5's limit in money (US$0.25 a day) were replaced by a limit on the
   number of stories, and AC27 was withdrawn. The agent did this; the owner has not confirmed it.
 - "What did I miss" now lists new stories too, which R31 does not ask for (agent's choice).
+- The explanations of the limits in Settings now stand beside the fields (agent's choice).
 - The fills made clear or accent tinted beyond the one card the owner named (agent's choice).
 - Should Franziska's `action` later offer mail triage (read, star, archive, bin) with read-only off?
 - Should Today say so when Deep is empty or the same as Standard?
@@ -86,6 +94,8 @@ All open: none is accepted by the owner.
   only reaches that one, and `--quit` ends it. The page last shown is shared between data folders too.
 - Futures returned by `MailService` and `DigestService` must stay `Send`; only `cargo check -p envoy` shows
   the error.
+- After changing `theme-kit.json` or syncing theme-kit, run `ENVOY_WRITE_SAMPLE=1 cargo test -p envoy sample`.
+- `src/design/models.css` stands outside the CSS layers on purpose: the shared Models page's stylesheet does too.
 - `pnpm rust:fmt` only checks; format with `cargo fmt -p <crate>`, then `pnpm format`.
 - Same-story merging works on titles: test stories need titles that differ in most words.
 - The fake Gmail matches only the plain words of a search.

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CircleAlert,
   Inbox as InboxIcon,
   LibraryBig,
   Mail,
@@ -30,7 +29,7 @@ import { keyOf } from "../core/listing";
 import { keepPage } from "../core/page";
 import { useMail } from "../core/store";
 import { useUnsaved } from "../core/unsaved";
-import { installTips } from "../design/tips";
+import { toast } from "../theme-kit/ui/toast";
 import { AccountsDialog } from "./AccountsDialog";
 import { AskBar } from "./assist/AskBar";
 import { AssistPage } from "./assist/AssistPage";
@@ -80,7 +79,6 @@ export function App() {
   const [setting, setSetting] = useState<string | null>(null);
   const settingShown = useCallback(() => setSetting(null), []);
 
-  useEffect(() => installTips(), []);
   useEffect(() => {
     const take = () =>
       api.takeOpen().then((target) => {
@@ -125,8 +123,8 @@ export function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => useMail.getState().dismissNotice(), 7000);
-    return () => window.clearTimeout(timer);
+    toast(notice, "error");
+    useMail.getState().dismissNotice();
   }, [notice]);
 
   // Single-key shortcuts, when no field or dialog has the keyboard.
@@ -178,20 +176,20 @@ export function App() {
 
   return (
     <div className="workspace">
-      <header className="topbar glass">
+      <header className="topbar card">
         <div className="brand">
           <span className="brand-icon">
             <Radar size={20} />
           </span>
           <h1>Envoy</h1>
         </div>
-        <nav className="views" aria-label="Views">
+        <nav className="views glide" aria-label="Views">
           {VIEWS.map(([name, label, Icon]) => (
             <button
               key={name}
-              aria-current={!assisting && view === name}
+              aria-current={!assisting && view === name ? "page" : undefined}
               aria-label={label}
-              data-tip={label}
+              data-tooltip={label}
               onClick={() => go(name)}
             >
               <Icon size={16} />
@@ -199,9 +197,9 @@ export function App() {
             </button>
           ))}
           <button
-            aria-current={assisting}
+            aria-current={assisting ? "page" : undefined}
             aria-label="Assistant"
-            data-tip="Assistant: requests and changes"
+            data-tooltip="Assistant: requests and changes"
             onClick={() => useAssist.getState().show()}
           >
             <Sparkles size={16} />
@@ -212,15 +210,21 @@ export function App() {
           <form className="search" role="search" onSubmit={submit}>
             <Search size={16} />
             <input
+              className="input"
               ref={searchBox}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search mail"
               aria-label="Search mail"
-              data-tip="Search with Gmail terms, for example from:ada has:attachment (/)"
+              data-tooltip="Search with Gmail terms, for example from:ada has:attachment (/)"
             />
             {search && (
-              <button type="button" className="icon-btn clear" aria-label="Clear search" onClick={clear}>
+              <button
+                type="button"
+                className="btn ghost icon small clear"
+                aria-label="Clear search"
+                onClick={clear}
+              >
                 <X size={15} />
               </button>
             )}
@@ -235,9 +239,9 @@ export function App() {
           )}
           {inMail && hasAccounts && (
             <button
-              className="icon-btn"
+              className="btn ghost icon"
               aria-label="Check for new mail"
-              data-tip="Check for new mail"
+              data-tooltip="Check for new mail"
               disabled={refreshing}
               onClick={() => void useMail.getState().refresh()}
             >
@@ -251,10 +255,10 @@ export function App() {
             </button>
           )}
           <button
-            className="icon-btn"
+            className="btn ghost icon"
             aria-label="Settings"
-            aria-current={!assisting && view === "settings"}
-            data-tip="Settings"
+            aria-current={!assisting && view === "settings" ? "page" : undefined}
+            data-tooltip="Settings"
             onClick={() => go("settings")}
           >
             <Cog size={17} />
@@ -288,7 +292,7 @@ export function App() {
         </main>
       ) : (
         <main className="layout setup">
-          <section className="pane glass">
+          <section className="pane card">
             <div className="empty">
               <Mail size={34} />
               <h2>Your Gmail accounts, read here</h2>
@@ -322,20 +326,6 @@ export function App() {
             </>
           )}
         </Modal>
-      )}
-
-      {notice && (
-        <div className="notice glass" role="alert">
-          <CircleAlert className="icon" size={17} />
-          <p>{notice}</p>
-          <button
-            className="icon-btn"
-            aria-label="Dismiss"
-            onClick={() => useMail.getState().dismissNotice()}
-          >
-            <X size={16} />
-          </button>
-        </div>
       )}
     </div>
   );

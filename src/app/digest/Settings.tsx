@@ -6,6 +6,10 @@ import type { KeyName, KeyStatus, Settings as SettingsData } from "../../core/di
 import { useMail } from "../../core/store";
 import { messageOf } from "../../core/types";
 import { useUnsaved } from "../../core/unsaved";
+import { AppearanceSettings } from "../../theme-kit/ui/AppearanceSettings";
+import { FieldRow } from "../../theme-kit/ui/FieldRow";
+import { NumberField } from "../../theme-kit/ui/NumberField";
+import { TimeField } from "../../theme-kit/ui/TimeField";
 import { Models, ModelNote } from "./Models";
 
 const KEYS: [KeyName, string, string, string][] = [
@@ -51,7 +55,7 @@ function Key({
     <div className="key">
       <div className="key-name">
         <b>{title}</b>
-        <span className="muted">{text}</span>
+        <span className="secondary">{text}</span>
       </div>
       {stored ? (
         <div className="form-row">
@@ -59,7 +63,7 @@ function Key({
             <CircleCheck size={14} />
             Stored
           </span>
-          <button className="btn quiet danger" disabled={busy} onClick={() => void store("")}>
+          <button className="btn ghost danger" disabled={busy} onClick={() => void store("")}>
             Remove
           </button>
         </div>
@@ -71,17 +75,16 @@ function Key({
             if (value.trim()) void store(value);
           }}
         >
-          <span className="field">
-            <input
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={title}
-              placeholder={hint}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </span>
+          <input
+            className="input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={title}
+            placeholder={hint}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
           <button className="btn" disabled={busy || !value.trim()}>
             Store
           </button>
@@ -182,39 +185,42 @@ export function Settings({
     unit: string,
     tip: string,
   ) => (
-    <label className="field num" data-tip={tip}>
-      {label}
-      <span className="with-unit">
-        <input type="number" min={0} value={draft[key]} onChange={(e) => set(key, Number(e.target.value))} />
-        {unit}
-      </span>
-    </label>
+    <FieldRow label={label} htmlFor={key} note={tip}>
+      <NumberField
+        id={key}
+        className="amount"
+        min={0}
+        unit={unit}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+      />
+    </FieldRow>
   );
   const toggle = (
     key: "keepInTray" | "autostart" | "notify" | "readOnly" | "franziskaAccess",
     label: string,
     text: string,
   ) => (
-    <div className="toggle">
-      <button
-        className="switch"
+    <label className="toggle">
+      <input
+        type="checkbox"
         role="switch"
-        aria-checked={draft[key]}
+        className="switch"
+        checked={draft[key]}
         aria-label={label}
-        onClick={() => set(key, !draft[key])}
-        type="button"
+        onChange={(e) => set(key, e.target.checked)}
       />
-      <div>
+      <span>
         <b>{label}</b>
-        <span className="muted">{text}</span>
-      </div>
-    </div>
+        <small className="secondary">{text}</small>
+      </span>
+    </label>
   );
 
   return (
     <div className="page">
       <div className="page-grid narrow">
-        <main className="pane glass brief">
+        <main className="pane card brief">
           <header className="page-head">
             <div>
               <h2>Settings</h2>
@@ -233,35 +239,33 @@ export function Settings({
 
             <section className="brief-section" id="interests">
               <h3>What you care about</h3>
-              <p className="muted note">
+              <p className="secondary note">
                 Written in your own words: what you work on, what you want to hear about, what you do not.
                 Envoy sends this with every story it judges, so it decides what reaches you.
               </p>
               <ModelNote />
-              <label className="field profile">
-                <span className="sr-only">Your interests</span>
-                <textarea
-                  value={draft.profile}
-                  rows={7}
-                  placeholder={
-                    "For example:\nI am a final-year student building AI agents that run on my own machine.\nI care about: local models, agent tooling, developer tools.\nI do not care about: funding news, crypto."
-                  }
-                  onChange={(e) => set("profile", e.target.value)}
-                />
-              </label>
+              <textarea
+                className="input profile"
+                aria-label="Your interests"
+                value={draft.profile}
+                rows={7}
+                placeholder={
+                  "For example:\nI am a final-year student building AI agents that run on my own machine.\nI care about: local models, agent tooling, developer tools.\nI do not care about: funding news, crypto."
+                }
+                onChange={(e) => set("profile", e.target.value)}
+              />
             </section>
 
             <section className="brief-section" id="schedule">
               <h3>Schedule and limits</h3>
-              <div className="field-row">
-                <label className="field num">
-                  Brief written at
-                  <input
-                    type="time"
+              <div className="setting-rows">
+                <FieldRow label="Brief written at" htmlFor="briefTime">
+                  <TimeField
+                    id="briefTime"
                     value={draft.briefTime}
-                    onChange={(e) => set("briefTime", e.target.value)}
+                    onChange={(time) => set("briefTime", time)}
                   />
-                </label>
+                </FieldRow>
                 {number(
                   "collectEveryMin",
                   "Check sources every",
@@ -272,7 +276,7 @@ export function Settings({
                   "judgeLimit",
                   "Judge at most",
                   "stories a day",
-                  "Caps what a day can use. Stories over the limit wait for the next day",
+                  "Stories over the limit wait for the next day",
                 )}
                 {number("xDailyReads", "Read at most", "X posts a day", "X charges for every post read")}
                 {number(
@@ -312,7 +316,7 @@ export function Settings({
                   Saved
                 </span>
               )}
-              <button type="button" className="btn quiet" disabled={!dirty} onClick={() => setDraft(saved)}>
+              <button type="button" className="btn ghost" disabled={!dirty} onClick={() => setDraft(saved)}>
                 Discard
               </button>
               <button className="btn primary" disabled={!dirty}>
@@ -321,11 +325,16 @@ export function Settings({
             </div>
           </form>
 
+          <section className="brief-section" id="appearance">
+            <h3>Appearance</h3>
+            <AppearanceSettings />
+          </section>
+
           <Models />
 
           <section className="brief-section" id="keys">
             <h3>Source keys</h3>
-            <p className="muted note">
+            <p className="secondary note">
               Kept in Windows Credential Manager, never in Envoy's files. A stored key is not shown again.
             </p>
             {keys &&

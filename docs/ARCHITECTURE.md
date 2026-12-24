@@ -60,12 +60,16 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `envoy-assist::{assistant,tools,guard}` | The Assistant: prompt, one model run per request, tools over `DigestService` and `History`, and the rules decided in code | `crates/assist/src/` |
 | `envoy-assist::link` | The nine functions served to Franziska, and their registration | `crates/assist/src/link.rs` |
 | Shell | Tauri commands mapping onto the libraries; the schedule tick, tray icon, notification, autostart, the `Host`, the connection's handle, opening URLs. No mail or digest logic | `src-tauri/src/` |
+| `theme` (shell) | Opens the appearance settings, gives a new window its colors before the first paint, serves the `theme` command and reports changes with the event `theme-version` | `src-tauri/src/theme.rs` |
+| `theme-kit` | Copy of the shared library, never edited: settings, presets and stylesheet in Rust; tokens, controls, the Appearance settings, tooltips and toasts for the front end. Envoy's own defaults are in `theme-kit.json` | `crates/theme-kit/`, `src/theme-kit/` |
 | Command line | `status`, `run`, `brief`, `show`, `sources`, `starters`, `profile`, `key` on the same libraries; the owner's real data unless `--dev` or `ENVOY_HOME` says otherwise | `crates/cli/src/main.rs` |
 | Front end | Views and interaction state. Talks to the shell only through `src/core/api.ts` | `src/` |
+| Styles | `index.css` sets the layer order (`reset, ui-kit, app, theme, user`); `tokens.css` holds Envoy's own values (`--app-...`) for dark and light; `models.css` fits the shared Models page to them and stands outside the layers, because that page's own stylesheet does | `src/design/` |
 | Stand-ins | Fake Google (`crates/mail/tests/support/`), fake sources and a scripted model (`crates/digest/tests/support/`) | tests |
 
 ## Dependencies
 - `front end -> shell -> envoy-assist -> envoy-digest -> {envoy-mail, envoy-whatsapp, agent-kit}`;
+  `shell -> theme-kit`;
   `envoy-cli -> {envoy-digest, envoy-mail, envoy-whatsapp}`; `envoy-assist -> {envoy-mail,
   envoy-whatsapp}` (reading only, for the connection) and `agent-kit` (tools, connection). No library
   depends on Tauri.
@@ -87,7 +91,7 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `Host` | the shell and the command line | `DigestService` | `crates/digest/src/host.rs` | draft |
 | `Assist`, `Worker` | `envoy-assist` | Shell, connection | `crates/assist/src/requests/` | draft |
 | Connection (nine functions) | `envoy-assist::link` | Franziska | `agent-kit` `docs/INTERFACES.md`; `crates/assist/src/link.rs` | draft |
-| Tauri commands | Shell | Front end | `src-tauri/src/{commands,digest_commands,whatsapp_commands,assist_commands}.rs`, mirrored by hand in `src/core/api.ts` and `types.ts` (change both together) | draft |
+| Tauri commands | Shell | Front end | `src-tauri/src/{commands,digest_commands,whatsapp_commands,assist_commands,theme}.rs`, mirrored by hand in `src/core/api.ts` and `types.ts` (change both together) | draft |
 | `SecretStore` | `envoy-mail::vault` | both libraries, tests | Trait in `crates/mail/src/vault.rs` | draft |
 | `Endpoints` | each library's `model` | collectors, `auth`, `gmail`, tests | Base URLs of every outside service; defaults are the real ones, tests point them at stand-ins | stable |
 
@@ -112,6 +116,8 @@ groups)`, `tidy`, `clear`.
   it. SQLite files: `mail.db` (mail cache), `envoy.db`, `history.db` (the record of changes), `requests.db`
   (requests to the Assistant), and for WhatsApp `whatsapp.db` (message text) and `whatsapp-session.db` (the
   linked device's keys, written by the client library).
+- Appearance: `%APPDATA%\envoy\appearance.toml` (debug builds: `envoy-dev`), or in the `ENVOY_HOME` folder when
+  that is set. Appearance presets are shared by the owner's applications; `AGENTIC_PRESETS_DIR` moves them.
 - Model presets and the preset of each task are in the shared folder; provider keys in Credential Manager
   under `agentic-models`.
 - `envoy.db` tables:
@@ -257,7 +263,8 @@ Models page mounts its interface. A task with no model says so; nothing else swi
   scripted model); front-end store tests with vitest. No test calls a real service.
   `pnpm verify` runs type-check, lint, format check, vitest, `cargo fmt --check`, clippy and `cargo test`.
 - UI checks run the front end in a browser on sample data: `src/core/api.ts` uses a sample backend when it
-  is not inside Tauri (dev builds only).
+  is not inside Tauri (dev builds only). There the appearance is the first look, light or dark as the browser
+  asks (`src/core/sample-theme.css`, checked by a test); choosing another shows only in the real window.
 
 ## Runtime and deployment
 `pnpm app:build` produces `target/release/envoy.exe` (no installer) and `cargo build --release -p envoy-cli`
@@ -289,6 +296,7 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |
 | D14 | Closing to the notification area destroys the window; unsaved text keeps it, hidden | accepted | 2026-12-24-close-destroys-the-window |
+| D15 | Appearance, controls, tooltips and toasts come from the shared theme-kit | accepted | 2026-12-24-appearance-from-theme-kit |
 | D9 | Read-only mode, on by default: `MailService` and `Link` each hold a flag that starts set and refuse changes while it is; `DigestService` carries the setting into both through `Host` | accepted | 2026-12-15-read-only-mode |
 
 ## Risks and open questions

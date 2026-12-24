@@ -1,0 +1,61 @@
+/* Values only Envoy uses. Colours, corners, borders and motion that Settings controls come from
+   theme-kit (--t-, --ui-). Decisions: docs/DESIGN.md. */
+@layer app {
+  :root {
+    --app-gutter: clamp(12px, 1.4vw, 22px);
+    --app-panel-shadow: 0 12px 40px rgb(7 7 17 / 0.24);
+
+    /* What is chosen or open, and the line around what asks for attention. */
+    --app-selected: var(--t-accent-subtle);
+    --app-selected-line: color-mix(in srgb, var(--t-accent-text) 35%, transparent);
+    --app-tinted: color-mix(in srgb, var(--t-accent) 8%, transparent);
+
+    /* Boxes inside a panel: cards stand out, wells lie deeper. */
+    --app-card: var(--t-raised);
+    --app-well: var(--t-input);
+    --app-card-radius: calc(var(--t-radius) * 0.7);
+    --app-well-radius: calc(var(--t-radius) * 0.6);
+    --app-row-radius: min(var(--ui-control-radius), 11px);
+    --app-text-box-radius: min(var(--ui-field-radius), 12px);
+
+    --app-mail-paper: #fff; /* messages are shown as they were written, in both modes */
+    --app-mono: "Cascadia Mono", Consolas, monospace;
+
+    /* One colour for each account, in the order they were added. */
+    --app-tone-1: #5fd3a8;
+    --app-tone-2: #6cb6ff;
+    --app-tone-3: #f0b35b;
+    --app-tone-4: #f08fb0;
+    --app-tone-5: #b79cff;
+    --app-tone-6: #7fd7e6;
+    --app-tone-7: #d6c36a;
+    --app-tone-8: #f29a76;
+  }
+
+  :root[data-theme="light"] {
+    --app-panel-shadow: 0 12px 40px rgb(20 40 30 / 0.08);
+    --app-tone-1: #0b8a62;
+    --app-tone-2: #1f6fc4;
+    --app-tone-3: #a86a00;
+    --app-tone-4: #c23f72;
+    --app-tone-5: #7350cf;
+    --app-tone-6: #0a7f94;
+    --app-tone-7: #857200;
+    --app-tone-8: #c2521f;
+  }
+
+  /* The Assistant's fills are clear or tinted with the accent, never gray (docs/DESIGN.md). Its dialogs
+     and the instruction box lie outside its page. */
+  .assist,
+  .assist-dialog,
+  .ask {
+    --app-card: color-mix(in srgb, var(--t-accent) 5%, transparent);
+    --app-well: color-mix(in srgb, var(--t-accent) 7%, transparent);
+    --ui-button-bg: color-mix(in srgb, var(--t-accent) 12%, transparent);
+    --ui-button-bg-hover: color-mix(in srgb, var(--t-accent) 20%, transparent);
+    --ui-hover-bg-soft: color-mix(in srgb, var(--t-accent) 9%, transparent);
+    --ui-field-bg: color-mix(in srgb, var(--t-accent) 6%, transparent);
+    --ui-check-bg: transparent;
+    --ui-check-border-color: color-mix(in srgb, var(--t-accent-text) 60%, transparent);
+  }
+}

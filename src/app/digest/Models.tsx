@@ -49,7 +49,7 @@ export function Models() {
   return (
     <section className="brief-section models" id="models" onInput={() => setTyped(true)}>
       <h3>Models</h3>
-      <p className="muted note">
+      <p className="secondary note">
         Which model each of Envoy's tasks runs on. Presets and provider keys are shared with your other
         applications.
       </p>
@@ -76,7 +76,7 @@ export function ModelNote() {
   const preset = data.presets.find((p) => p.id === task.preset)?.name ?? task.preset;
   const problem = task.resolved?.problem?.message;
   return (
-    <p className="muted note">
+    <p className="secondary note">
       {problem ?? `Stories are judged by your ${preset} preset.`}{" "}
       <button type="button" className="link" onClick={openModels}>
         {problem ? "Choose one in Models" : "Change in Models"}
@@ -98,20 +98,20 @@ export function BriefUsage({ usage }: { usage: Usage }) {
   const steps = usage.steps ?? [];
   if (steps.length === 0) return null;
   return (
-    <section className="pane glass side-card">
+    <section className="pane card side-card">
       <h3>This brief used</h3>
       <ul className="usage">
         {steps.map((s) => (
           <li key={`${s.task} ${s.provider} ${s.model}`}>
             <span>{STEPS[s.task] ?? s.task}</span>
             <span className="usage-tokens">{tokens.format(s.inputTokens + s.outputTokens)} tokens</span>
-            <span className="muted usage-on">
+            <span className="secondary usage-on">
               {PROVIDERS[s.provider] ?? s.provider}, {s.model}
             </span>
           </li>
         ))}
       </ul>
-      {usage.xPosts > 0 && <p className="muted">{usage.xPosts} X posts read</p>}
+      {usage.xPosts > 0 && <p className="secondary">{usage.xPosts} X posts read</p>}
     </section>
   );
 }

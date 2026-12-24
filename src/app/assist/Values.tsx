@@ -22,7 +22,7 @@ export function Values({
         ))}
       </div>
     );
-  if (rows.length === 0) return <p className="muted note">No values are kept for this change.</p>;
+  if (rows.length === 0) return <p className="secondary note">No values are kept for this change.</p>;
   return (
     <table className="values">
       <thead>

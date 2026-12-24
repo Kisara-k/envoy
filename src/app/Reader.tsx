@@ -43,7 +43,7 @@ export function Reader() {
 
   if (!s.openKey) {
     return (
-      <section className="pane glass reader" aria-label="Conversation">
+      <section className="pane card reader" aria-label="Conversation">
         <div className="empty">
           <Mail size={30} />
           <h2>No conversation open</h2>
@@ -58,12 +58,12 @@ export function Reader() {
   const inBin = thread?.labels.includes("TRASH") ?? false;
 
   return (
-    <section className="pane glass reader" aria-label="Conversation">
+    <section className="pane card reader" aria-label="Conversation">
       <header className="reader-head">
         <button
-          className="icon-btn back"
+          className="btn ghost icon back"
           aria-label="Back to the list"
-          data-tip="Back to the list (Esc)"
+          data-tooltip="Back to the list (Esc)"
           onClick={s.close}
         >
           <ArrowLeft size={18} />
@@ -71,7 +71,7 @@ export function Reader() {
         <div className="reader-title">
           <h2>{s.detail?.subject ?? listed?.subject ?? "Opening"}</h2>
           {thread && (
-            <span className="tag">
+            <span className="badge tag">
               <span
                 className="dot"
                 style={{ "--tone": toneOf(s.accounts, thread.accountId) } as React.CSSProperties}
@@ -81,7 +81,7 @@ export function Reader() {
           )}
         </div>
         {thread && s.readOnly && (
-          <span className="tag" data-tip="Envoy only reads your mail. Change this in Settings">
+          <span className="badge tag" data-tooltip="Envoy only reads your mail. Change this in Settings">
             <span>Read-only</span>
           </span>
         )}
@@ -90,7 +90,7 @@ export function Reader() {
             {inInbox ? (
               <button
                 className="btn"
-                data-tip="Archive (E)"
+                data-tooltip="Archive (E)"
                 aria-label="Archive"
                 onClick={() => void s.act(thread, "archive")}
               >
@@ -101,7 +101,7 @@ export function Reader() {
               !inBin && (
                 <button
                   className="btn"
-                  data-tip="Move back to the inbox"
+                  data-tooltip="Move back to the inbox"
                   aria-label="Move to inbox"
                   onClick={() => void s.act(thread, "move_to_inbox")}
                 >
@@ -113,7 +113,7 @@ export function Reader() {
             {inBin ? (
               <button
                 className="btn"
-                data-tip="Take out of the bin"
+                data-tooltip="Take out of the bin"
                 aria-label="Restore"
                 onClick={() => void s.act(thread, "move_to_inbox")}
               >
@@ -122,8 +122,8 @@ export function Reader() {
               </button>
             ) : (
               <button
-                className="btn quiet danger"
-                data-tip="Move to bin (Delete)"
+                className="btn ghost danger"
+                data-tooltip="Move to bin (Delete)"
                 aria-label="Move to bin"
                 onClick={() => void s.act(thread, "trash")}
               >
@@ -133,18 +133,18 @@ export function Reader() {
             )}
             <span className="sep" />
             <button
-              className="icon-btn"
+              className="btn ghost icon"
               aria-label={thread.unread ? "Mark as read" : "Mark as unread"}
-              data-tip={thread.unread ? "Mark as read (U)" : "Mark as unread (U)"}
+              data-tooltip={thread.unread ? "Mark as read (U)" : "Mark as unread (U)"}
               onClick={() => void s.act(thread, thread.unread ? "mark_read" : "mark_unread")}
             >
               {thread.unread ? <MailOpen size={17} /> : <Mail size={17} />}
             </button>
             <button
-              className="icon-btn"
+              className="btn ghost icon"
               aria-pressed={thread.starred}
               aria-label={thread.starred ? "Remove star" : "Star"}
-              data-tip={thread.starred ? "Remove star (S)" : "Star (S)"}
+              data-tooltip={thread.starred ? "Remove star (S)" : "Star (S)"}
               onClick={() => void s.act(thread, thread.starred ? "unstar" : "star")}
             >
               <Star size={17} />
@@ -212,7 +212,7 @@ function Messages({ messages, showRemote }: { messages: Message[]; showRemote: b
                 {m.from.name && expanded && <span>{m.from.email}</span>}
                 {!expanded && <span>{m.snippet}</span>}
               </span>
-              <span className="when" data-tip={fullDate(m.dateMs)}>
+              <span className="when" data-tooltip={fullDate(m.dateMs)}>
                 {shortDate(m.dateMs)}
               </span>
               {expanded && (
@@ -231,7 +231,7 @@ function Messages({ messages, showRemote }: { messages: Message[]; showRemote: b
                 {m.attachments.length > 0 && (
                   <ul className="attachments" aria-label="Attachments">
                     {m.attachments.map((a, i) => (
-                      <li className="file" key={i} data-tip={a.filename}>
+                      <li className="file" key={i} data-tooltip={a.filename}>
                         <Paperclip className="icon" size={14} />
                         <span>{a.filename}</span>
                         <small>{fileSize(a.size)}</small>
@@ -310,5 +310,7 @@ function HtmlBody({ html, showRemote, title }: { html: string; showRemote: boole
     };
   }, [doc]);
 
-  return <iframe ref={frame} title={title} sandbox="allow-same-origin" srcDoc={doc} style={{ height }} />;
+  return (
+    <iframe ref={frame} aria-label={title} sandbox="allow-same-origin" srcDoc={doc} style={{ height }} />
+  );
 }

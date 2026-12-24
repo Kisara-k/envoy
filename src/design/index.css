@@ -1,0 +1,40 @@
+/* Every style of the window, weakest first. `reset` is below the shared controls, so that they keep
+   their own spacing; `theme` and `user` are reserved (src/theme-kit/ui/README.md, "Injection"). */
+@layer reset, ui-kit, app, theme, user;
+@import "../theme-kit/ui/tokens.css";
+@import "../theme-kit/ui/ui-kit.css";
+@import "./tokens.css";
+@import "./app.css" layer(app);
+@import "./views.css" layer(app);
+@import "./assist.css" layer(app);
+@import "./models.css";
+
+@layer reset {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+  }
+  button:enabled {
+    cursor: pointer;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ol,
+  ul {
+    margin: 0;
+  }
+  ol,
+  ul {
+    list-style: none;
+    padding: 0;
+  }
+  [hidden] {
+    display: none !important;
+  }
+}
