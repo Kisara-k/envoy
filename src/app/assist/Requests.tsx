@@ -15,6 +15,7 @@ import { api } from "../../core/api";
 import { needsOwner, useAssist } from "../../core/assist";
 import type { RequestView } from "../../core/assist-types";
 import { ago } from "../../core/digest-format";
+import { useUnsaved } from "../../core/unsaved";
 import { LoadError } from "../digest/Opportunities";
 import { RequestChanges } from "./Changes";
 import { STATES } from "./text";
@@ -39,6 +40,7 @@ const ICONS = {
 
 function Question({ request, act }: { request: RequestView; act: (c: () => Promise<unknown>) => void }) {
   const [text, setText] = useState("");
+  useUnsaved(text.trim() !== "");
   const question = request.question!;
   const answer = (value: string) => act(() => api.assistAnswer(request.id, question.id, value));
 
@@ -93,6 +95,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
   const [showChanges, setShowChanges] = useState(false);
   const [adding, setAdding] = useState(false);
   const [more, setMore] = useState("");
+  useUnsaved(adding && more.trim() !== "");
   const [stopping, setStopping] = useState(false);
   const card = useRef<HTMLLIElement>(null);
   const reveal = useAssist((s) => s.reveal);

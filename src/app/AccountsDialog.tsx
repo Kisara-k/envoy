@@ -3,6 +3,7 @@ import { Check, Plus, X } from "lucide-react";
 import { api } from "../core/api";
 import { useMail } from "../core/store";
 import { messageOf } from "../core/types";
+import { useUnsaved } from "../core/unsaved";
 import { toneOf } from "../design/tones";
 
 const CONSOLE = "https://console.cloud.google.com/auth/overview";
@@ -16,6 +17,8 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+
+  useUnsaved(text !== "" || secret !== "" || s.signingIn);
 
   useEffect(() => {
     const dialog = ref.current;

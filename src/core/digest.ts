@@ -16,7 +16,16 @@ import type {
 import { useMail } from "./store";
 import { messageOf } from "./types";
 
-export type ViewName = "today" | "inbox" | "opportunities" | "library" | "mail" | "sources" | "settings";
+export const VIEW_NAMES = [
+  "today",
+  "inbox",
+  "opportunities",
+  "library",
+  "mail",
+  "sources",
+  "settings",
+] as const;
+export type ViewName = (typeof VIEW_NAMES)[number];
 
 interface State {
   view: ViewName;

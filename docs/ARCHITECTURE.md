@@ -183,7 +183,8 @@ groups)`, `tidy`, `clear`.
   everything else, `src/core/assist.ts` for requests).
 - Events from the shell: `envoy://run` (a run starts, progresses or ends), `envoy://whatsapp` (link state
   or a stored message), `envoy://data-changed` (a list of `Changed`; views load again), `envoy://requests`
-  (the id of a changed request) and `envoy://open` (the connection asks the window to show something).
+  (the id of a changed request) and `envoy://open` (the connection asks the window to show something; a
+  page still loading takes it with `take_open`).
 - Other processes: once a minute and when the window is shown, the shell compares SQLite's
   `data_version`; after a write by the command line it applies read-only and autostart again and reports
   everything as changed.
@@ -221,7 +222,7 @@ connection on 127.0.0.1 and writes a registration file, with port and token, to 
 removes the file. `read` covers everything the owner reads in Envoy, mail and chats of every account
 included; what needs a model is handed to the queue with `request`; `action` writes through `DigestService`
 into the journal, and a destructive one returns `needs_approval` and waits in Envoy's window. She starts a
-closed Envoy with `--background`, which shows no window; a second start with that flag or `--hidden` leaves
+closed Envoy with `--background`, which creates no window; a second start with that flag or `--hidden` leaves
 the running one as it is.
 
 ## Models
@@ -261,8 +262,14 @@ Models page mounts its interface. A task with no model says so; nothing else swi
 ## Runtime and deployment
 `pnpm app:build` produces `target/release/envoy.exe` (no installer) and `cargo build --release -p envoy-cli`
 produces `envoy-cli.exe`. A git-ignored `Envoy.lnk` in the repository root points at the window. One
-window instance at a time; closing the window keeps Envoy in the notification area unless that is
-switched off; with autostart on, Windows starts it hidden at sign-in.
+window instance at a time; with autostart on, Windows starts it hidden at sign-in.
+
+Window lifecycle (`src-tauri/src/lifecycle.rs`): closing the window destroys it and its WebView while the
+process, tray, schedule, WhatsApp link and Franziska's connection go on, unless `keepInTray` is off, when
+Envoy ends. A hidden start creates no window. The tray, a second start or Franziska's `open` creates it from
+its entry in `tauri.conf.json` (`create: false`). Runs and requests belong to the process and go on; the new
+page reads their state and opens on the page last shown (`src/core/page.ts`). While the page holds unsaved
+text, an undecided undo or a waiting sign-in (`src/core/unsaved.ts`), closing only hides the window.
 
 ## Significant design decisions
 Current outcome only; reasoning, alternatives and superseded decisions are in the linked records.
@@ -280,6 +287,7 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D8 | Models are the owner's presets through the shared library (Claude through the owner's Claude Code program, OpenRouter, Ollama); no model or price is built in | accepted | 2026-12-22-models-are-settings |
 | D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |
+| D14 | Closing to the notification area destroys the window; unsaved text keeps it, hidden | accepted | 2026-12-24-close-destroys-the-window |
 | D9 | Read-only mode, on by default: `MailService` and `Link` each hold a flag that starts set and refuse changes while it is; `DigestService` carries the setting into both through `Host` | accepted | 2026-12-15-read-only-mode |
 
 ## Risks and open questions

@@ -6,6 +6,7 @@ import type { ModelsData } from "../../agent-kit/models/types";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
 import type { Usage } from "../../core/digest-types";
+import { useUnsaved } from "../../core/unsaved";
 
 /** Set when something asks for the Models section before Settings is on screen. */
 let wanted = false;
@@ -28,19 +29,25 @@ const CHANGES = ["set_key", "set_provider", "save_preset", "delete_preset", "set
 
 export function Models() {
   const reload = useDigest((s) => s.reload);
+  // The shared page keeps its forms to itself: anything typed counts until a change is stored.
+  const [typed, setTyped] = useState(false);
+  useUnsaved(typed);
   const call = useCallback<Call>(
     async (cmd, args) => {
       const result = await api.modelsUi(cmd, args);
       // Once the page has its height, a link to it can be followed.
       if (cmd === "get") requestAnimationFrame(reveal);
       // What the rest of the window says about models follows the change.
-      if (CHANGES.includes(cmd)) void reload();
+      if (CHANGES.includes(cmd)) {
+        setTyped(false);
+        void reload();
+      }
       return result;
     },
     [reload],
   );
   return (
-    <section className="brief-section models" id="models">
+    <section className="brief-section models" id="models" onInput={() => setTyped(true)}>
       <h3>Models</h3>
       <p className="muted note">
         Which model each of Envoy's tasks runs on. Presets and provider keys are shared with your other

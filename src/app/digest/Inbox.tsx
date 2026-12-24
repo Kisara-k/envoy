@@ -14,6 +14,7 @@ import { useMail } from "../../core/store";
 import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
+import { useUnsaved } from "../../core/unsaved";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { open } from "./Story";
 
@@ -216,6 +217,7 @@ function Reading({
 function Chat({ chat, connected }: { chat: string; connected: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [text, setText] = useState("");
+  useUnsaved(text.trim() !== "");
   const [sending, setSending] = useState(false);
   const readOnly = useMail((s) => s.readOnly);
   const end = useRef<HTMLLIElement>(null);

@@ -135,6 +135,8 @@ export interface ShellApi {
   /** What was last asked to be shown, once; null when there is nothing. */
   takeOpen(): Promise<OpenTarget | null>;
   onOpen(listener: () => void): Promise<() => void>;
+  /** Whether the page holds something typed that is not sent or saved yet. */
+  setUnsaved(on: boolean): Promise<void>;
 }
 
 export type Api = MailApi & DigestApi & AssistApi & ShellApi;

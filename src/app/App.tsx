@@ -27,7 +27,9 @@ import { Sources } from "./digest/Sources";
 import { Marks, StoryTitle } from "./digest/Story";
 import { Today } from "./digest/Today";
 import { keyOf } from "../core/listing";
+import { keepPage } from "../core/page";
 import { useMail } from "../core/store";
+import { useUnsaved } from "../core/unsaved";
 import { installTips } from "../design/tips";
 import { AccountsDialog } from "./AccountsDialog";
 import { AskBar } from "./assist/AskBar";
@@ -62,6 +64,9 @@ export function App() {
   const outside = useDigest((s) => s.outside);
   // The Assistant's page lies over the chosen view; choosing a view puts it away.
   const assisting = useAssist((s) => s.open);
+  useEffect(() => keepPage(assisting ? "assistant" : view), [assisting, view]);
+  // An instruction being typed, or an undo that waits for a choice.
+  useUnsaved(useAssist((s) => s.draft.trim() !== "" || s.conflicts.length > 0));
   const inMail = view === "mail" && !assisting;
   const go = (name: ViewName) => {
     useAssist.getState().close();
@@ -96,8 +101,9 @@ export function App() {
           setShownItem(target.item);
         }
       }, say);
-    void take();
     const stop = api.onOpen(() => void take());
+    // Once it is listening, so that nothing asked for while the page loads is missed.
+    void stop.then(take);
     return () => void stop.then((off) => off());
   }, []);
   useEffect(() => void useMail.getState().init(), []);

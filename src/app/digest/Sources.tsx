@@ -11,6 +11,7 @@ import {
   type Trial,
 } from "../../core/digest-types";
 import { messageOf } from "../../core/types";
+import { useUnsaved } from "../../core/unsaved";
 import { LoadError } from "./Opportunities";
 
 const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
@@ -145,6 +146,7 @@ export function Sources() {
   const [failed, setFailed] = useState<string | null>(null);
   const version = useDigest((s) => s.version);
   const [draft, setDraft] = useState<Source>(blank("feed"));
+  useUnsaved(JSON.stringify(draft) !== JSON.stringify(blank(draft.kind)));
   const [trial, setTrial] = useState<Trial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"try" | "add" | null>(null);

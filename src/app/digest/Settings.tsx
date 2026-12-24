@@ -5,6 +5,7 @@ import { say, useDigest } from "../../core/digest";
 import type { KeyName, KeyStatus, Settings as SettingsData } from "../../core/digest-types";
 import { useMail } from "../../core/store";
 import { messageOf } from "../../core/types";
+import { useUnsaved } from "../../core/unsaved";
 import { Models, ModelNote } from "./Models";
 
 const KEYS: [KeyName, string, string, string][] = [
@@ -33,6 +34,7 @@ function Key({
   changed: () => void;
 }) {
   const [value, setValue] = useState("");
+  useUnsaved(value !== "");
   const [busy, setBusy] = useState(false);
   const store = async (next: string) => {
     setBusy(true);
@@ -129,6 +131,9 @@ export function Settings({
   const [keys, setKeys] = useState<KeyStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const patch = form ? edited(form.saved, form.draft) : {};
+  const dirty = Object.keys(patch).length > 0;
+  useUnsaved(dirty);
 
   const loadKeys = () => api.keyStatus().then(setKeys, say);
   // Read again after a change made anywhere; fields being edited here keep their text.
@@ -158,8 +163,6 @@ export function Settings({
     setDraft({ ...draft, [key]: value });
     setDone(false);
   };
-  const patch = edited(saved, draft);
-  const dirty = Object.keys(patch).length > 0;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);

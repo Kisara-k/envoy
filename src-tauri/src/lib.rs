@@ -4,8 +4,10 @@
 mod assist_commands;
 mod commands;
 mod digest_commands;
+mod lifecycle;
 mod whatsapp_commands;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -16,17 +18,15 @@ use envoy_mail::{Config, Endpoints, KeyringStore, MailService, paths};
 use envoy_whatsapp::Link;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Notify;
 
 /// Debug builds keep their own data folder and credentials, apart from the real ones.
 const DEV: bool = cfg!(debug_assertions);
-/// Given by the autostart entry, so that starting with Windows does not put a window on screen.
-const HIDDEN: &str = "--hidden";
-/// Given by a program that starts Envoy to use it; the same as `--hidden`.
-const BACKGROUND: &str = "--background";
+/// The window's label in `tauri.conf.json`, which holds its settings.
+const MAIN: &str = "main";
 /// Tells the window that there is something to show; it takes it with `take_open`.
 const OPEN_EVENT: &str = "envoy://open";
 
@@ -40,6 +40,19 @@ fn take_open(opening: tauri::State<'_, Opening>) -> Option<OpenTarget> {
     opening.0.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
+/// Whether the page holds something typed that is not sent or saved yet.
+#[derive(Default)]
+struct Unsaved(AtomicBool);
+
+#[tauri::command]
+fn set_unsaved(unsaved: tauri::State<'_, Unsaved>, on: bool) {
+    unsaved.0.store(on, Ordering::Relaxed);
+}
+
+/// Held while the window is created or brought forward, so that two requests make one window.
+#[derive(Default)]
+struct WindowLock(Mutex<()>);
+
 /// Starts or stops the connection for Franziska to match the owner's switch.
 fn sync_link(app: &AppHandle) {
     let Some(link) = app.try_state::<Arc<AppLink>>() else { return };
@@ -50,10 +63,6 @@ fn sync_link(app: &AppHandle) {
             eprintln!("The connection for Franziska did not start: {problem}");
         }
     });
-}
-
-fn wants_no_window(args: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
-    args.into_iter().any(|a| a.as_ref() == HIDDEN || a.as_ref() == BACKGROUND)
 }
 
 /// What a change means outside the digest library.
@@ -99,14 +108,38 @@ fn looked(app: &AppHandle) {
     }
 }
 
+fn keeps_in_tray(app: &AppHandle) -> bool {
+    app.try_state::<Arc<DigestService>>().is_some_and(|digest| digest.settings().is_ok_and(|s| s.keep_in_tray))
+}
+
+fn create_window(app: &AppHandle) -> tauri::Result<()> {
+    let windows = &app.config().app.windows;
+    let config = windows.iter().find(|w| w.label == MAIN).ok_or(tauri::Error::WindowNotFound)?;
+    app.state::<Unsaved>().0.store(false, Ordering::Relaxed);
+    WebviewWindowBuilder::from_config(app, config)?.build()?;
+    Ok(())
+}
+
+/// Brings the window forward, creating it when there is none. Creating a window in an event handler
+/// deadlocks on Windows, so this runs on its own thread.
 fn show(app: &AppHandle) {
-    look_outside(app);
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-        looked(app);
-    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        look_outside(&app);
+        let lock = app.state::<WindowLock>();
+        let _held = lock.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if app.get_webview_window(MAIN).is_none()
+            && let Err(problem) = create_window(&app)
+        {
+            eprintln!("The window could not be opened: {problem}");
+        }
+        if let Some(window) = app.get_webview_window(MAIN) {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+            looked(&app);
+        }
+    });
 }
 
 /// Tells the owner what a background run found: a new brief, and messages that need them. Names
@@ -177,13 +210,19 @@ pub fn run() {
     tauri::Builder::default()
         // A second start asking for no window leaves the running one as it is.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !wants_no_window(&args) {
+            if !lifecycle::wants_no_window(&args) {
                 show(app);
             }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![HIDDEN])))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![lifecycle::HIDDEN]),
+        ))
+        .manage(Opening::default())
+        .manage(Unsaved::default())
+        .manage(WindowLock::default())
         .setup(|app| {
             let (app_name, secret_service) = envoy_digest::names(DEV);
             let data_dir = paths::data_dir(app_name);
@@ -235,7 +274,6 @@ pub fn run() {
             app.manage(digest.clone());
             let assist: Assist = assist_commands::start(app.handle(), data_dir, digest.clone(), history.clone())?;
             app.manage(assist.clone());
-            app.manage(Opening::default());
             let show_for_link = {
                 let handle = app.handle().clone();
                 move |target: OpenTarget| {
@@ -257,7 +295,6 @@ pub fn run() {
                 shared: None,
                 show: Arc::new(show_for_link),
             })));
-            sync_link(app.handle());
 
             let open = MenuItem::with_id(app, "open", "Open Envoy", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -283,11 +320,12 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            if !wants_no_window(std::env::args()) {
+            if !lifecycle::wants_no_window(std::env::args()) {
+                create_window(app.handle())?;
                 looked(app.handle());
-            } else if let Some(window) = app.get_webview_window("main") {
-                let _ = window.hide();
             }
+            // After the window, which a request over the connection could otherwise create as well.
+            sync_link(app.handle());
             keep_time(app.handle().clone(), digest, arrived);
             watch_outside(app.handle().clone());
             Ok(())
@@ -297,10 +335,15 @@ pub fn run() {
             if let WindowEvent::Focused(_) = event {
                 looked(window.app_handle());
             }
-            // Closing the window leaves Envoy in the tray, so the brief is still written on time.
+            // Closing destroys the window and its WebView; the run loop below decides whether Envoy
+            // goes on. Unsaved text keeps the page, hidden.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let digest = window.state::<Arc<DigestService>>();
-                if digest.settings().is_ok_and(|s| s.keep_in_tray) {
+                let app = window.app_handle();
+                if window.is_focused().unwrap_or(false) {
+                    looked(app);
+                }
+                let unsaved = app.state::<Unsaved>().0.load(Ordering::Relaxed);
+                if lifecycle::hides_on_close(keeps_in_tray(app), unsaved) {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -362,15 +405,23 @@ pub fn run() {
             assist_commands::history_restore_profile,
             assist_commands::history_erase,
             take_open,
+            set_unsaved,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Envoy")
-        .run(|app, event| {
-            // Leaves the registration saying that Envoy is not running.
-            if let tauri::RunEvent::Exit = event
-                && let Some(link) = app.try_state::<Arc<AppLink>>()
-            {
-                tauri::async_runtime::block_on(link.close());
+        .run(|app, event| match event {
+            // In the tray Envoy goes on without a window, so the brief is still written on time.
+            RunEvent::ExitRequested { code, api, .. } => {
+                if lifecycle::stays_running(code, keeps_in_tray(app)) {
+                    api.prevent_exit();
+                }
             }
+            // Leaves the registration saying that Envoy is not running.
+            RunEvent::Exit => {
+                if let Some(link) = app.try_state::<Arc<AppLink>>() {
+                    tauri::async_runtime::block_on(link.close());
+                }
+            }
+            _ => {}
         });
 }
