@@ -716,14 +716,8 @@
 }
 
 /* The shared controls, where Envoy needs something of its own */
-.btn.icon[aria-pressed="true"],
 .btn.icon[aria-current="page"] {
   color: var(--t-accent-text);
-}
-.btn.icon[aria-pressed="true"] svg {
-  fill: currentColor;
-}
-.btn.icon[aria-current="page"] {
   background: var(--app-selected);
 }
 .tag {

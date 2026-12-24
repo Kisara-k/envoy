@@ -731,10 +731,6 @@ button.story-title:hover {
 .msg .flag {
   margin-top: 7px;
 }
-.msg .flag[aria-pressed="true"] {
-  color: var(--t-accent-text);
-  background: var(--app-selected);
-}
 .msg .chev {
   flex: none;
   margin-top: 15px;
@@ -889,8 +885,7 @@ button.story-title:hover {
 .entry-foot .next {
   margin-left: auto;
 }
-.entry-foot .next,
-.msg .flag[aria-pressed="true"] {
+.entry-foot .next {
   background: var(--app-selected);
 }
 
