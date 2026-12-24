@@ -184,10 +184,10 @@ button.story-title:hover {
   color: var(--t-text-2);
 }
 .lane[data-lane="knowledge"] {
-  color: var(--t-info);
+  color: var(--app-lane-knowledge);
 }
 .lane[data-lane="opportunity"] {
-  color: var(--t-warning);
+  color: var(--app-lane-opportunity);
 }
 .lane[data-lane="mail"] {
   color: var(--t-accent-text);
@@ -225,7 +225,7 @@ button.story-title:hover {
   font-variant-numeric: tabular-nums;
 }
 .deadline[data-soon="true"] > span:nth-child(2) {
-  color: var(--t-warning);
+  color: var(--ui-warning);
   font-weight: var(--ui-weight-semibold);
 }
 .deadline[data-passed="true"] > :is(b, span:nth-child(2)) {
@@ -374,7 +374,7 @@ button.story-title:hover {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--t-danger);
+  color: var(--ui-danger);
   font-size: var(--ui-text-sm);
   text-align: left;
 }
@@ -458,7 +458,7 @@ button.story-title:hover {
   flex-basis: 100%;
   gap: 7px;
   padding-bottom: 3px;
-  color: var(--t-danger);
+  color: var(--ui-danger);
 }
 .filter-problem svg {
   flex: none;
@@ -500,7 +500,7 @@ button.story-title:hover {
   line-height: 1.35;
 }
 .source-name .noise {
-  color: var(--t-warning);
+  color: var(--ui-warning);
 }
 .source[data-off="true"] .source-name b {
   color: var(--t-text-2);
@@ -655,13 +655,13 @@ button.story-title:hover {
   gap: 8px;
   padding: 9px 11px;
   border-radius: var(--app-well-radius);
-  background: var(--t-warning-subtle);
+  background: var(--ui-warning-subtle);
   color: var(--t-text);
 }
 .link-card .warn svg {
   flex: none;
   margin-top: 2px;
-  color: var(--t-warning);
+  color: var(--ui-warning);
 }
 .pair-code {
   width: 208px;

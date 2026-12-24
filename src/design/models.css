@@ -10,7 +10,7 @@
   --ak-text: var(--t-text);
   --ak-muted: var(--t-text-2);
   --ak-accent: var(--t-accent-text);
-  --ak-danger: var(--t-danger);
+  --ak-danger: var(--ui-danger);
   --ak-radius: var(--ui-field-radius);
   --ak-gap: 10px;
   font-size: var(--ui-text-md);

@@ -30,6 +30,10 @@
     --app-tone-6: #7fd7e6;
     --app-tone-7: #d6c36a;
     --app-tone-8: #f29a76;
+
+    /* The kinds of story, told apart by colour (docs/DESIGN.md); mail has the accent. */
+    --app-lane-knowledge: #43acfb;
+    --app-lane-opportunity: #da950b;
   }
 
   :root[data-theme="light"] {
@@ -42,6 +46,8 @@
     --app-tone-6: #0a7f94;
     --app-tone-7: #857200;
     --app-tone-8: #c2521f;
+    --app-lane-knowledge: #0068a5;
+    --app-lane-opportunity: #865900;
   }
 
   /* The Assistant's fills are clear or tinted with the accent, never gray (docs/DESIGN.md). Its dialogs

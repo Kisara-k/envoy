@@ -164,7 +164,7 @@
 }
 .nav-warn {
   flex: none;
-  color: var(--t-danger);
+  color: var(--ui-danger);
 }
 .dot {
   width: 9px;
@@ -218,7 +218,7 @@
   line-height: 1.35;
 }
 .banner > svg {
-  color: var(--t-danger);
+  color: var(--ui-danger);
 }
 .banner p {
   flex: 1;
@@ -646,7 +646,7 @@
   flex-wrap: wrap;
 }
 .error {
-  color: var(--t-danger);
+  color: var(--ui-danger);
   font-size: var(--ui-text-sm);
   line-height: 1.4;
 }
@@ -676,7 +676,7 @@
   font-size: var(--ui-text-md);
 }
 .account-name small {
-  color: var(--t-danger);
+  color: var(--ui-danger);
   font-size: var(--ui-text-xs);
 }
 .waiting {
@@ -801,13 +801,6 @@ textarea.input {
 }
 .dialog .dialog-head h2 {
   margin: 0;
-}
-/* A tooltip lifted over an open dialog (dialog-tips.ts) keeps its place and look. */
-.anchored-tooltip:popover-open {
-  inset: auto;
-  margin: 0;
-  border: 0;
-  overflow: visible;
 }
 .grow {
   flex: 1;

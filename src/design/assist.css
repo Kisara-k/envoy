@@ -111,7 +111,7 @@
   color: var(--t-accent-text);
 }
 .request[data-state="stopped"] .state {
-  color: var(--t-danger);
+  color: var(--ui-danger);
 }
 .follow-up {
   font-size: var(--ui-text-sm);
@@ -155,7 +155,7 @@
 .stopped-why {
   font-size: var(--ui-text-sm);
   line-height: 1.45;
-  color: var(--t-danger);
+  color: var(--ui-danger);
 }
 .ask-owner {
   display: grid;
@@ -169,8 +169,8 @@
   overflow-wrap: anywhere;
 }
 .ask-owner.approval {
-  border-color: color-mix(in srgb, var(--t-warning) 35%, transparent);
-  background: var(--t-warning-subtle);
+  border-color: color-mix(in srgb, var(--ui-warning) 35%, transparent);
+  background: var(--ui-warning-subtle);
 }
 /* A question that lists sources has one to a line. */
 .ask-owner > p {

@@ -18,6 +18,10 @@ worked out from the owner's appearance settings. What only Envoy needs is in `sr
 (`--app-...`, with light values). No stylesheet of Envoy writes a color, text size, corner or duration
 itself. This file records the decisions.
 
+Errors, warnings, success and information have the kit's `--ui-danger`, `--ui-warning`, `--ui-success` and
+`--ui-info`, set at the top of `src/theme-kit/ui/tokens.css`. Accounts and kinds of story are only told apart
+by colour and have their own values (`--app-tone-...`, `--app-lane-...`).
+
 ## Direction
 Given by the owner: the glass look of the image-translate page. A deep dark canvas lit by two soft radial
 gradients (base tint, accent), panels with a hairline border and a soft shadow. Green default: deep green
@@ -46,20 +50,20 @@ not go below 900 x 600.
   owner's own mark (pressed: accent fill); a chevron shows that the row opens in place.
 - Open chat: bubbles in a well, the owner's own to the right in the accent fill, others to the left with
   the sender's name in mint; below it one text box and one accent Send button.
-- Linking card: a well holding the explanation, the risk in an amber-tinted box with an icon, a checkbox
+- Linking card: a well holding the explanation, the risk in a box tinted as a warning with an icon, a checkbox
   that enables the one button; then the code on a white rounded square (the only white surface in the
   app, because scanners need the contrast) beside three numbered steps.
 - Brief entry: a borderless card with the title (opens the source), one or two sentences, a muted line
   led by a small mint WHY, then the source tag and signals. Save, more like this, less like this and
   dismiss are icon buttons at the top right of every story, here and in the Library. The next step of an
   opportunity or a message is one accent-filled button at the end of the foot.
-- Opportunity facts: a two-column well. The deadline shows the date, how far it is (amber within a week)
+- Opportunity facts: a two-column well. The deadline shows the date, how far it is (a warning within a week)
   and whether Envoy read it on the opportunity's own page or it is not confirmed.
 - Lanes are named in colour only as text in Library rows (blue knowledge, amber opportunity, mint mail);
   stories set aside are outlined instead of filled and say why.
 - Section labels are small uppercase muted text with a count chip; choices among a few (which
   opportunities, which stories, a decision) are segmented buttons.
-- Sources are rows: switch, name with the state of the last read (red with an icon when it failed), kind,
+- Sources are rows: switch, name with the state of the last read (as an error with an icon when it failed), kind,
   interval, story count, remove.
 - Settings saves the form as a whole from a bar that stays at the bottom of the panel; keys are stored one
   at a time and never shown again.
@@ -74,8 +78,7 @@ not go below 900 x 600.
   line. HTML messages are shown on white, as written; plain text uses the theme.
 - States: list placeholders while loading, banners above the list for an unreachable server or an expired
   sign-in with the action beside them, a toast at the bottom right when an action failed or an undo was made.
-- Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`. While a dialog
-  is open, `src/design/dialog-tips.ts` lifts them above it.
+- Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`.
 - Controls: lists, number and time boxes, switches, segmented choices and toasts are the kit's. None is drawn by
   the browser. The shared Models page brings its own list boxes, which `models.css` draws like the kit's.
 - Appearance stands in Settings outside the form: it applies at once, the form waits for Save.
@@ -83,7 +86,7 @@ not go below 900 x 600.
 - Ask bar: one glass input above every view, at most 760 px, with the Assistant's icon in the accent. Its
   border turns accent with focus; "Working" or "n need you" sits beside the send button.
 - Assistant page: requests newest first; the newest is larger and tinted with the accent. A question is a
-  framed accent block, an approval amber, and both keep their line breaks. Changes are grouped by request,
+  framed accent block, an approval is tinted as a warning, and both keep their line breaks. Changes are grouped by request,
   each with Undo; checkboxes are accent outlines. Nothing on the page, its dialogs or the ask bar has a
   neutral gray fill: fills are clear or mixed from the accent, for which `tokens.css` sets the fill tokens of
   `.assist`, `.assist-dialog` and `.ask` (the owner asked for this about the newest
