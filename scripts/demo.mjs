@@ -182,7 +182,7 @@ await demo(
         await v.say("Say what you want in your own words");
         await v.fill(askBox, "Check my sources more often");
         await v.press("Enter");
-        await v.say("The Assistant gets to work and shows how far it is");
+        await v.say("The Assistant does it and tells you the result");
         await request("Check my sources more often")(page).getByText("Done", { exact: true }).waitFor();
         await v.say("When it is done, it says so");
         await glide(page, request("Clean up the sources"));
@@ -646,7 +646,7 @@ await demo(
         {
           at: group("Show"),
           side: "right",
-          text: "Changes lists every change, also your own. Each can be undone.",
+          text: "Changes lists every change, also your own, with Undo unless it was erased for good.",
         },
         { at: request("Judge today's new stories"), side: "left", text: "How far a running request is." },
         { at: request("Clean up the sources"), side: "right", text: "Big steps wait for your approval." },
