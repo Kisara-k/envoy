@@ -210,7 +210,9 @@ pub fn run() {
     tauri::Builder::default()
         // A second start asking for no window leaves the running one as it is.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !lifecycle::wants_no_window(&args) {
+            if lifecycle::wants_quit(&args) {
+                app.exit(0);
+            } else if !lifecycle::wants_no_window(&args) {
                 show(app);
             }
         }))
@@ -224,6 +226,12 @@ pub fn run() {
         .manage(Unsaved::default())
         .manage(WindowLock::default())
         .setup(|app| {
+            // A running Envoy has taken the arguments by now and this process has ended, so there
+            // is nothing to quit.
+            if lifecycle::wants_quit(std::env::args()) {
+                app.handle().cleanup_before_exit();
+                std::process::exit(0);
+            }
             let (app_name, secret_service) = envoy_digest::names(DEV);
             let data_dir = paths::data_dir(app_name);
             let secrets = Arc::new(KeyringStore::new(secret_service));

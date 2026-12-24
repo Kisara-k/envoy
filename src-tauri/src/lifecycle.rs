@@ -8,9 +8,15 @@
 pub const HIDDEN: &str = "--hidden";
 /// Given by a program that starts Envoy to use it; the same as `--hidden`.
 const BACKGROUND: &str = "--background";
+/// Ends the running Envoy as Quit in the tray menu does; without one running, does nothing.
+const QUIT: &str = "--quit";
 
 pub fn wants_no_window(args: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
     args.into_iter().any(|a| a.as_ref() == HIDDEN || a.as_ref() == BACKGROUND)
+}
+
+pub fn wants_quit(args: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
+    args.into_iter().any(|a| a.as_ref() == QUIT)
 }
 
 /// Whether closing the window hides it instead of destroying it.
@@ -29,10 +35,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hidden_start_wants_no_window() {
+    fn arguments_choose_the_window_and_quitting() {
         assert!(!wants_no_window(["envoy.exe"]));
         assert!(wants_no_window(["envoy.exe", "--hidden"]));
         assert!(wants_no_window(["envoy.exe", "--background"]));
+        assert!(wants_quit(["envoy.exe", "--quit"]));
+        assert!(!wants_quit(["envoy.exe", "--background"]));
     }
 
     #[test]

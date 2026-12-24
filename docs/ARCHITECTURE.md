@@ -270,6 +270,7 @@ Envoy ends. A hidden start creates no window. The tray, a second start or Franzi
 its entry in `tauri.conf.json` (`create: false`). Runs and requests belong to the process and go on; the new
 page reads their state and opens on the page last shown (`src/core/page.ts`). While the page holds unsaved
 text, an undecided undo or a waiting sign-in (`src/core/unsaved.ts`), closing only hides the window.
+`envoy.exe --quit` ends a running Envoy as Quit in the tray does, and does nothing without one.
 
 ## Significant design decisions
 Current outcome only; reasoning, alternatives and superseded decisions are in the linked records.

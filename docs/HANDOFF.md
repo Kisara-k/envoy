@@ -39,7 +39,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   recorded as hers, opening Envoy at the history, and a removal that waited for the owner's yes in
   Envoy's window. Not seen: a request handed to Envoy's Assistant ("drop the noisy feeds") and her
   report of what it did, so AC39 stays unticked.
-- [unverified in the running app] Closing destroys the window, and hidden starts create none: built
+- [unverified in the running app] Closing destroys the window, hidden starts create none, and `--quit`: built
   and unit-tested on 2026-12-24, not yet observed.
 - [unverified] WhatsApp with a real account; anything against real Gmail; Reddit and X; tray,
   notification and autostart by hand; a real brief the owner judges (AC22); OpenRouter and Ollama live.
@@ -83,7 +83,7 @@ All open: none is accepted by the owner.
 
 ## Gotchas
 - One instance per build, whatever `ENVOY_HOME` says: with an Envoy running, a start with another data folder
-  only reaches that one. The page last shown is shared between data folders too.
+  only reaches that one, and `--quit` ends it. The page last shown is shared between data folders too.
 - Futures returned by `MailService` and `DigestService` must stay `Send`; only `cargo check -p envoy` shows
   the error.
 - `pnpm rust:fmt` only checks; format with `cargo fmt -p <crate>`, then `pnpm format`.
