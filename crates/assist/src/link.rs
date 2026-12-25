@@ -64,7 +64,7 @@ const SETTINGS: [(&str, &str, &str); 11] = [
         "Envoy changes nothing in Gmail and sends nothing to WhatsApp. It can be switched on here; only the owner \
          switches it off.",
     ),
-    ("franziskaAccess", "boolean", "Whether Franziska can use Envoy. Only the owner changes it, in Envoy."),
+    ("agentAccess", "boolean", "Whether connected agents can use Envoy. Only the owner changes it, in Envoy."),
 ];
 /// The keys, which are stored or not and never shown.
 const KEYS: [(&str, &str); 2] = [("x", "The X API bearer token."), ("reddit", "The Reddit API client.")];
@@ -144,7 +144,7 @@ impl AppLink {
         if server.closed {
             return Ok(());
         }
-        let allowed = self.functions.service.settings().map(|s| s.franziska_access);
+        let allowed = self.functions.service.settings().map(|s| s.agent_access);
         if matches!(allowed, Ok(true)) {
             if server.handle.is_none() {
                 let shared = self.shared.clone().ok_or("The shared folder was not found.")?;
@@ -835,8 +835,8 @@ impl Functions {
                 if setting.secret {
                     return Err(not_allowed("Keys are stored by the owner, in Envoy."));
                 }
-                if key == "franziskaAccess" {
-                    return Err(not_allowed("Only the owner changes whether Franziska may connect, in Envoy."));
+                if key == "agentAccess" {
+                    return Err(not_allowed("Only the owner changes whether agents may connect, in Envoy."));
                 }
                 if key == "readOnly" && given != true && self.service.settings()?.read_only {
                     return Err(not_allowed("Only the owner switches read-only mode off, in Envoy."));

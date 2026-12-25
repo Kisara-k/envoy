@@ -498,7 +498,7 @@ export function sampleDigest(): DigestApi {
     notify: true,
     keepDays: 60,
     readOnly: true,
-    franziskaAccess: true,
+    agentAccess: true,
   };
   const keys = { x: !empty, reddit: false };
   const models = makeFakeCall(sampleModels(!empty)).call;

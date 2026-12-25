@@ -14,14 +14,14 @@ program. Outside: Google (OAuth and the Gmail REST API), the sources being read 
 search API, Reddit's API, the X API, Devpost, watched pages), the model providers the owner's presets name
 (Claude through the Claude Code program, OpenRouter, Ollama), the owner's default browser, Windows
 Credential Manager, the folder the owner's applications share (`%APPDATA%\Agentic`; debug builds use
-`%APPDATA%\Agentic.dev`) and Franziska, another application on this computer.
+`%APPDATA%\Agentic.dev`) and a connected agent, another application on this computer.
 
 ## Overview
 A Cargo workspace. `envoy-mail` owns everything about Gmail. `envoy-whatsapp` owns the owner's WhatsApp
 account as a linked device: the connection and the text of messages received. `envoy-digest` owns sources,
 collected items, judging, briefs, the schedule decision and every change to them; it reads mail through
 `envoy-mail` and chats from `envoy-whatsapp`'s store as two more sources. `envoy-assist` owns the requests
-to Envoy's Assistant, the Assistant itself and the connection for Franziska. `agent-kit` is a copy of the
+to Envoy's Assistant, the Assistant itself and the connection for agents. `agent-kit` is a copy of the
 owner's shared library (model presets, journal, connection); Envoy does not edit it. `envoy` (`src-tauri`)
 is a thin Tauri 2 shell that exposes the libraries as commands to a React 19 front end and runs the schedule
 while it sits in the notification area. `envoy-cli` runs digest operations without a window.
@@ -58,7 +58,7 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `catalog` | The starter list of sources | `crates/digest/src/catalog.rs` |
 | `envoy-assist::requests` | The saved queue: states, questions, approvals, follow-ups, resume; `Worker` is its seam | `crates/assist/src/requests/` |
 | `envoy-assist::{assistant,tools,guard}` | The Assistant: prompt, one model run per request, tools over `DigestService` and `History`, and the rules decided in code | `crates/assist/src/` |
-| `envoy-assist::link` | The nine functions served to Franziska, and their registration | `crates/assist/src/link.rs` |
+| `envoy-assist::link` | The nine functions served to a connected agent, and their registration | `crates/assist/src/link.rs` |
 | Shell | Tauri commands mapping onto the libraries; the schedule tick, tray icon, notification, autostart, the `Host`, the connection's handle, opening URLs. No mail or digest logic | `src-tauri/src/` |
 | `theme` (shell) | Opens the appearance settings, gives a new window its colors before the first paint, serves the `theme` command and reports changes with the event `theme-version` | `src-tauri/src/theme.rs` |
 | `theme-kit` | Copy of the shared library, never edited: settings, presets and stylesheet in Rust; tokens, controls, the Appearance settings, tooltips and toasts for the front end. Envoy's own defaults are in `theme-kit.json` | `crates/theme-kit/`, `src/theme-kit/` |
@@ -90,7 +90,7 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `ai::Model` | `envoy-digest` | pipeline, filters, Assistant, tests | `crates/digest/src/ai.rs` | draft |
 | `Host` | the shell and the command line | `DigestService` | `crates/digest/src/host.rs` | draft |
 | `Assist`, `Worker` | `envoy-assist` | Shell, connection | `crates/assist/src/requests/` | draft |
-| Connection (nine functions) | `envoy-assist::link` | Franziska | `agent-kit` `docs/INTERFACES.md`; `crates/assist/src/link.rs` | draft |
+| Connection (nine functions) | `envoy-assist::link` | A connected agent | `agent-kit` `docs/INTERFACES.md`; `crates/assist/src/link.rs` | draft |
 | Tauri commands | Shell | Front end | `src-tauri/src/{commands,digest_commands,whatsapp_commands,assist_commands,theme}.rs`, mirrored by hand in `src/core/api.ts` and `types.ts` (change both together) | draft |
 | `SecretStore` | `envoy-mail::vault` | both libraries, tests | Trait in `crates/mail/src/vault.rs` | draft |
 | `Endpoints` | each library's `model` | collectors, `auth`, `gmail`, tests | Base URLs of every outside service; defaults are the real ones, tests point them at stand-ins | stable |
@@ -196,7 +196,7 @@ groups)`, `tidy`, `clear`.
   everything as changed.
 
 ## History
-`History` records, in `history.db`, every change the owner, the Assistant or Franziska makes, before it is
+`History` records, in `history.db`, every change the owner, the Assistant or a connected agent makes, before it is
 written, with before and after. Targets: `source:<id>` (fields), `settings` (fields, without the profile),
 `profile` (text, merged by line), `item:<id>` (mark, importance, opportunity status) and `view:<name>`.
 Keys, collected items, verdicts, briefs, counters and the last-seen time are never recorded. One request
@@ -204,7 +204,7 @@ groups the changes of one instruction or of one operation over several rows. Und
 several or a request, keeps later changes and asks only when both touched the same field or passage. A
 removed source is only marked; the tidy after a run deletes it and its items after seven days. How far undo
 goes is decided in one function, `reach` in `history.rs`: undo refuses by it, and each `ChangeEntry` carries
-its answer (`undoable`, `undoNote`) to the window, the Assistant and Franziska.
+its answer (`undoable`, `undoNote`) to the window, the Assistant and a connected agent.
 
 ## The Assistant
 - Queue: one request is worked on at a time. States: waiting, working, needs_answer, needs_approval, done,
@@ -223,13 +223,13 @@ its answer (`undoable`, `undoNote`) to the window, the Assistant and Franziska.
   the owner's words or the starter list; mail and chat text reaches the model only from sources switched
   on; the profile is not rewritten in a request that read messages unless the owner spoke of interests.
 
-## Connection for Franziska
-While the setting `franziskaAccess` is on, the running app serves the nine functions of `agent-kit`'s
+## Connection for agents
+While the setting `agentAccess` is on, the running app serves the nine functions of `agent-kit`'s
 connection on 127.0.0.1 and writes a registration file, with port and token, to `apps/envoy.json`
 (`envoy.dev.json` for debug builds) in the shared folder. Switching the setting off stops serving and
 removes the file. `read` covers everything the owner reads in Envoy, mail and chats of every account
 included; what needs a model is handed to the queue with `request`; `action` writes through `DigestService`
-into the journal, and a destructive one returns `needs_approval` and waits in Envoy's window. She starts a
+into the journal, and a destructive one returns `needs_approval` and waits in Envoy's window. The agent starts a
 closed Envoy with `--background`, which creates no window; a second start with that flag or `--hidden` leaves
 the running one as it is.
 
@@ -274,8 +274,8 @@ produces `envoy-cli.exe`. A git-ignored `Envoy.lnk` in the repository root point
 window instance at a time; with autostart on, Windows starts it hidden at sign-in.
 
 Window lifecycle (`src-tauri/src/lifecycle.rs`): closing the window destroys it and its WebView while the
-process, tray, schedule, WhatsApp link and Franziska's connection go on, unless `keepInTray` is off, when
-Envoy ends. A hidden start creates no window. The tray, a second start or Franziska's `open` creates it from
+process, tray, schedule, WhatsApp link and the connection for agents go on, unless `keepInTray` is off, when
+Envoy ends. A hidden start creates no window. The tray, a second start or a connected agent's `open` creates it from
 its entry in `tauri.conf.json` (`create: false`). Runs and requests belong to the process and go on; the new
 page reads their state and opens on the page last shown (`src/core/page.ts`). While the page holds unsaved
 text, an undecided undo or a waiting sign-in (`src/core/unsaved.ts`), closing only hides the window.
@@ -293,7 +293,7 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
 | D10 | An Assistant with tools over `DigestService` carries out instructions; approvals are few and decided in code | accepted | 2026-12-22-assistant-does-the-work |
 | D11 | `DigestService` owns every change and its side effects | accepted | 2026-12-22-one-write-layer |
 | D12 | Changes are recorded and can be undone | accepted | 2026-12-22-track-and-undo |
-| D13 | Franziska reads and uses Envoy through functions served on this computer | accepted | 2026-12-22-franziska-reads-everything |
+| D13 | A connected agent reads and uses Envoy through functions served on this computer | accepted | 2026-12-22-franziska-reads-everything |
 | D8 | Models are the owner's presets through the shared library (Claude through the owner's Claude Code program, OpenRouter, Ollama); no model or price is built in | accepted | 2026-12-22-models-are-settings |
 | D7 | WhatsApp through an unofficial linked-device client (`whatsapp-rust`), read-mostly: no presence, no receipts, no history, sending only what the owner typed; chats reach the model only when switched on | accepted | 2026-12-15-whatsapp-as-a-linked-device |
 | D6 | Reddit and X only through their official APIs with the owner's keys; everything else through feeds and public JSON | accepted | 2026-12-15-social-sources-through-official-apis |

@@ -14,7 +14,7 @@ paths:
 # Mail code
 
 - Mail logic belongs in `crates/mail` behind `MailService`, WhatsApp in `crates/whatsapp` (`Link`,
-  `Store`), requests, the Assistant and the connection for Franziska in `crates/assist`, everything else in
+  `Store`), requests, the Assistant and the connection for agents in `crates/assist`, everything else in
   `crates/digest` behind `DigestService`; `src-tauri` and `crates/cli` only map commands onto them.
 - `src-tauri/src/commands.rs`, `digest_commands.rs` and `whatsapp_commands.rs` mirror `src/core/api.ts` by hand, as do
   `crates/mail/src/model.rs` and `src/core/types.ts`, and `crates/digest/src/model.rs` and

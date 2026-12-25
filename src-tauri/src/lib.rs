@@ -54,14 +54,14 @@ fn set_unsaved(unsaved: tauri::State<'_, Unsaved>, on: bool) {
 #[derive(Default)]
 struct WindowLock(Mutex<()>);
 
-/// Starts or stops the connection for Franziska to match the owner's switch.
+/// Starts or stops the connection for agents to match the owner's switch.
 fn sync_link(app: &AppHandle) {
     let Some(link) = app.try_state::<Arc<AppLink>>() else { return };
     let link = link.inner().clone();
     tauri::async_runtime::spawn(async move {
         if let Err(problem) = link.sync().await {
             // Envoy works without the connection; the next change of a setting tries again.
-            eprintln!("The connection for Franziska did not start: {problem}");
+            eprintln!("The connection for agents did not start: {problem}");
         }
     });
 }

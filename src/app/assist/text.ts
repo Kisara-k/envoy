@@ -21,7 +21,7 @@ export const STATES: Record<RequestState, string> = {
 
 const FIELDS: Record<string, string> = {
   readOnly: "Read-only mode",
-  franziskaAccess: "Franziska's access",
+  agentAccess: "Connected agents",
   autostart: "Start with Windows",
   keepInTray: "Keep in the tray",
   notify: "Notifications",

@@ -512,3 +512,31 @@ fn two_processes_can_write_the_record_at_once() {
     assert_eq!(history.profile_versions().unwrap().len(), 2 * EACH);
     assert_eq!(history.requests(usize::MAX).unwrap().len(), 2 * EACH);
 }
+
+#[test]
+fn what_was_saved_before_agents_had_names_still_reads_and_undoes() {
+    let w = world();
+    w.set(json!({ "agentAccess": false }), &owner("access"));
+    w.set(json!({ "judgeLimit": 40 }), &by(Origin::Agent(AgentName::new("Helper")), "tune"));
+    let path = w.dir.path().join("history.db");
+    let old = Connection::open(&path).unwrap();
+    old.execute_batch(
+        "PRAGMA journal_mode=TRUNCATE;
+         UPDATE changes SET origin = 'franziska' WHERE origin LIKE 'agent%';
+         UPDATE changes SET before = replace(before, 'agentAccess', 'franziskaAccess'),
+                            after = replace(after, 'agentAccess', 'franziskaAccess');",
+    )
+    .unwrap();
+    w.database()
+        .execute_batch(
+            "UPDATE settings SET value = replace(value, 'agentAccess', 'franziskaAccess') WHERE key = 'settings'",
+        )
+        .unwrap();
+    assert!(!w.digest.settings().unwrap().agent_access);
+
+    let history = History::open(&path).unwrap();
+    let changes = history.changes(&w.digest, &ChangeQuery::default()).unwrap();
+    assert_eq!(changes[0].origin, Origin::Agent(AgentName::new("Franziska")));
+    history.undo_change(&w.digest, Origin::Owner, changes[1].id).unwrap();
+    assert!(w.digest.settings().unwrap().agent_access);
+}

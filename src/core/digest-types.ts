@@ -228,8 +228,8 @@ export interface Settings {
   keepDays: number;
   /** Read-only mode: nothing changed in Gmail, nothing sent to WhatsApp. */
   readOnly: boolean;
-  /** Whether Franziska may connect. Nothing serves her yet. */
-  franziskaAccess: boolean;
+  /** Whether agents may connect. */
+  agentAccess: boolean;
 }
 
 /** Something that is no longer as it was (crates/digest/src/host.rs). "everything": another program wrote. */

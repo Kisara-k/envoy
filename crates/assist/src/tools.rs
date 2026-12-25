@@ -872,8 +872,8 @@ impl Session {
         if now.read_only && patch.get("readOnly").is_some_and(|v| v != true) {
             return Err("not_allowed: only the user can switch read-only mode off, in Envoy.".into());
         }
-        if patch.get("franziskaAccess").is_some_and(|v| v.as_bool() != Some(now.franziska_access)) {
-            return Err("not_allowed: only the user can change whether Franziska may connect.".into());
+        if patch.get("agentAccess").is_some_and(|v| v.as_bool() != Some(now.agent_access)) {
+            return Err("not_allowed: only the user can change whether agents may connect.".into());
         }
         if let Some(time) = patch.get("briefTime") {
             let time = time

@@ -138,7 +138,7 @@ fn saving_one_field_leaves_a_field_changed_in_between() {
     let (first, ..) = watched(&w);
     let (other, ..) = watched(&w);
     let loaded = first.settings().unwrap();
-    assert!(loaded.franziska_access);
+    assert!(loaded.agent_access);
     other.set_settings(&patch(json!({ "judgeLimit": 500, "profile": "Compilers." })), &owner()).unwrap();
     let saved = first.set_settings(&patch(json!({ "briefTime": "06:15" })), &owner()).unwrap();
     assert_eq!((saved.brief_time.as_str(), saved.judge_limit, saved.profile.as_str()), ("06:15", 500, "Compilers."));
@@ -392,5 +392,5 @@ fn an_older_database_is_brought_up_to_date() {
     let item = digest.list_items(&ItemFilter::default()).unwrap().remove(0);
     assert_eq!((item.id, item.mark, item.important_set), (9, Mark::Saved, Some(true)));
     let settings = digest.settings().unwrap();
-    assert_eq!((settings.profile.as_str(), settings.read_only, settings.franziska_access), ("Mine.", false, true));
+    assert_eq!((settings.profile.as_str(), settings.read_only, settings.agent_access), ("Mine.", false, true));
 }

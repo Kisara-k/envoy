@@ -418,7 +418,7 @@ async fn settings_and_actions_work_and_the_owners_alone_are_refused() {
     w.ok("history", json!({ "op": "undo_change", "id": changed["change_id"] })).await;
     assert_eq!(w.service.settings().unwrap().brief_time, "07:30");
 
-    for (key, to) in [("readOnly", json!(false)), ("franziskaAccess", json!(false)), ("x", json!("token"))] {
+    for (key, to) in [("readOnly", json!(false)), ("agentAccess", json!(false)), ("x", json!("token"))] {
         let args = json!({ "op": "set", "key": key, "value": to });
         assert_eq!(w.refused("settings", args).await, "not_allowed", "{key}");
     }
@@ -513,7 +513,7 @@ async fn open_shows_the_target_and_the_switch_ends_the_serving() {
         assert_eq!(shown[0].item.as_ref().unwrap().title, "A story");
     }
 
-    let off = serde_json::Map::from_iter([("franziskaAccess".to_string(), json!(false))]);
+    let off = serde_json::Map::from_iter([("agentAccess".to_string(), json!(false))]);
     w.service.set_settings(&off, &ChangeCtx::owner("Changed settings")).unwrap();
     let port = registration(w.dir.path()).unwrap().port.unwrap();
     w.link.sync().await.unwrap();
@@ -522,7 +522,7 @@ async fn open_shows_the_target_and_the_switch_ends_the_serving() {
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
 
     // Back on: a new token; on exit the registration stays without port and token.
-    let on = serde_json::Map::from_iter([("franziskaAccess".to_string(), json!(true))]);
+    let on = serde_json::Map::from_iter([("agentAccess".to_string(), json!(true))]);
     w.service.set_settings(&on, &ChangeCtx::owner("Changed settings")).unwrap();
     w.link.sync().await.unwrap();
     assert!(registration(w.dir.path()).unwrap().token.is_some());

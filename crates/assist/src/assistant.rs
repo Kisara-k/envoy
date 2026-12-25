@@ -57,7 +57,7 @@ impl Assistant {
         self
     }
 
-    /// The question for a destructive action asked for directly (Franziska removing a source), to
+    /// The question for a destructive action asked for directly (a connected agent removing a source), to
     /// submit as `NewRequest::ask`. `call` is `remove_sources` (`{"ids": [..]}`),
     /// `set_sources_enabled` (`{"ids": [..], "enabled": false}`) or `erase_change`
     /// (`{"change": n}`).

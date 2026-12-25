@@ -191,7 +191,10 @@ pub struct History {
 impl History {
     /// Opens the record at `path` (`history.db` in the data folder), creating it when missing.
     pub fn open(path: &Path) -> Result<Self> {
-        Ok(Self { journal: Journal::open(path).map_err(failed)?, one_at_a_time: Mutex::new(()) })
+        let journal = Journal::open(path).map_err(failed)?;
+        // What the setting `agentAccess` was called before.
+        journal.rename_setting("settings", "franziskaAccess", "agentAccess").map_err(failed)?;
+        Ok(Self { journal, one_at_a_time: Mutex::new(()) })
     }
 
     // Requests made by the caller.
@@ -477,7 +480,7 @@ fn object(text: Option<&str>) -> Option<serde_json::Map<String, Value>> {
 }
 
 /// Why going from `from` to `to` is something only the owner may do: switching read-only mode off,
-/// or changing whether Franziska may connect.
+/// or changing whether agents may connect.
 fn owner_only(origin: Origin, target: &RecordTarget, from: Option<&str>, to: Option<&str>) -> Option<&'static str> {
     if origin == Origin::Owner || target.kind != "settings" {
         return None;
@@ -485,8 +488,8 @@ fn owner_only(origin: Origin, target: &RecordTarget, from: Option<&str>, to: Opt
     let (from, to) = (object(from)?, object(to)?);
     if from.get("readOnly") == Some(&Value::Bool(true)) && to.get("readOnly") == Some(&Value::Bool(false)) {
         Some("Only you can switch read-only mode off.")
-    } else if from.get("franziskaAccess") != to.get("franziskaAccess") {
-        Some("Only you can change whether Franziska may connect.")
+    } else if from.get("agentAccess") != to.get("agentAccess") {
+        Some("Only you can change whether agents may connect.")
     } else {
         None
     }
@@ -596,7 +599,7 @@ struct Names {
 fn field(name: &str) -> String {
     match name {
         "readOnly" => "read-only mode".into(),
-        "franziskaAccess" => "Franziska's access".into(),
+        "agentAccess" => "agents' access".into(),
         "autostart" => "start with Windows".into(),
         "everyMin" => "how often it is collected".into(),
         "laneHint" => "lane".into(),

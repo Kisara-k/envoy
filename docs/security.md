@@ -37,11 +37,11 @@ written by strangers, gives collected text to a language model, and fetches web 
 | Links | Opened by the shell in the system browser, and only `http`, `https` or `mailto` | `open_link` in `src-tauri/src/commands.rs` | verified: `cargo test -p envoy` |
 | Window | Content security policy without inline or remote scripts; the front end has no Tauri permissions beyond `core:default` | `src-tauri/tauri.conf.json`, `capabilities/default.json` | reported |
 | Keys | The X token and Reddit client, and the model providers' keys (service `agentic-models`, kept by the shared library), only in Windows Credential Manager; never returned to the window once stored | `DigestService::set_key`, `key_status`, `agent-kit` | verified: `cargo test -p envoy-digest --test judge` scans the data folder for keys |
-| Mail and the model | Mail is collected for the brief only from accounts whose source the owner switched on (off by default); switching it off deletes what was collected; mail text is cleared after seven days. The limit is on Envoy's models only, not on the connection for Franziska | `crates/digest/src/service.rs`, `store.rs` | verified: `cargo test -p envoy-digest --test mail` |
+| Mail and the model | Mail is collected for the brief only from accounts whose source the owner switched on (off by default); switching it off deletes what was collected; mail text is cleared after seven days. The limit is on Envoy's models only, not on the connection for agents | `crates/digest/src/service.rs`, `store.rs` | verified: `cargo test -p envoy-digest --test mail` |
 | What the pipeline's model can do | No tools. It returns JSON naming stories by id; unknown ids are dropped, section limits are enforced, every link comes from the stored item, and web and mail addresses are removed from its words | `judge.rs`, `brief.rs` | verified: `--test judge`, `--test brief` |
 | What the Assistant can do | Tools only over `DigestService` and the record of changes: sources, settings, marks, importance, status, filters, runs, undo, erase, reading stored items. No tool for accounts, keys, the WhatsApp link, Gmail or sending. Decided in code: approval before erasing a recorded change, removing more than three sources in a request or switching off a mail or WhatsApp source (unless the owner's words ask for exactly that); read-only cannot be switched off; a source address must be in the owner's words or the starter list; mail and chat text only from sources switched on; the profile is not rewritten in a request that read messages unless the owner spoke of interests; a link of the model's own making loses its scheme | `crates/assist/src/{tools,guard}.rs` | verified: `cargo test -p envoy-assist --test assistant` |
-| Record of changes | Every change by the owner, the Assistant or Franziska is recorded before it is written and can be erased for good; each entry says how far it can be undone; keys are never recorded | `crates/digest/src/{changes,history}.rs` | verified: `cargo test -p envoy-digest --test history` |
-| Connection for Franziska | Served on 127.0.0.1 only while the owner's switch is on, behind a token in the registration file; no function for accounts, keys, the WhatsApp link, Gmail changes or sending; read-only cannot be switched off and her access cannot be changed through it; destructive actions wait for the owner's approval in Envoy; with the switch off the registration is removed; what passes is not logged | `crates/assist/src/link.rs`, `agent-kit` `connect` | verified: `cargo test -p envoy-assist --test connect`; not observed with Franziska |
+| Record of changes | Every change by the owner, the Assistant or a connected agent is recorded before it is written and can be erased for good; each entry says how far it can be undone; keys are never recorded | `crates/digest/src/{changes,history}.rs` | verified: `cargo test -p envoy-digest --test history` |
+| Connection for agents | Served on 127.0.0.1 only while the owner's switch is on, behind a token in the registration file; no function for accounts, keys, the WhatsApp link, Gmail changes or sending; read-only cannot be switched off and its access cannot be changed through it; destructive actions wait for the owner's approval in Envoy; with the switch off the registration is removed; what passes is not logged | `crates/assist/src/link.rs`, `agent-kit` `connect` | verified: `cargo test -p envoy-assist --test connect`; not observed with Franziska |
 | Model-stated facts | An opportunity's deadline counts as read on its page only when the words the model quotes are found in the fetched page | `brief.rs` | verified: `--test brief` |
 | Fetching pages | Only `http`/`https`, at most 2 MB and 20 s, at most three redirects, and never a loopback, private or link-local host (also after a redirect). Pages are fetched for shortlisted public stories only, never for an item that came from mail | `crates/digest/src/text.rs`, `service.rs` | verified: unit test in `text`, and `--test mail` (a link in a message is not requested) |
 | Collected text | Shown as plain text everywhere; never rendered as HTML | front end | reported |
@@ -77,8 +77,8 @@ written by strangers, gives collected text to a language model, and fetches web 
     sends their text to that model.
   - The Assistant receives the request and what its tools read: settings with the profile, sources, stored
     items and briefs, mail and chat text of sources switched on.
-- Franziska, when the switch is on: whatever she reads, mail and chats of every connected account and the
-  WhatsApp link included, whether or not switched on for Envoy's models. It reaches the model she runs on.
+- A connected agent, when the switch is on: whatever it reads, mail and chats of every connected account and the
+  WhatsApp link included, whether or not switched on for Envoy's models. It reaches the model it runs on.
   Reading a mailbox or conversation this way asks Gmail for it.
 - The registration file `%APPDATA%\Agentic\apps\envoy.json` (`Agentic.dev`, `envoy.dev.json` for debug
   builds) holds the port and the connection token, readable by any program of the same Windows user.
@@ -135,8 +135,8 @@ not need Google's verification.
 - Open, not accepted: the Assistant can add a source, and a collector then requests that address. It must
   appear in the owner's words or the starter list, which does not help against an address the owner pasted
   from an untrusted place.
-- Open, not accepted: with Franziska's access on (the default), mail and chats of every connected account,
-  also those never switched on for Envoy's models, are readable through the connection and reach her model.
+- Open, not accepted: with a connected agent's access on (the default), mail and chats of every connected account,
+  also those never switched on for Envoy's models, are readable through the connection and reach its model.
   Any program running as this Windows user can read the token and do the same.
 - Open, not accepted: nothing bounds what models cost in money; Envoy bounds counts and reports tokens.
 - The private-address check looks at the host as written; a public name that resolves to a private

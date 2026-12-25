@@ -103,7 +103,7 @@ function edited(saved: SettingsData, draft: SettingsData): Partial<SettingsData>
 /** The section that holds each setting, for a program that asks to see one. */
 const SECTIONS: Record<string, string> = {
   readOnly: "safety",
-  franziskaAccess: "franziska",
+  agentAccess: "agents",
   profile: "interests",
   briefTime: "schedule",
   collectEveryMin: "schedule",
@@ -197,7 +197,7 @@ export function Settings({
     </FieldRow>
   );
   const toggle = (
-    key: "keepInTray" | "autostart" | "notify" | "readOnly" | "franziskaAccess",
+    key: "keepInTray" | "autostart" | "notify" | "readOnly" | "agentAccess",
     label: string,
     text: string,
   ) => (
@@ -299,12 +299,12 @@ export function Settings({
               {toggle("notify", "Tell me when the brief is ready", "One notification a day.")}
             </section>
 
-            <section className="brief-section" id="franziska">
-              <h3>Franziska</h3>
+            <section className="brief-section" id="agents">
+              <h3>Connected agents</h3>
               {toggle(
-                "franziskaAccess",
-                "Franziska can use Envoy",
-                "She can read everything here, mail and chats included, and act for you on this computer.",
+                "agentAccess",
+                "Connected agents can use Envoy",
+                "They can read everything here, mail and chats included, and act for you on this computer.",
               )}
             </section>
 

@@ -64,7 +64,7 @@ lists each request and every change, yours included. Undo takes a change back, a
 cannot be undone or what does not come back. The Assistant asks first before erasing a recorded change,
 removing more than three sources at once or switching off a mail or WhatsApp source, unless your words asked
 for exactly that. It cannot send anything, change Gmail or WhatsApp, or reach accounts or keys.
-While **Franziska can use Envoy** is on in Settings (it is on at first), that application can read
+While its switch in Settings is on (it is on at first), a connected agent on this computer can read
 everything here, mail and chats included; see [docs/security.md](docs/security.md).
 
 ## Read-only mode

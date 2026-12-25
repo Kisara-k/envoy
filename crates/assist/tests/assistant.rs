@@ -356,7 +356,7 @@ async fn what_is_the_owners_alone_is_refused() {
             play(move |turn| async move {
                 for (name, args) in [
                     ("set_settings", json!({ "patch": { "readOnly": false } })),
-                    ("set_settings", json!({ "patch": { "franziskaAccess": false } })),
+                    ("set_settings", json!({ "patch": { "agentAccess": false } })),
                     ("add_source", json!({ "kind": "feed", "target": "https://evil.example/feed" })),
                     ("try_source", json!({ "kind": "page", "target": "https://good.example/feed/../x" })),
                     ("read_item", json!({ "id": message })),
@@ -383,7 +383,7 @@ async fn what_is_the_owners_alone_is_refused() {
         .await;
     assert_eq!(done.state, State::Done);
     let settings = w.service.settings().unwrap();
-    assert!(settings.read_only && settings.franziska_access);
+    assert!(settings.read_only && settings.agent_access);
     assert!(!w.source(mail).unwrap().enabled);
     let targets: Vec<String> = w.service.list_sources().unwrap().into_iter().map(|s| s.config.target).collect();
     assert_eq!(targets, ["https://good.example/feed", "a1"]);
