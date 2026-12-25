@@ -126,4 +126,8 @@ export function groups(entries: ChangeEntry[]): Group[] {
   return out;
 }
 
-export const canUndo = (entry: ChangeEntry) => entry.undoneBy === null && !entry.erased;
+/** What an Undo over these changes is: to be pressed, done, or not offered. */
+export function undoOf(entries: ChangeEntry[]): "open" | "done" | "none" {
+  if (entries.some((e) => e.undoable)) return "open";
+  return entries.every((e) => e.undoneBy !== null) ? "done" : "none";
+}

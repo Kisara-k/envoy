@@ -1,5 +1,5 @@
-// The record of changes: each with its Undo, those of one request together, what the profile has
-// been, and erasing a recorded text for good.
+// The record of changes: each with its Undo or why it has none, those of one request together, what
+// the profile has been, and erasing a recorded text for good.
 import { useState } from "react";
 import { ChevronDown, History as HistoryIcon, Undo2 } from "lucide-react";
 import { api } from "../../core/api";
@@ -8,7 +8,7 @@ import type { ChangeEntry } from "../../core/assist-types";
 import { ago } from "../../core/digest-format";
 import { LoadError } from "../digest/Opportunities";
 import { Modal } from "./Modal";
-import { canUndo, groups, ORIGINS } from "./text";
+import { groups, ORIGINS, undoOf } from "./text";
 import { Loading, useRecord } from "./useRecord";
 import { Values } from "./Values";
 
@@ -49,8 +49,8 @@ function Erase({ entry, onClose }: { entry: ChangeEntry; onClose: () => void }) 
       {(close) => (
         <>
           <p className="dialog-text">
-            The recorded text of "{entry.what}" is removed and this change can no longer be undone. This
-            cannot be taken back.
+            The recorded text of "{entry.what}" is removed. Neither this change nor another that holds the
+            same text can be undone afterwards. This cannot be taken back.
           </p>
           <div className="dialog-foot">
             <button type="button" className="btn ghost" autoFocus onClick={close}>
@@ -86,12 +86,12 @@ export function ChangeRow({
 }) {
   const [open, setOpen] = useState(false);
   const [erasing, setErasing] = useState(false);
-  const undone = entry.undoneBy !== null;
+  const undo = undoOf([entry]);
   return (
-    <li className="change" data-undone={undone || entry.erased}>
+    <li className="change" data-undone={undo !== "open"}>
       <div className="change-head">
         {select &&
-          (canUndo(entry) ? (
+          (entry.undoable ? (
             <input
               type="checkbox"
               aria-label={`Select: ${entry.what}`}
@@ -106,14 +106,14 @@ export function ChangeRow({
           {meta && (
             <p className="change-meta">
               {ORIGINS[entry.origin]}, {when(entry.at)}
-              {entry.erased && ", erased for good"}
               {entry.undoes !== null && ", an undo"}
             </p>
           )}
+          {entry.undoNote && <p className="change-meta">{entry.undoNote}</p>}
         </div>
-        {!entry.erased && (
+        {undo !== "none" && (
           <UndoButton
-            done={undone}
+            done={undo === "done"}
             label="Undo"
             name={`Undo: ${entry.what}`}
             onClick={() => void useAssist.getState().undo(() => api.historyUndoChange(entry.id))}
@@ -132,15 +132,11 @@ export function ChangeRow({
       </div>
       {open && (
         <div className="change-detail">
-          {entry.erased ? (
-            <p className="secondary note">The recorded text was erased for good.</p>
-          ) : (
-            <>
-              <Values before={entry.before} after={entry.after} />
-              <button type="button" className="btn ghost danger" onClick={() => setErasing(true)}>
-                Erase for good
-              </button>
-            </>
+          <Values before={entry.before} after={entry.after} />
+          {!entry.erased && (
+            <button type="button" className="btn ghost danger" onClick={() => setErasing(true)}>
+              Erase for good
+            </button>
           )}
         </div>
       )}
@@ -179,12 +175,12 @@ export function ChangeList() {
         <h2>No changes yet</h2>
         <p>
           Every change to sources, interests, marks, filters and settings is listed here, yours and the
-          Assistant's, each with an Undo.
+          Assistant's. Undo takes a change back. If something cannot come back, the change says so.
         </p>
       </div>
     );
   // Only what can still be undone counts as selected.
-  const chosen = entries.filter((e) => selected.includes(e.id) && canUndo(e)).map((e) => e.id);
+  const chosen = entries.filter((e) => selected.includes(e.id) && e.undoable).map((e) => e.id);
   const select = (id: number) => (on: boolean) =>
     setSelected((all) => (on ? [...all, id] : all.filter((other) => other !== id)));
   const row = (entry: ChangeEntry, meta: boolean) => (
@@ -222,6 +218,7 @@ export function ChangeList() {
         {groups(entries).map((group) => {
           const first = group.entries[0];
           const together = group.request !== null && group.entries.length > 1;
+          const undoAll = undoOf(group.entries);
           return (
             <li key={group.key} className="change-group">
               {together && (
@@ -232,12 +229,14 @@ export function ChangeList() {
                       {ORIGINS[first.origin]}, {when(first.at)}, {group.entries.length} changes
                     </p>
                   </div>
-                  <UndoButton
-                    done={!group.entries.some(canUndo)}
-                    label="Undo all"
-                    name={`Undo all changes of: ${first.label}`}
-                    onClick={() => void undo(() => api.historyUndoRequest(group.request!))}
-                  />
+                  {undoAll !== "none" && (
+                    <UndoButton
+                      done={undoAll === "done"}
+                      label="Undo all"
+                      name={`Undo all changes of: ${first.label}`}
+                      onClick={() => void undo(() => api.historyUndoRequest(group.request!))}
+                    />
+                  )}
                 </div>
               )}
               <ul className="changes">{group.entries.map((entry) => row(entry, !together))}</ul>

@@ -102,7 +102,9 @@ export function AssistPage() {
           <header className="page-head">
             <div>
               <h2>Assistant</h2>
-              <p className="secondary">Every change can be undone.</p>
+              <p className="secondary">
+                Undo takes a change back. If something cannot come back, the change says so.
+              </p>
             </div>
             <ToggleBar
               aria-label="Show"

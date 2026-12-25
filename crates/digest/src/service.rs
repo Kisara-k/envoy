@@ -74,9 +74,9 @@ pub struct DigestService {
 /// The fields of a source that a change can set, as `Target::Source` holds them.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SourceFields {
-    kind: SourceKind,
-    name: String,
+pub(crate) struct SourceFields {
+    pub(crate) kind: SourceKind,
+    pub(crate) name: String,
     config: SourceConfig,
     lane_hint: Option<Lane>,
     enabled: bool,
@@ -87,6 +87,14 @@ impl From<Source> for SourceFields {
     fn from(s: Source) -> Self {
         let Source { kind, name, config, lane_hint, enabled, every_min, .. } = s;
         Self { kind, name, config, lane_hint, enabled, every_min }
+    }
+}
+
+impl SourceFields {
+    /// Whether changing the source to `next` deletes what was collected from it: switching mail or
+    /// WhatsApp off, or leaving groups out again.
+    pub(crate) fn drops_collected(&self, next: &Self) -> bool {
+        self.kind.is_private() && (self.enabled && !next.enabled || self.config.groups && !next.config.groups)
     }
 }
 
@@ -531,10 +539,9 @@ impl DigestService {
         })
     }
 
-    /// Switching a mail or WhatsApp source off, or leaving groups out again, removes what was
-    /// collected.
+    /// Removes what was collected when the change calls for it.
     fn forget_switched_off(db: &Connection, old: &Source, new: &Source) -> Result<()> {
-        if old.kind.is_private() && (old.enabled && !new.enabled || old.config.groups && !new.config.groups) {
+        if SourceFields::from(old.clone()).drops_collected(&SourceFields::from(new.clone())) {
             store::delete_items_of(db, old.id)?;
             store::clear_source_state(db, old.id)?;
         }
@@ -556,6 +563,11 @@ impl DigestService {
             store::remove_source(db, id, now_ms())?;
             Ok(((), vec![Change { target, before, after: None }]))
         })
+    }
+
+    /// Whether a removed source and its stories are still there to be put back.
+    pub(crate) fn keeps_removed(&self, id: i64) -> Result<bool> {
+        self.store.keeps_removed(id)
     }
 
     /// Removes a mail account everywhere: its sign-in and cached mail, and everything collected from it.

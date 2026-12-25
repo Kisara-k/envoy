@@ -629,7 +629,7 @@ await demo(
 
     await d.picture("56-assistant", {
       title: "Assistant: what you asked for, and what it did",
-      text: "Every request, its result, and a way back. Requests and answers here are scripted sample data.",
+      text: "Every request, its result, and Undo for its changes. Requests and answers here are scripted sample data.",
       viewport: { width: 1440, height: 1240 },
       before: (page) => go(page, "Assistant"),
       notes: [
@@ -646,7 +646,7 @@ await demo(
         {
           at: group("Show"),
           side: "right",
-          text: "Changes lists every change, also your own, with Undo unless it was erased for good.",
+          text: "Changes lists every change, also your own, and says what Undo brings back.",
         },
         { at: request("Judge today's new stories"), side: "left", text: "How far a running request is." },
         { at: request("Clean up the sources"), side: "right", text: "Big steps wait for your approval." },
@@ -687,6 +687,11 @@ await demo(
           at: (p) => p.locator("li.change input[type=checkbox]").nth(5),
           side: "left",
           text: "Tick several to undo them in one go.",
+        },
+        {
+          at: (p) => p.locator("li.change").filter({ hasText: "Startup Funding Daily" }),
+          side: "right",
+          text: "If something cannot come back, the change says so.",
         },
       ],
     });

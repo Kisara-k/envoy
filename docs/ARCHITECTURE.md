@@ -202,7 +202,9 @@ written, with before and after. Targets: `source:<id>` (fields), `settings` (fie
 Keys, collected items, verdicts, briefs, counters and the last-seen time are never recorded. One request
 groups the changes of one instruction or of one operation over several rows. Undo works on one change,
 several or a request, keeps later changes and asks only when both touched the same field or passage. A
-removed source is only marked; the tidy after a run deletes it and its items after seven days.
+removed source is only marked; the tidy after a run deletes it and its items after seven days. How far undo
+goes is decided in one function, `reach` in `history.rs`: undo refuses by it, and each `ChangeEntry` carries
+its answer (`undoable`, `undoNote`) to the window, the Assistant and Franziska.
 
 ## The Assistant
 - Queue: one request is worked on at a time. States: waiting, working, needs_answer, needs_approval, done,
@@ -315,6 +317,6 @@ Current outcome only; reasoning, alternatives and superseded decisions are in th
   users; acceptable for one owner.
 - Message `<style>` blocks are removed, so some newsletters lose layout; inline styles are kept.
 - A source can try to steer a model with text written for it. In the pipeline it can only misjudge or
-  misdescribe. The Assistant can act on it within its tools and guard; what it changes is recorded and can
-  be undone. Summaries are the model's words and can be wrong: every entry links to its source.
+  misdescribe. The Assistant can act on it within its tools and guard; what it changes is recorded and,
+  as far as its entry says, can be undone. Summaries are the model's words and can be wrong: every entry links to its source.
 - The other risks of the Assistant and the connection are in [security.md](security.md).

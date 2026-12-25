@@ -291,6 +291,14 @@ impl Store {
         sources(&self.db())
     }
 
+    pub fn keeps_removed(&self, id: i64) -> Result<bool> {
+        Ok(self.db().query_row(
+            "SELECT EXISTS (SELECT 1 FROM sources WHERE id = ?1 AND removed_ms IS NOT NULL)",
+            [id],
+            |r| r.get(0),
+        )?)
+    }
+
     pub fn record_collection(&self, id: i64, now_ms: i64, error: Option<&str>) -> Result<()> {
         let db = self.db();
         match error {

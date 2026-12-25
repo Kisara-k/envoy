@@ -101,7 +101,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
   const card = useRef<HTMLLIElement>(null);
   const reveal = useAssist((s) => s.reveal);
   const busy = useAssist((s) => s.busy);
-  const { state, changes, undone, journal } = request;
+  const { state, changes, undone, erased, journal } = request;
   const running = state === "working" || state === "waiting";
 
   useEffect(() => {
@@ -180,12 +180,13 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
           >
             {changes} {changes === 1 ? "change" : "changes"}
             {allUndone ? ", all undone" : undone > 0 ? `, ${undone} undone` : ""}
+            {erased > 0 && `, ${erased} erased for good`}
           </button>
         ) : (
-          (state === "done" || state === "stopped") && <span className="secondary">Nothing was changed</span>
+          (state === "done" || state === "stopped") && <span className="secondary">Nothing to undo</span>
         )}
         <span className="grow" />
-        {changes > 0 && journal !== null && (
+        {changes > 0 && journal !== null && (allUndone || changes > undone + erased) && (
           <button
             type="button"
             className="btn undo"

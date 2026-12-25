@@ -122,20 +122,20 @@ pub(crate) fn definitions() -> Vec<ToolDef> {
         ),
         tool(
             "change_source",
-            "Changes one source. groups is for WhatsApp only.",
+            "Changes one source. groups is for WhatsApp only; switching it off deletes for good what was collected from WhatsApp.",
             json!({ "id": n(), "name": s(), "target": s(), "every_min": n(), "min_points": n(), "limit": n(),
                     "groups": b() }),
             &["id"],
         ),
         tool(
             "set_sources_enabled",
-            "Switches sources on or off. Give every one in one call.",
+            "Switches sources on or off. Switching a mail or WhatsApp source off deletes for good what was collected from it. Give every one in one call.",
             json!({ "ids": ids(), "enabled": b() }),
             &["ids", "enabled"],
         ),
         tool(
             "remove_sources",
-            "Removes sources and their stories. Only when the user asks to remove or delete. Give every one in one call.",
+            "Removes sources and their stories. Undo brings a source back, its stories only for seven days. Only when the user asks to remove or delete. Give every one in one call.",
             json!({ "ids": ids() }),
             &["ids"],
         ),
@@ -193,11 +193,16 @@ pub(crate) fn definitions() -> Vec<ToolDef> {
         ),
         tool(
             "run_workflow",
-            "Runs Envoy's own work: collect reads the sources and judges what is new; brief also writes today's brief.",
+            "Runs Envoy's own work: collect reads the sources and judges what is new; brief also writes today's brief, in place of an earlier one. This cannot be undone.",
             json!({ "what": one(&["collect", "brief"]) }),
             &["what"],
         ),
-        tool("recent_changes", "Lists the latest recorded changes, to know what can be undone.", json!({}), &[]),
+        tool(
+            "recent_changes",
+            "Lists the latest recorded changes. undoable says whether one can be undone, undoNote why not or what does not come back.",
+            json!({}),
+            &[],
+        ),
         tool(
             "undo",
             "Undoes one change, or everything a request did. Give change or request.",
@@ -206,7 +211,7 @@ pub(crate) fn definitions() -> Vec<ToolDef> {
         ),
         tool(
             "erase_change",
-            "Erases the recorded text of a change for good. Envoy asks the user first.",
+            "Erases the recorded text of a change for good, so that it can never be undone. Envoy asks the user first.",
             json!({ "change": n() }),
             &["change"],
         ),
@@ -360,8 +365,10 @@ fn off_question(sources: &[Source]) -> String {
 fn remove_question(sources: &[Source]) -> String {
     let lines: String = sources.iter().map(|s| format!("\n- {}", s.name)).collect();
     format!(
-        "Remove {} and the stories collected from them? This can be undone for seven days.{lines}",
-        count(sources.len(), "source")
+        "Remove {} and the stories collected from {}? Undo brings the stories back for seven days, after that only the {}.{lines}",
+        count(sources.len(), "source"),
+        if sources.len() == 1 { "it" } else { "them" },
+        if sources.len() == 1 { "source" } else { "sources" }
     )
 }
 
@@ -392,7 +399,11 @@ pub(crate) fn direct_question(
             let change = id_arg(args, "change")?;
             let rows = history.changes(service, &ChangeQuery::default()).map_err(text_of)?;
             let row = rows.iter().find(|r| r.id == change).ok_or("There is no such change.")?;
-            format!("Erase the recorded text of this change for good? It cannot be undone afterwards.\n- {}", row.what)
+            format!(
+                "Erase the recorded text of this change for good? Neither it nor another change that holds the same \
+                 text can be undone afterwards.\n- {}",
+                row.what
+            )
         }
         _ => return Err("This action needs no approval.".into()),
     };
@@ -638,7 +649,7 @@ impl Session {
                         .is_some_and(|i| !i.source_kind.is_private() || open.contains(&i.source_id));
                 let what = if hidden { "Changed a stored item" } else { r.what.as_str() };
                 json!({ "change": r.id, "request": r.request, "at": r.at, "by": r.origin, "what": what,
-                        "undone": r.undone_by.is_some(), "erased": r.erased })
+                        "undone": r.undone_by.is_some(), "undoable": r.undoable, "undoNote": r.undo_note })
             })
             .collect();
         let requests: Vec<Value> = self

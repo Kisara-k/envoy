@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEntry } from "../../core/assist-types";
-import { fieldRows, groups } from "./text";
+import { fieldRows, groups, undoOf } from "./text";
 
 const entry = (id: number, request: number | null): ChangeEntry => ({
   id,
@@ -15,6 +15,8 @@ const entry = (id: number, request: number | null): ChangeEntry => ({
   undoes: null,
   undoneBy: null,
   erased: false,
+  undoable: true,
+  undoNote: null,
 });
 
 describe("fieldRows", () => {
@@ -44,5 +46,21 @@ describe("groups", () => {
   it("keeps neighbours of one request together and never joins changes without one", () => {
     const found = groups([entry(5, 2), entry(4, 2), entry(3, null), entry(2, null), entry(1, 2)]);
     expect(found.map((g) => g.entries.map((e) => e.id))).toEqual([[5, 4], [3], [2], [1]]);
+  });
+});
+
+describe("undoOf", () => {
+  const open = entry(1, 1);
+  const undone = { ...entry(2, 1), undoneBy: 9, undoable: false };
+  const final = { ...entry(3, 1), undoable: false, undoNote: "The recorded text was erased for good." };
+
+  it("offers no undo for what cannot be undone, and does not call it undone", () => {
+    expect(undoOf([final])).toBe("none");
+    expect(undoOf([undone, final])).toBe("none");
+  });
+
+  it("is open while one change can be undone, and done once all are", () => {
+    expect(undoOf([undone, final, open])).toBe("open");
+    expect(undoOf([undone])).toBe("done");
   });
 });

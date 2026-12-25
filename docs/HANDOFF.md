@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 branch: main
-history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere]
+history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere, 2026-12-25-each-change-says-what-undo-does-not-bring-back]
 plan: docs/plans/m3-assistant.md
 ---
 
@@ -42,6 +42,8 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - [verified 2026-12-24, development build] Light mode, corners, a saved preset and a change made by hand in the
   file apply at once; light stays after a restart, with a light title bar. The styles are on the page before
   its content; the opening itself was not filmed.
+- [verified 2026-12-25, development build with test data] Changes says for each entry what undo does not bring back;
+  one that cannot be undone has no Undo. Mail and WhatsApp entries are checked by tests only.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
 - [verified in part, 2026-12-22, dev builds] AC39: Franziska now offers Envoy (her commit `550c764`). Seen with
   her: starting Envoy in the background when closed, reading today's brief, adding a public source
@@ -72,9 +74,13 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 
 ## Open risks
 All open: none is accepted by the owner.
+- The Assistant can lower "Days stories are kept" without a question (R33 does not list it); the next run then
+  deletes older stories for good. Its entry in the record says so.
+- Switching a mail or WhatsApp source off by hand in Sources deletes what was collected from it without saying
+  so beforehand; the record says so afterwards.
 - The Assistant reads mail and chat text of sources switched on and can change sources, interests, marks,
   filters and settings. Text written for it can cause a wrong change without a question. It shows in the
-  record and can be undone.
+  record and can be undone as far as its entry says.
 - The Assistant can add a source, and a collector then requests that address. It must be in the owner's
   words or the starter list, which does not help against an address pasted from an untrusted place.
 - With Franziska's access on (the default), mail and chats of every connected account, also those never

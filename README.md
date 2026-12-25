@@ -60,9 +60,10 @@ cargo run --release -p envoy-cli -- help
 
 The box at the top of every view takes an instruction or a question: "drop the noisy feeds", "what did I
 miss while I was away?", "move the brief to 7". Envoy's Assistant carries it out. The **Assistant** view
-lists each request and every change, yours included, with an Undo. It asks first before erasing a recorded
-change, removing more than three sources at once or switching off a mail or WhatsApp source, unless your
-words asked for exactly that. It cannot send anything, change Gmail or WhatsApp, or reach accounts or keys.
+lists each request and every change, yours included. Undo takes a change back, and a change says when it
+cannot be undone or what does not come back. The Assistant asks first before erasing a recorded change,
+removing more than three sources at once or switching off a mail or WhatsApp source, unless your words asked
+for exactly that. It cannot send anything, change Gmail or WhatsApp, or reach accounts or keys.
 While **Franziska can use Envoy** is on in Settings (it is on at first), that application can read
 everything here, mail and chats included; see [docs/security.md](docs/security.md).
 

@@ -408,6 +408,7 @@ async fn removing_five_sources_waits_for_the_owner_and_three_do_not() {
         .await;
     assert_eq!(asked.state, State::NeedsApproval);
     assert!(asked.question.as_ref().unwrap().text.contains("Remove 5 sources"));
+    assert!(asked.question.as_ref().unwrap().text.contains("the stories back for seven days"));
     assert_eq!(w.service.list_sources().unwrap().len(), 5);
     assert!(w.assist.answer(asked.id, "q1", "yes", Origin::Franziska).is_err());
 
@@ -598,10 +599,12 @@ async fn erasing_a_change_always_asks() {
         )
         .await;
     assert_eq!(asked.state, State::NeedsApproval);
+    let question = &asked.question.as_ref().unwrap().text;
+    assert!(question.contains("for good") && question.contains("can be undone afterwards"), "{question}");
     w.script(play(|turn| async move { turn.finish("Erased.").await }));
     w.answer(&asked, "yes").await;
     let rows = w.history.changes(&w.service, &envoy_digest::history::ChangeQuery::default()).unwrap();
-    assert!(rows.iter().any(|r| r.id == change && r.erased));
+    assert!(rows.iter().any(|r| r.id == change && r.erased && !r.undoable));
 }
 
 #[tokio::test]

@@ -34,6 +34,7 @@ or switch read-only mode off.\n\
 - To drop or quieten feeds, switch them off; remove only when the user says remove or delete.\n\
 - Envoy itself asks the user before a change that needs their yes. Never ask for a confirmation with \
 ask_user and never work around such a question.\n\
+- Do not promise that a change can be undone: some cannot, or only in part. recent_changes says it for each.\n\
 - When you are done, call finish with one sentence saying what you did, and for a question the full answer.";
 
 /// Carries requests out. Give it to the queue as its worker.

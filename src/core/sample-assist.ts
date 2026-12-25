@@ -4,6 +4,7 @@
 import type { AssistApi, ChangeEntry, ProfileVersion, RequestView, Undone } from "./assist-types";
 
 const MINUTE = 60_000;
+const ERASED = "The recorded text was erased for good, so this cannot be undone.";
 const wait = (ms = 160) => new Promise((r) => setTimeout(r, ms));
 
 export function sampleAssist(): AssistApi {
@@ -34,6 +35,7 @@ export function sampleAssist(): AssistApi {
     journal: null,
     changes: 0,
     undone: 0,
+    erased: 0,
     created: at(minutesAgo),
     updated: at(minutesAgo),
     ...more,
@@ -56,7 +58,7 @@ export function sampleAssist(): AssistApi {
           question: {
             id: "q1",
             kind: "approval",
-            text: "Remove 4 sources: Hacker News front page, Research accounts list, r/LocalLLaMA and Devpost hackathons. Their stories are kept for seven days.",
+            text: "Remove 4 sources and the stories collected from them? Undo brings the stories back for seven days, after that only the sources.\n- Hacker News front page\n- Research accounts list\n- r/LocalLLaMA\n- Devpost hackathons",
             options: [],
           },
         }),
@@ -123,6 +125,8 @@ export function sampleAssist(): AssistApi {
     undoes: null,
     undoneBy: null,
     erased: false,
+    undoable: true,
+    undoNote: null,
     ...more,
   });
   const byRequest = (request: number, label: string): Partial<ChangeEntry> => ({
@@ -165,11 +169,18 @@ export function sampleAssist(): AssistApi {
           target: { kind: "view", id: "opportunities" },
           after: JSON.stringify({ condition: "I can enter alone", deadlineWithinDays: 14 }),
         }),
-        change(10, 2900, 'Added the source "Devpost hackathons"', {
+        change(10, 1700, 'Removed the source "Startup Funding Daily"', {
+          target: { kind: "source", id: "12" },
+          before: source("Startup Funding Daily", true, "https://funding.example/feed"),
+          undoNote: "Its stories are kept for seven days. After that, undo brings back only the source.",
+        }),
+        change(9, 2900, 'Added the source "Devpost hackathons"', {
           target: { kind: "source", id: "6" },
           erased: true,
+          undoable: false,
+          undoNote: ERASED,
         }),
-        change(9, 4300, "Edited the profile", {
+        change(8, 4300, "Edited the profile", {
           target: { kind: "profile", id: "" },
           before: profile[2],
           after: profile[1],
@@ -184,7 +195,7 @@ export function sampleAssist(): AssistApi {
     content,
     erased: false,
   });
-  const versions = empty ? [] : [version(12, 1450, profile[0]), version(9, 4300, profile[1])];
+  const versions = empty ? [] : [version(12, 1450, profile[0]), version(8, 4300, profile[1])];
 
   const listeners = new Set<(id: number) => void>();
   const tell = (id: number) => listeners.forEach((l) => l(id));
@@ -210,10 +221,10 @@ export function sampleAssist(): AssistApi {
   let undo = 100;
   const takeBack = async (ids: number[]): Promise<Undone> => {
     await wait();
-    const targets = changes.filter((c) => ids.includes(c.id) && c.undoneBy === null && !c.erased);
+    const targets = changes.filter((c) => ids.includes(c.id) && c.undoable);
     const clash = trouble ? targets.find((c) => c.target.kind === "settings") : undefined;
     const take = targets.filter((c) => c !== clash);
-    for (const c of take) c.undoneBy = ++undo;
+    for (const c of take) Object.assign(c, { undoneBy: ++undo, undoable: false, undoNote: null });
     requests = requests.map((r) => ({
       ...r,
       undone: r.journal === null ? 0 : changes.filter((c) => c.request === r.journal && c.undoneBy).length,
@@ -308,7 +319,8 @@ export function sampleAssist(): AssistApi {
     async historyResolve(conflict, keep) {
       await wait();
       const found = changes.find((c) => c.id === conflict.change);
-      if (found && keep === "wanted") found.undoneBy = ++undo;
+      if (found && keep === "wanted")
+        Object.assign(found, { undoneBy: ++undo, undoable: false, undoNote: null });
       return [];
     },
     async historyRestoreProfile(change) {
@@ -325,7 +337,15 @@ export function sampleAssist(): AssistApi {
     async historyErase(change) {
       await wait();
       const found = changes.find((c) => c.id === change);
-      if (found) Object.assign(found, { erased: true, before: null, after: null });
+      if (found)
+        Object.assign(found, { erased: true, before: null, after: null, undoable: false, undoNote: ERASED });
+      requests = requests.map((r) => ({
+        ...r,
+        erased:
+          r.journal === null
+            ? 0
+            : changes.filter((c) => c.request === r.journal && c.erased && c.undoneBy === null).length,
+      }));
     },
     async onRequests(listener) {
       listeners.add(listener);

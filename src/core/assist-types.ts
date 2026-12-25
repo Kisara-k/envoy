@@ -40,6 +40,8 @@ export interface RequestView {
   journal: number | null;
   changes: number;
   undone: number;
+  /** Not undone and erased, so they never can be. */
+  erased: number;
   created: string;
   updated: string;
 }
@@ -64,6 +66,10 @@ export interface ChangeEntry {
   undoes: number | null;
   undoneBy: number | null;
   erased: boolean;
+  /** Whether it can be undone now. No longer once it is undone. */
+  undoable: boolean;
+  /** Why it cannot be undone, or what undo does not bring back. */
+  undoNote: string | null;
 }
 
 export interface ChangeQuery {

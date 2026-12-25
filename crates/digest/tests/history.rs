@@ -323,6 +323,87 @@ fn what_cannot_be_undone_is_reported_and_the_rest_of_the_request_is_undone() {
     assert_eq!(w.digest.settings().unwrap().judge_limit, 300);
 }
 
+/// What a row says about undo, as the window and Franziska get it.
+fn reach(entry: &ChangeEntry) -> (Value, String) {
+    let row = serde_json::to_value(entry).unwrap();
+    (row["undoable"].clone(), row["undoNote"].as_str().unwrap_or_default().to_string())
+}
+
+#[tokio::test]
+async fn each_change_says_what_undo_does_not_bring_back() {
+    let w = world();
+    let row = |id: i64| reach(&w.changes().into_iter().find(|c| c.id == id).unwrap());
+    let whole = (json!(true), String::new());
+    w.whatsapp.set_linked(true).unwrap();
+    w.digest.sync_accounts().unwrap();
+    let chat = w.digest.list_sources().unwrap().remove(0);
+
+    // Comes back whole: a public source added or switched, settings, the profile, a mark.
+    let feed = w.feed("Alpha");
+    assert_eq!(reach(&w.last()), whole);
+    w.switch(feed.id, false, &owner("off"));
+    assert_eq!(reach(&w.last()), whole);
+    w.set(json!({ "judgeLimit": 40, "keepDays": 60, "profile": "Compilers." }), &owner("tune"));
+    assert!(w.changes()[..2].iter().all(|c| reach(c) == whole));
+    let story = w.story(feed.id, "Passing story");
+    w.digest.mark_item(story, Mark::Saved, &owner("Save")).unwrap();
+    let marked = w.last().id;
+    assert_eq!(row(marked), whole);
+    w.undo(marked);
+    assert_eq!(row(marked), (json!(false), String::new()), "done already");
+    let again = w.last().id;
+    assert_eq!(row(again), whole, "an undo can be undone");
+
+    // A shorter time to keep stories: what was deleted meanwhile is gone.
+    w.set(json!({ "keepDays": 10 }), &owner("shorter"));
+    let (undoable, note) = reach(&w.last());
+    assert!(undoable == true && note.contains("deleted because of it do not come back"), "{note}");
+
+    // Mail and WhatsApp keep nothing once switched off.
+    w.switch(chat.id, true, &owner("on"));
+    let on = w.last().id;
+    let (undoable, note) = row(on);
+    assert!(undoable == true && note.contains("Undo also deletes what was collected"), "{note}");
+    w.switch(chat.id, false, &owner("off"));
+    let off = w.last().id;
+    let (undoable, note) = row(off);
+    assert!(undoable == true && note.contains("was deleted for good"), "{note}");
+
+    // A removed source keeps its stories for seven days.
+    w.digest.delete_source(feed.id, &owner("Remove")).unwrap();
+    let removed = w.last().id;
+    let (undoable, note) = row(removed);
+    assert!(undoable == true && note.contains("kept for seven days"), "{note}");
+    let eight_days_ago = chrono::Utc::now().timestamp_millis() - 8 * 86_400_000;
+    w.database().execute("UPDATE sources SET removed_ms = ?1 WHERE id = ?2", [eight_days_ago, feed.id]).unwrap();
+    w.digest.run(RunWhat::Collect, &|_| {}).await.unwrap();
+    let (undoable, note) = row(removed);
+    assert!(undoable == true && note.contains("no longer kept"), "{note}");
+
+    // The story went with its source, and the account is gone: these say why, as undo itself does.
+    w.whatsapp.set_linked(false).unwrap();
+    w.digest.sync_accounts().unwrap();
+    for id in [again, off] {
+        let (undoable, note) = row(id);
+        assert_eq!(undoable, json!(false));
+        assert_eq!(w.undo(id).failed[0].message, note);
+    }
+
+    // Erasing is final, also for the neighbour that held the same text.
+    w.set(json!({ "profile": "Secret." }), &owner("p1"));
+    let secret = w.last().id;
+    w.set(json!({ "profile": "Harmless." }), &owner("p2"));
+    let next = w.last().id;
+    w.history.erase(secret, true).unwrap();
+    for id in [secret, next] {
+        let (undoable, note) = row(id);
+        assert!(undoable == false && note.contains("erased for good"), "{note}");
+        assert_eq!(w.undo(id).failed[0].message, note);
+    }
+    let requests = w.history.requests(3).unwrap();
+    assert_eq!(requests.iter().map(|r| (r.changes, r.erased)).collect::<Vec<_>>(), [(1, 1), (1, 1), (1, 0)]);
+}
+
 #[test]
 fn a_field_changed_again_is_a_question_settled_either_way() {
     let w = world();
@@ -374,7 +455,7 @@ fn an_erased_change_is_gone_for_good_and_no_key_is_ever_recorded() {
     assert!(entry.erased && entry.before.is_none() && entry.after.is_none());
     assert!(w.history.restore_profile(&w.digest, Origin::Owner, secret).is_err());
     let undone = w.undo(secret);
-    assert_eq!(undone.failed[0].message, "That change was erased for good.");
+    assert_eq!(undone.failed[0].message, "The recorded text was erased for good, so this cannot be undone.");
     assert_eq!(w.digest.settings().unwrap().profile, "Harmless.");
 }
 

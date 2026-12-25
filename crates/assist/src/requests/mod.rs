@@ -398,6 +398,7 @@ impl Assist {
                     steps_done: r.steps.iter().filter(|s| s.result.is_some()).count(),
                     changes: entry.map_or(0, |e| e.changes),
                     undone: entry.map_or(0, |e| e.undone),
+                    erased: entry.map_or(0, |e| e.erased),
                     id: r.id,
                     text: r.text,
                     user_words: r.user_words,

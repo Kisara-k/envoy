@@ -19,12 +19,12 @@ pub use agent_kit::history::{Conflict, Keep, RequestState, Target as RecordTarge
 use crate::changes::{Change, ChangeCtx, ChangeLog, Origin, Target};
 use crate::error::{Error, Result};
 
-use crate::service::DigestService;
+use crate::service::{DigestService, SourceFields};
 
 /// The most pages of stories looked through for the title of one that was changed.
 const TITLE_CHARS: usize = 80;
 
-const ERASED: &str = "That change was erased for good.";
+const ERASED: &str = "The recorded text was erased for good, so this cannot be undone.";
 
 /// What a target held before and after one change.
 type Texts = (Option<String>, Option<String>);
@@ -52,6 +52,8 @@ pub struct RequestEntry {
     pub state: RequestState,
     pub changes: usize,
     pub undone: usize,
+    /// Changes not undone whose text was erased, so that they never can be.
+    pub erased: usize,
 }
 
 /// One recorded change.
@@ -76,6 +78,10 @@ pub struct ChangeEntry {
     /// Set once this change is undone.
     pub undone_by: Option<i64>,
     pub erased: bool,
+    /// Whether it can be undone now. No longer once it is undone.
+    pub undoable: bool,
+    /// Why it cannot be undone, or what undo does not bring back.
+    pub undo_note: Option<String>,
 }
 
 /// The profile as it was after one change.
@@ -210,11 +216,18 @@ impl History {
     /// Requests that changed something, newest first.
     pub fn requests(&self, limit: usize) -> Result<Vec<RequestEntry>> {
         let rows = self.journal.requests(usize::MAX).map_err(failed)?;
+        let mut erased: HashMap<RequestId, usize> = HashMap::new();
+        for row in self.journal.list(Filter::default()).map_err(failed)? {
+            if let Some(request) = row.request.filter(|_| row.erased && row.undone_by.is_none()) {
+                *erased.entry(request).or_default() += 1;
+            }
+        }
         Ok(rows
             .into_iter()
             .filter(|r| r.changes > 0)
             .take(limit)
             .map(|r| RequestEntry {
+                erased: erased.get(&r.id).copied().unwrap_or_default(),
                 id: r.id.0,
                 at: r.at,
                 origin: origin_of(r.origin),
@@ -243,6 +256,13 @@ impl History {
             .map(|row| {
                 let (before, after) = texts.remove(&row.id.0).unwrap_or_default();
                 let what = names.describe(service, &row, before.as_deref(), after.as_deref())?;
+                let (undoable, undo_note) = match reach(service, &row, before.as_deref(), after.as_deref())? {
+                    // An undone row has nothing left to undo, so its note would only confuse.
+                    _ if row.undone_by.is_some() => (false, None),
+                    Reach::Whole => (true, None),
+                    Reach::Partly(note) => (true, Some(note)),
+                    Reach::Never(why) => (false, Some(why)),
+                };
                 Ok(ChangeEntry {
                     id: row.id.0,
                     request: row.request.map(|r| r.0),
@@ -256,6 +276,8 @@ impl History {
                     undoes: row.undoes.map(|c| c.0),
                     undone_by: row.undone_by.map(|c| c.0),
                     erased: row.erased,
+                    undoable,
+                    undo_note,
                 })
             })
             .collect()
@@ -324,21 +346,20 @@ impl History {
         let mut take = Vec::new();
         let mut left_out = false;
         for row in &rows {
-            let refusal = if row.undone_by.is_some() {
+            if row.undone_by.is_some() {
                 // Skipped by the journal too; an erased one among them would stop it.
                 left_out |= row.erased;
                 continue;
-            } else if row.erased {
-                Some(ERASED)
-            } else {
-                texts
-                    .get(&row.id.0)
-                    .and_then(|(before, after)| owner_only(origin, &row.target, after.as_deref(), before.as_deref()))
+            }
+            let (before, after) = texts.get(&row.id.0).map_or((None, None), |(b, a)| (b.as_deref(), a.as_deref()));
+            let refusal = match reach(service, row, before, after)? {
+                Reach::Never(why) => Some(why),
+                _ => owner_only(origin, &row.target, after, before).map(str::to_string),
             };
             match refusal {
                 Some(message) => {
                     left_out = true;
-                    blocked.push(Blocked { change: row.id.0, message: message.into() });
+                    blocked.push(Blocked { change: row.id.0, message });
                 }
                 None => take.push(row),
             }
@@ -356,17 +377,10 @@ impl History {
         }
         .map_err(failed)?;
 
-        let mut conflicts = Vec::new();
-        for conflict in outcome.conflicts {
-            match gone(&conflict) {
-                Some(message) => blocked.push(Blocked { change: conflict.change.0, message }),
-                None => conflicts.push(conflict),
-            }
-        }
         Ok(Undone {
             request: outcome.request.0,
             undone: outcome.undone.iter().map(|c| c.0).collect(),
-            conflicts,
+            conflicts: outcome.conflicts,
             failed: blocked,
             notes: sources.after(service)?,
         })
@@ -479,20 +493,59 @@ fn owner_only(origin: Origin, target: &RecordTarget, from: Option<&str>, to: Opt
     }
 }
 
-/// A "conflict" that is none: the thing to put back into is gone for good.
-fn gone(conflict: &Conflict) -> Option<String> {
-    if conflict.current.is_some() {
-        return None;
+fn source_fields(text: Option<&str>) -> Option<SourceFields> {
+    serde_json::from_str(text?).ok()
+}
+
+/// How far undoing a change goes.
+enum Reach {
+    Whole,
+    /// It goes through; this does not come back.
+    Partly(String),
+    Never(String),
+}
+
+/// How far undoing `row` goes as things are now. The one place that decides it: undo refuses by it,
+/// and the window, the Assistant and Franziska are told it with each change.
+fn reach(service: &DigestService, row: &ChangeRow, before: Option<&str>, after: Option<&str>) -> Result<Reach> {
+    if row.erased {
+        return Ok(Reach::Never(ERASED.into()));
     }
-    let wanted = object(conflict.wanted.as_deref())?;
-    match conflict.target.kind.as_str() {
-        "item" => Some("That story is no longer kept, so this cannot be undone.".into()),
-        // A public source that was removed since can still be put back, so it stays a question.
-        "source" if matches!(wanted.get("kind")?.as_str()?, "mail" | "whatsapp") => Some(format!(
-            "The account behind the source \"{}\" was removed, so this cannot be undone.",
-            wanted.get("name")?.as_str()?
-        )),
-        _ => None,
+    let partly = |note: &str| Ok(Reach::Partly(note.into()));
+    match Target::parse(&row.target.kind, &row.target.id) {
+        Some(target @ Target::Item(_)) if service.read_target(&target)?.is_none() => {
+            Ok(Reach::Never("That story is no longer kept, so this cannot be undone.".into()))
+        }
+        Some(target @ Target::Source(id)) => {
+            let Some(old) = source_fields(before) else { return Ok(Reach::Whole) };
+            let now = source_fields(service.read_target(&target)?.as_deref());
+            match (source_fields(after), now) {
+                // A mail or WhatsApp source comes and goes with its account or link.
+                (_, None) if old.kind.is_private() => Ok(Reach::Never(format!(
+                    "The account behind the source \"{}\" was removed, so this cannot be undone.",
+                    old.name
+                ))),
+                (Some(new), _) if old.drops_collected(&new) => {
+                    partly("What was collected from it was deleted for good. Undo only makes Envoy collect again.")
+                }
+                (Some(new), Some(now)) if new.drops_collected(&old) && now.drops_collected(&old) => {
+                    partly("Undo also deletes what was collected from it, for good.")
+                }
+                (None, None) if service.keeps_removed(id)? => {
+                    partly("Its stories are kept for seven days. After that, undo brings back only the source.")
+                }
+                (None, None) => partly("Its stories are no longer kept. Undo brings back only the source."),
+                _ => Ok(Reach::Whole),
+            }
+        }
+        Some(Target::Settings) => {
+            let days = |text| object(text)?.get("keepDays")?.as_u64();
+            match (days(before), days(after)) {
+                (Some(old), Some(new)) if new < old => partly("Stories deleted because of it do not come back."),
+                _ => Ok(Reach::Whole),
+            }
+        }
+        _ => Ok(Reach::Whole),
     }
 }
 
@@ -516,18 +569,11 @@ impl Sources {
         let mut notes = Vec::new();
         for (id, before) in &self.0 {
             let now = service.read_target(&Target::Source(*id))?;
-            let Some(now) = object(now.as_deref()) else { continue };
-            let came_back = match object(before.as_deref()) {
+            let Some(now) = source_fields(now.as_deref()) else { continue };
+            let came_back = match source_fields(before.as_deref()) {
                 None => true,
-                // Switching mail or WhatsApp off, or leaving groups out, deletes what was collected.
-                Some(before) => {
-                    let private = matches!(now.get("kind").and_then(Value::as_str), Some("mail" | "whatsapp"));
-                    let groups = |s: &serde_json::Map<String, Value>| {
-                        s.get("config").and_then(|c| c.get("groups")) == Some(&Value::Bool(true))
-                    };
-                    let on = |s: &serde_json::Map<String, Value>| s.get("enabled") == Some(&Value::Bool(true));
-                    private && (on(&now) && !on(&before) || groups(&now) && !groups(&before))
-                }
+                // Switched on again: what had been collected was deleted when it went off.
+                Some(before) => now.drops_collected(&before),
             };
             let source = service.list_sources()?.into_iter().find(|s| s.id == *id);
             if let Some(source) = source.filter(|s| came_back && s.item_count == 0) {

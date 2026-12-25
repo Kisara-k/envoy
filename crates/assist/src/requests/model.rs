@@ -170,9 +170,11 @@ pub struct RequestView {
     pub error: Option<Failure>,
     /// The id to give `History::undo_request` or `ChangeQuery::request`.
     pub journal: Option<i64>,
-    /// Recorded changes made, and how many of them were undone.
+    /// Recorded changes made, how many of them were undone, and how many of the others were erased
+    /// and so never can be.
     pub changes: usize,
     pub undone: usize,
+    pub erased: usize,
     pub created: String,
     pub updated: String,
 }
