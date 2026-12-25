@@ -57,7 +57,7 @@ pub struct Job {
 impl Job {
     pub(super) fn new(queue: Arc<Inner>, request: &Request, journal: i64, cancel: CancellationToken) -> Self {
         let origin = match request.origin {
-            Origin::Franziska => Origin::Franziska,
+            agent @ Origin::Agent(_) => agent,
             Origin::Owner | Origin::Assistant => Origin::Assistant,
         };
         Self {
@@ -81,7 +81,7 @@ impl Job {
     }
 
     /// The context every change of this request is made with, so that the record of changes keeps
-    /// them together. Its origin is the Assistant, or Franziska for a request she handed over.
+    /// them together. Its origin is the Assistant, or a connected agent for a request it handed over.
     pub fn change_ctx(&self) -> &ChangeCtx {
         &self.ctx
     }

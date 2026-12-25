@@ -5,6 +5,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use agent_kit::AgentName;
 use envoy_digest::history::{ChangeEntry, ChangeQuery, History, Keep, RequestState, Undone};
 use envoy_digest::{
     Change, ChangeCtx, ChangeLog, Config, DigestService, Endpoints, KeyName, Mark, NoHost, OppStatus, Origin, RunWhat,
@@ -134,7 +135,7 @@ fn every_change_is_listed_with_before_after_who_and_request() {
     let w = world();
     let feed = w.feed("Alpha");
     w.switch(feed.id, false, &by(Origin::Assistant, "switch it off"));
-    w.set(json!({ "judgeLimit": 40, "profile": "Compilers." }), &by(Origin::Franziska, "tune"));
+    w.set(json!({ "judgeLimit": 40, "profile": "Compilers." }), &by(Origin::Agent(AgentName::new("Helper")), "tune"));
     let story = w.story(feed.id, "A story about compilers");
     w.digest.mark_item(story, Mark::Saved, &owner("Save")).unwrap();
     w.digest.set_opportunity_status(story, Some(OppStatus::Applied), &owner("Applied")).unwrap();
@@ -166,7 +167,7 @@ fn every_change_is_listed_with_before_after_who_and_request() {
     assert!(removed.after.is_none() && added.before.is_none());
     // Settings and profile saved together are one request; everything else has its own.
     assert_eq!(changes[3].request, changes[4].request);
-    assert_eq!(changes[4].origin, Origin::Franziska);
+    assert_eq!(changes[4].origin, Origin::Agent(AgentName::new("Helper")));
     let requests = w.history.requests(100).unwrap();
     assert_eq!(requests.len(), 6);
     assert_eq!(requests[0].label, "Remove Alpha");
@@ -323,7 +324,7 @@ fn what_cannot_be_undone_is_reported_and_the_rest_of_the_request_is_undone() {
     assert_eq!(w.digest.settings().unwrap().judge_limit, 300);
 }
 
-/// What a row says about undo, as the window and Franziska get it.
+/// What a row says about undo, as the window and a connected agent get it.
 fn reach(entry: &ChangeEntry) -> (Value, String) {
     let row = serde_json::to_value(entry).unwrap();
     (row["undoable"].clone(), row["undoNote"].as_str().unwrap_or_default().to_string())
@@ -465,7 +466,7 @@ fn only_the_owner_can_undo_read_only_mode_away() {
     w.set(json!({ "readOnly": false }), &owner("open up"));
     w.set(json!({ "readOnly": true }), &by(Origin::Assistant, "close"));
     let closed = w.last();
-    for origin in [Origin::Assistant, Origin::Franziska] {
+    for origin in [Origin::Assistant, Origin::Agent(AgentName::new("Helper"))] {
         let undone = w.history.undo_request(&w.digest, origin, closed.request.unwrap()).unwrap();
         assert_eq!(undone.failed[0].message, "Only you can switch read-only mode off.");
         assert!(w.digest.settings().unwrap().read_only);

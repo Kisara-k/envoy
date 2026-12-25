@@ -64,7 +64,7 @@ export function sampleAssist(): AssistApi {
         }),
         request(5, "Follow the events page of my university", 18, {
           state: "needs_answer",
-          origin: "franziska",
+          origin: "agent:Helper",
           question: {
             id: "q1",
             kind: "choice",

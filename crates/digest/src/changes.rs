@@ -4,19 +4,42 @@
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
+use agent_kit::AgentName;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 
 /// Who asked for a change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(into = "String", from = "String")]
 pub enum Origin {
     /// The owner, by hand: the window or the command line.
     Owner,
     /// Envoy's own AI.
     Assistant,
-    Franziska,
+    /// A connected agent, by the name it gave.
+    Agent(AgentName),
+}
+
+/// `owner`, `assistant`, `agent:<name>` or `agent`, as the window and the saved requests have it.
+impl From<Origin> for String {
+    fn from(origin: Origin) -> Self {
+        match origin {
+            Origin::Owner => "owner".into(),
+            Origin::Assistant => "assistant".into(),
+            Origin::Agent(name) => name.into(),
+        }
+    }
+}
+
+impl From<String> for Origin {
+    fn from(text: String) -> Self {
+        match AgentName::from_origin(&text) {
+            Some(name) => Origin::Agent(name),
+            None if text == "assistant" => Origin::Assistant,
+            None => Origin::Owner,
+        }
+    }
 }
 
 /// Who is changing something, and why.

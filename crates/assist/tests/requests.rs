@@ -9,6 +9,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agent_kit::AgentName;
 use envoy_assist::{
     Ask, Assist, AssistConfig, Failure, Job, NewRequest, Outcome, QuestionKind, Request, RequestView, State, Worker,
 };
@@ -215,10 +216,10 @@ async fn requests_waiting_for_the_owner_do_not_block_and_survive_reopening() {
     let approval = w.assist.get(second).unwrap().question.unwrap();
     assert_eq!(approval.kind, QuestionKind::Approval);
 
-    // Franziska sees that an approval is pending but cannot see or give it.
+    // A connected agent sees that an approval is pending but cannot see or give it.
     let progress = w.assist.progress(second, None).await.unwrap();
     assert_eq!((progress.state, progress.question), (State::NeedsApproval, None));
-    let refused = w.assist.answer(second, &approval.id, "yes", Origin::Franziska).unwrap_err();
+    let refused = w.assist.answer(second, &approval.id, "yes", Origin::Agent(AgentName::new("Helper"))).unwrap_err();
     assert_eq!(refused.kind(), "not_allowed");
     let bad = w.assist.answer(second, &approval.id, "maybe", Origin::Owner).unwrap_err();
     assert_eq!(bad.kind(), "invalid");
@@ -232,9 +233,9 @@ async fn requests_waiting_for_the_owner_do_not_block_and_survive_reopening() {
     assert_eq!(answered.data, json!({ "remove": [1, 2, 3, 4] }));
     assert_eq!(w.assist.answer(second, &approval.id, "yes", Origin::Owner).unwrap_err().kind(), "invalid");
 
-    w.assist.answer(first, &question.id, "Hacker News", Origin::Franziska).unwrap();
+    w.assist.answer(first, &question.id, "Hacker News", Origin::Agent(AgentName::new("Helper"))).unwrap();
     assert_eq!(w.settled(first).await.state, State::Done);
-    assert_eq!(w.seen(1).questions[0].answered_by, Some(Origin::Franziska));
+    assert_eq!(w.seen(1).questions[0].answered_by, Some(Origin::Agent(AgentName::new("Helper"))));
 }
 
 #[tokio::test]
@@ -349,7 +350,7 @@ async fn requests_that_fail_keep_the_reason_and_take_follow_ups() {
     // A follow-up reopens it; one said while it is working gets a run of its own.
     w.assist.follow_up(id, "try again", None, Origin::Owner).unwrap();
     w.until(id, |r| r.state == State::Working).await;
-    w.assist.follow_up(id, "drop the third one", Some("drop it"), Origin::Franziska).unwrap();
+    w.assist.follow_up(id, "drop the third one", Some("drop it"), Origin::Agent(AgentName::new("Helper"))).unwrap();
     release.notify_one();
     let finished = w.until(id, |r| r.state == State::Done).await;
     assert_eq!(finished.summary.as_deref(), Some("Dropped the third."));
@@ -392,7 +393,11 @@ async fn requests_report_progress_and_wait_for_a_change() {
         held.notified().await;
         Outcome::Done { summary: "Answered.".into(), answer: Some("Two contests.".into()) }
     })]);
-    let new = NewRequest { text: "any contests?".into(), origin: Origin::Franziska, ..NewRequest::default() };
+    let new = NewRequest {
+        text: "any contests?".into(),
+        origin: Origin::Agent(AgentName::new("Helper")),
+        ..NewRequest::default()
+    };
     let id = w.assist.submit(new).unwrap().id;
     w.until(id, |r| r.state == State::Working).await;
     let early = w.assist.progress(id, Some(Duration::from_millis(20))).await.unwrap();
@@ -405,7 +410,7 @@ async fn requests_report_progress_and_wait_for_a_change() {
     let progress = tokio::time::timeout(Duration::from_secs(5), waiting).await.unwrap().unwrap().unwrap();
     assert_eq!((progress.request_id, progress.state), (id.to_string(), State::Done));
     assert_eq!(progress.result.as_deref(), Some("Two contests."));
-    // Words Franziska's program did not pass are not taken for the owner's.
+    // Words a connected agent's program did not pass are not taken for the owner's.
     assert_eq!(w.seen(0).user_words, "");
     assert_eq!(w.assist.submit(NewRequest::default()).unwrap_err().kind(), "invalid");
 }
@@ -414,8 +419,12 @@ async fn requests_report_progress_and_wait_for_a_change() {
 async fn requests_asked_for_directly_wait_for_the_owners_yes() {
     let w = World::new(vec![says("Removed it.")]);
     let ask = Ask { kind: QuestionKind::Approval, text: "Remove a?".into(), options: vec![], data: json!(1) };
-    let new =
-        NewRequest { text: "Remove a".into(), origin: Origin::Franziska, ask: Some(ask), ..NewRequest::default() };
+    let new = NewRequest {
+        text: "Remove a".into(),
+        origin: Origin::Agent(AgentName::new("Helper")),
+        ask: Some(ask),
+        ..NewRequest::default()
+    };
     let waiting = w.assist.submit(new).unwrap();
     assert_eq!(waiting.state, State::NeedsApproval);
     w.assist.answer(waiting.id, "q1", "no", Origin::Owner).unwrap();

@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::{Arc, Mutex};
 
+use agent_kit::AgentName;
 use envoy_digest::{
     Change, ChangeCtx, ChangeLog, Changed, Config, DigestService, Error, Host, ItemFilter, KeyName, Mark, NoHost,
     NoLog, OppStatus, Origin, Result, RunWhat, SettingsPatch, SourceKind, Target,
@@ -121,7 +122,7 @@ fn read_only_and_autostart_reach_the_host_from_any_caller() {
     assert_eq!(*told.read_only.lock().unwrap(), [true]);
     assert!(told.autostart.lock().unwrap().is_empty());
 
-    for origin in [Origin::Owner, Origin::Assistant, Origin::Franziska] {
+    for origin in [Origin::Owner, Origin::Assistant, Origin::Agent(AgentName::new("Helper"))] {
         for (read_only, autostart) in [(false, true), (true, false)] {
             let ctx = ChangeCtx { request: None, origin, label: "switch".into() };
             digest.set_settings(&patch(json!({ "readOnly": read_only, "autostart": autostart })), &ctx).unwrap();

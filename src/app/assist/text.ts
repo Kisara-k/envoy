@@ -2,11 +2,12 @@
 // together.
 import type { ChangeEntry, Origin, RequestState } from "../../core/assist-types";
 
-export const ORIGINS: Record<Origin, string> = {
-  owner: "You",
-  assistant: "Assistant",
-  franziska: "Franziska",
-};
+/** Who made a change; a connected agent by its name. */
+export function who(origin: Origin): string {
+  if (origin === "owner") return "You";
+  if (origin === "assistant") return "Assistant";
+  return origin.slice("agent:".length) || "An agent";
+}
 
 export const STATES: Record<RequestState, string> = {
   waiting: "Waiting in line",

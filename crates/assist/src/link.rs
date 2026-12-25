@@ -1,6 +1,6 @@
-//! The connection for Franziska: the nine functions of `agent-kit`'s `connect`, served on 127.0.0.1
-//! while the owner allows it. She reads everything the owner reads in Envoy, mail and chats of every
-//! account included; what needs a model becomes a request to Envoy's Assistant; what she changes
+//! The connection for agents: the nine functions of `agent-kit`'s `connect`, served on 127.0.0.1
+//! while the owner allows it. It reads everything the owner reads in Envoy, mail and chats of every
+//! account included; what needs a model becomes a request to Envoy's Assistant; what it changes
 //! directly goes through `DigestService` into the record of changes. There is nothing here for
 //! accounts, keys, the WhatsApp link, Gmail or sending. A destructive change waits for the owner's
 //! yes in Envoy (R33). Nothing that passes through is logged.
@@ -13,7 +13,7 @@ use std::time::Duration;
 use agent_kit::connect::protocol::{
     self, ActionArgs, HistoryArgs, OpenArgs, ProgressArgs, ReadArgs, RequestArgs, Review, SettingsArgs, WorkflowArgs,
 };
-use agent_kit::connect::{Apps, ServerHandle};
+use agent_kit::connect::{Apps, ServerHandle, caller};
 use agent_kit::{ToolDef, ToolHost, ToolResult};
 use envoy_digest::history::{ChangeEntry, ChangeQuery, History, Undone};
 use envoy_digest::{
@@ -138,7 +138,7 @@ impl AppLink {
 
     /// Starts or stops serving so that it matches the owner's switch. Call it at the start and after
     /// every change of the settings. While the switch is off nothing is registered. An error says why
-    /// Franziska cannot reach Envoy; the next call tries again.
+    /// A connected agent cannot reach Envoy; the next call tries again.
     pub async fn sync(&self) -> Result<(), String> {
         let mut server = self.server.lock().await;
         if server.closed {
@@ -701,11 +701,11 @@ impl Functions {
 
     fn request(&self, args: RequestArgs) -> Answer {
         checked(!args.files.is_empty(), args.review)?;
-        let origin = Origin::Franziska;
+        let origin = Origin::Agent(caller());
         let Some(id) = args.request_id else {
             return self.hand_over(NewRequest {
                 text: args.text,
-                // Always given: without it her wording could be taken for the owner's.
+                // Always given: without it its wording could be taken for the owner's.
                 user_words: Some(args.user_words),
                 origin,
                 background: args.background,
@@ -748,7 +748,7 @@ impl Functions {
         self.hand_over(NewRequest {
             text: text.into(),
             user_words: Some(input.user_words),
-            origin: Origin::Franziska,
+            origin: Origin::Agent(caller()),
             preset: input.preset,
             ..NewRequest::default()
         })
@@ -758,7 +758,7 @@ impl Functions {
         let id = number(&args.request_id, "request")?;
         // An approval is the owner's alone: the queue refuses an answer from anyone else.
         if let Some(answer) = &args.answer {
-            self.assist.answer(id, &answer.question_id, &answer.text, Origin::Franziska)?;
+            self.assist.answer(id, &answer.question_id, &answer.text, Origin::Agent(caller()))?;
         }
         if args.cancel {
             self.assist.cancel(id)?;
@@ -861,10 +861,10 @@ impl Functions {
 
     // The record of changes.
 
-    /// Runs a direct change as one request of Franziska's in the record. Returns its number there.
+    /// Runs a direct change as one request of the calling agent's in the record. Returns its number there.
     fn recorded<T>(&self, label: &str, change: impl FnOnce(&ChangeCtx) -> Answer<T>) -> Answer<(T, i64)> {
-        let journal = self.history.begin_request(Origin::Franziska, label)?;
-        let ctx = ChangeCtx { request: Some(journal), origin: Origin::Franziska, label: label.into() };
+        let journal = self.history.begin_request(Origin::Agent(caller()), label)?;
+        let ctx = ChangeCtx { request: Some(journal), origin: Origin::Agent(caller()), label: label.into() };
         let done = change(&ctx);
         self.history.end_request(journal, None)?;
         Ok((done?, journal))
@@ -931,7 +931,7 @@ impl Functions {
                 if let Some(held) = self.hold_undo(&rows, Some(json!({ "change": id })))? {
                     return Ok(held);
                 }
-                undone(self.history.undo_change(&self.service, Origin::Franziska, id)?)
+                undone(self.history.undo_change(&self.service, Origin::Agent(caller()), id)?)
             }
             "undo_some" => {
                 let ids = args.ids.iter().map(|id| change(id)).collect::<Answer<Vec<_>>>()?;
@@ -942,7 +942,7 @@ impl Functions {
                 if let Some(held) = self.hold_undo(&rows, None)? {
                     return Ok(held);
                 }
-                undone(self.history.undo_some(&self.service, Origin::Franziska, &ids)?)
+                undone(self.history.undo_some(&self.service, Origin::Agent(caller()), &ids)?)
             }
             "undo_request" => {
                 let journal = self.journal_of(needed(args.request_id.as_deref(), "request_id")?)?;
@@ -954,7 +954,7 @@ impl Functions {
                 if let Some(held) = self.hold_undo(&rows, Some(json!({ "request": journal })))? {
                     return Ok(held);
                 }
-                undone(self.history.undo_request(&self.service, Origin::Franziska, journal)?)
+                undone(self.history.undo_request(&self.service, Origin::Agent(caller()), journal)?)
             }
             other => Err(invalid(format!("history has no operation {other}."))),
         }
@@ -1005,7 +1005,7 @@ impl Functions {
             questions.push(self.question("remove_sources", &json!({ "ids": of(&effect.removed) }))?.text);
         }
         let ask = tools::approval(questions.join("\n"), "undo", &call, true);
-        self.wait_for_owner("Franziska asks to undo a change", ask).map(Some)
+        self.wait_for_owner("asks to undo a change", ask).map(Some)
     }
 
     // Direct actions.
@@ -1014,12 +1014,13 @@ impl Functions {
         self.assistant.approval_for(call, args).map_err(invalid)
     }
 
-    /// Puts a destructive action to the owner, in Envoy. It is carried out on their yes.
-    fn wait_for_owner(&self, label: &str, ask: Ask) -> Answer {
+    /// Puts a destructive action to the owner, in Envoy. It is carried out on their yes. `asks` goes on
+    /// from the agent's name: "asks to remove a source".
+    fn wait_for_owner(&self, asks: &str, ask: Ask) -> Answer {
         let view = self.assist.submit(NewRequest {
-            text: label.into(),
+            text: format!("{} {asks}", caller()),
             user_words: Some(String::new()),
-            origin: Origin::Franziska,
+            origin: Origin::Agent(caller()),
             ask: Some(ask),
             ..NewRequest::default()
         })?;
@@ -1092,7 +1093,7 @@ impl Functions {
                 }
                 let ask = self.question("remove_sources", &json!({ "ids": ids }))?;
                 let label = if ids.len() == 1 { "a source" } else { "sources" };
-                self.wait_for_owner(&format!("Franziska asks to remove {label}"), ask)
+                self.wait_for_owner(&format!("asks to remove {label}"), ask)
             }
             "mark" => {
                 let mark: Mark = required(&given, "mark")?;
@@ -1113,7 +1114,7 @@ impl Functions {
             "set_filter" => self.set_filter(&given),
             "erase_change" => {
                 let ask = self.question("erase_change", &json!({ "change": required::<i64>(&given, "id")? }))?;
-                self.wait_for_owner("Franziska asks to erase a recorded change", ask)
+                self.wait_for_owner("asks to erase a recorded change", ask)
             }
             _ => Err(not_found(NO_SUCH_ACTION)),
         }
@@ -1164,7 +1165,7 @@ impl Functions {
             self.recorded("Changed a source", |ctx| Ok(self.service.save_source(&next, ctx)?))?;
         }
         match held {
-            Some(ask) => self.wait_for_owner("Franziska asks to leave out WhatsApp groups", ask),
+            Some(ask) => self.wait_for_owner("asks to leave out WhatsApp groups", ask),
             None => value(self.source(old.id)?),
         }
     }
@@ -1197,7 +1198,7 @@ impl Functions {
             return Ok(json!({ "switched": switched, "enabled": enabled }));
         }
         let question = self.question("set_sources_enabled", &json!({ "ids": ask, "enabled": false }))?;
-        let mut out = self.wait_for_owner("Franziska asks to switch off mail or WhatsApp", question)?;
+        let mut out = self.wait_for_owner("asks to switch off mail or WhatsApp", question)?;
         out["switched"] = json!(switched);
         Ok(out)
     }

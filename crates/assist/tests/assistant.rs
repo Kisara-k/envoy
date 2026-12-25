@@ -9,7 +9,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_kit::ToolResult;
+use agent_kit::{AgentName, ToolResult};
 use envoy_assist::{Assist, AssistConfig, Assistant, NewRequest, RequestView, State};
 use envoy_digest::ai::{
     ASSISTANT, Answer, AnswerRequest, Model, ModelFuture, ProviderId, Resolved, RunOutcome, RunRequest, Usage,
@@ -410,7 +410,7 @@ async fn removing_five_sources_waits_for_the_owner_and_three_do_not() {
     assert!(asked.question.as_ref().unwrap().text.contains("Remove 5 sources"));
     assert!(asked.question.as_ref().unwrap().text.contains("the stories back for seven days"));
     assert_eq!(w.service.list_sources().unwrap().len(), 5);
-    assert!(w.assist.answer(asked.id, "q1", "yes", Origin::Franziska).is_err());
+    assert!(w.assist.answer(asked.id, "q1", "yes", Origin::Agent(AgentName::new("Helper"))).is_err());
 
     w.script(play(|turn| async move { turn.finish("Removed them.").await }));
     let done = w.answer(&asked, "yes").await;
@@ -539,7 +539,7 @@ async fn an_action_asked_for_directly_runs_on_yes_without_a_model() {
         let ask = w.assistant.approval_for("remove_sources", &json!({ "ids": [feed] })).unwrap();
         let new = NewRequest {
             text: "Remove a source".into(),
-            origin: Origin::Franziska,
+            origin: Origin::Agent(AgentName::new("Helper")),
             ask: Some(ask),
             ..NewRequest::default()
         };

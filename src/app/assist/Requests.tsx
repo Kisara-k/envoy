@@ -18,7 +18,7 @@ import { ago } from "../../core/digest-format";
 import { useUnsaved } from "../../core/unsaved";
 import { LoadError } from "../digest/Opportunities";
 import { RequestChanges } from "./Changes";
-import { STATES } from "./text";
+import { STATES, who } from "./text";
 import { Loading } from "./useRecord";
 
 const EXAMPLES = [
@@ -139,7 +139,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
             {STATES[state]}
           </span>
           <span>{ago(Date.parse(request.updated))}</span>
-          {request.origin === "franziska" && <span>From Franziska</span>}
+          {request.origin !== "owner" && <span>From {who(request.origin)}</span>}
         </p>
       </header>
 

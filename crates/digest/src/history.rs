@@ -1,7 +1,7 @@
 //! The record of changes, kept in `history.db` next to `envoy.db`, and undo. [`History`] is the
 //! [`ChangeLog`] that `DigestService` writes into (its journal is `agent-kit`'s), and the list,
 //! undo, restore and erase operations over it that the window, the command line, the Assistant and
-//! Franziska call. Undo writes through `DigestService::apply_target`, which records nothing.
+//! a connected agent call. Undo writes through `DigestService::apply_target`, which records nothing.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -124,16 +124,15 @@ fn journal_origin(origin: Origin) -> journal::Origin {
     match origin {
         Origin::Owner => journal::Origin::User,
         Origin::Assistant => journal::Origin::AppAi,
-        Origin::Franziska => journal::Origin::Franziska,
+        Origin::Agent(name) => journal::Origin::Agent(name),
     }
 }
 
 fn origin_of(origin: journal::Origin) -> Origin {
     match origin {
-        // Envoy records nothing for command-line agents; they act for the owner.
-        journal::Origin::User | journal::Origin::Agent => Origin::Owner,
+        journal::Origin::User => Origin::Owner,
         journal::Origin::AppAi => Origin::Assistant,
-        journal::Origin::Franziska => Origin::Franziska,
+        journal::Origin::Agent(name) => Origin::Agent(name),
     }
 }
 
@@ -506,7 +505,7 @@ enum Reach {
 }
 
 /// How far undoing `row` goes as things are now. The one place that decides it: undo refuses by it,
-/// and the window, the Assistant and Franziska are told it with each change.
+/// and the window, the Assistant and a connected agent are told it with each change.
 fn reach(service: &DigestService, row: &ChangeRow, before: Option<&str>, after: Option<&str>) -> Result<Reach> {
     if row.erased {
         return Ok(Reach::Never(ERASED.into()));

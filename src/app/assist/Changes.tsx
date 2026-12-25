@@ -8,7 +8,7 @@ import type { ChangeEntry } from "../../core/assist-types";
 import { ago } from "../../core/digest-format";
 import { LoadError } from "../digest/Opportunities";
 import { Modal } from "./Modal";
-import { groups, ORIGINS, undoOf } from "./text";
+import { groups, undoOf, who } from "./text";
 import { Loading, useRecord } from "./useRecord";
 import { Values } from "./Values";
 
@@ -105,7 +105,7 @@ export function ChangeRow({
           <p>{entry.what}</p>
           {meta && (
             <p className="change-meta">
-              {ORIGINS[entry.origin]}, {when(entry.at)}
+              {who(entry.origin)}, {when(entry.at)}
               {entry.undoes !== null && ", an undo"}
             </p>
           )}
@@ -226,7 +226,7 @@ export function ChangeList() {
                   <div className="change-text">
                     <h3>{first.label}</h3>
                     <p className="change-meta">
-                      {ORIGINS[first.origin]}, {when(first.at)}, {group.entries.length} changes
+                      {who(first.origin)}, {when(first.at)}, {group.entries.length} changes
                     </p>
                   </div>
                   {undoAll !== "none" && (
@@ -274,7 +274,7 @@ export function ProfileHistory() {
             <div className="change-text">
               <p>{version.label}</p>
               <p className="change-meta">
-                {ORIGINS[version.origin]}, {when(version.at)}
+                {who(version.origin)}, {when(version.at)}
               </p>
             </div>
             {index === 0 ? (

@@ -1151,7 +1151,7 @@ impl Session {
         });
         // A transcript that cannot be saved leaves the call marked as interrupted.
         let _ = self.job.end_step(step, out.kept.as_deref().unwrap_or(&out.content), out.is_error);
-        ToolResult { content: out.content, is_error: out.is_error }
+        ToolResult { content: out.content, is_error: out.is_error, images: Vec::new() }
     }
 }
 

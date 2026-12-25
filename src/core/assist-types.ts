@@ -4,8 +4,8 @@
 export type RequestState =
   "waiting" | "working" | "needs_answer" | "needs_approval" | "review_ready" | "done" | "stopped";
 
-/** Who asked for something. */
-export type Origin = "owner" | "assistant" | "franziska";
+/** Who asked for something; a connected agent by the name it gave, `agent` when it gave none. */
+export type Origin = "owner" | "assistant" | "agent" | `agent:${string}`;
 
 export interface Question {
   id: string;

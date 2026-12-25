@@ -150,7 +150,7 @@ impl Assist {
             Some(journal) => journal,
             None => {
                 let origin = match next.origin {
-                    Origin::Franziska => Origin::Franziska,
+                    agent @ Origin::Agent(_) => agent,
                     Origin::Owner | Origin::Assistant => Origin::Assistant,
                 };
                 match inner.history.begin_request(origin, &next.text) {

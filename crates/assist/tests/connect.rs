@@ -1,4 +1,4 @@
-//! AC36: the connection for Franziska, driven with the library's client against the real server on
+//! AC36: the connection for agents, driven with the library's client against the real server on
 //! 127.0.0.1. The service, the record, the queue and the Assistant are the real ones in temporary
 //! folders; the model is scripted. Stories, mail and chats are written straight into the stores, so
 //! nothing is collected, no account signs in and nothing leaves this computer.
@@ -12,6 +12,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use agent_kit::AgentName;
 use agent_kit::connect::{AppClient, Apps, Registration};
 use envoy_assist::{AppLink, Assist, AssistConfig, Assistant, LinkParts, OpenTarget};
 use envoy_digest::ai::{
@@ -162,7 +163,7 @@ impl World {
             show: Arc::new(move |target| seen.lock().unwrap().push(target)),
         });
         link.sync().await.unwrap();
-        let client = AppClient::connect(&registration(dir.path()).unwrap()).await.unwrap();
+        let client = AppClient::connect(&registration(dir.path()).unwrap(), "Helper").await.unwrap();
         World { link, client, runner, model, service, assist, shown, dir }
     }
 
@@ -298,7 +299,7 @@ async fn only_the_token_opens_it_and_everything_the_owner_reads_is_readable() {
     let registered = registration(w.dir.path()).unwrap();
     assert!(without_token(registered.port.unwrap()).contains("401"));
     let wrong = Registration { token: Some("0".repeat(64)), ..registered };
-    let refused = AppClient::connect(&wrong).await.err().expect("refused");
+    let refused = AppClient::connect(&wrong, "Helper").await.err().expect("refused");
     assert_eq!(refused.kind(), "unauthorized");
 
     assert_eq!(w.client.tools().await.unwrap().len(), 9);
@@ -324,7 +325,7 @@ async fn only_the_token_opens_it_and_everything_the_owner_reads_is_readable() {
     assert_eq!(w.ok("read", json!({ "what": "item", "id": story.to_string() })).await["title"], "A release");
     assert_eq!(w.ok("read", json!({ "what": "stories", "query": "release" })).await["items"][0]["id"], story);
 
-    // The account's source is off, and she reads its mail all the same.
+    // The account's source is off, and the agent reads its mail all the same.
     let mail = w.mail_source();
     assert_eq!(w.enabled(mail), Some(false));
     let listed = w.read("mail").await;
@@ -367,14 +368,17 @@ async fn a_request_is_carried_out_and_followed_and_changes_nothing_twice() {
     assert_eq!((done["summary"].as_str(), done["changes"].as_u64()), (Some("Switched it off."), Some(1)));
     assert_eq!(w.enabled(feed), Some(false));
     let view = w.assist.list(1).unwrap().remove(0);
-    assert_eq!((view.user_words.as_str(), view.origin), ("quieten news", envoy_digest::Origin::Franziska));
+    assert_eq!(
+        (view.user_words.as_str(), view.origin),
+        ("quieten news", envoy_digest::Origin::Agent(AgentName::new("Helper")))
+    );
 
     let listed = w.ok("history", json!({ "op": "list", "request_id": accepted["request_id"] })).await;
-    assert_eq!(listed["items"][0]["origin"], "franziska");
+    assert_eq!(listed["items"][0]["origin"], "agent:Helper");
     w.ok("history", json!({ "op": "undo_request", "request_id": accepted["request_id"] })).await;
     assert_eq!(w.enabled(feed), Some(true));
 
-    // A question is answered by her; a follow-up takes the request up again.
+    // A question is answered by the agent; a follow-up takes the request up again.
     w.model.0.lock().unwrap().push_back(play(|run| async move {
         run.tools.call("ask_user", json!({ "question": "Which one?", "kind": "fact" })).await;
     }));
@@ -425,13 +429,13 @@ async fn settings_and_actions_work_and_the_owners_alone_are_refused() {
     let account = json!({ "name": "add_source", "args": { "kind": "mail", "target": "x@example.com" } });
     assert_eq!(w.refused("action", account).await, "not_allowed");
 
-    // The owner switched read-only mode off; an undo by her cannot take that back or forth.
+    // The owner switched read-only mode off; an undo by the agent cannot take that back or forth.
     let owner = serde_json::Map::from_iter([("readOnly".to_string(), json!(false))]);
     w.service.set_settings(&owner, &ChangeCtx::owner("Changed settings")).unwrap();
     w.ok("settings", json!({ "op": "set", "key": "readOnly", "value": true })).await;
     let rows = w.read("history").await;
-    let hers = rows["items"][0]["request_id"].clone();
-    let undone = w.ok("history", json!({ "op": "undo_request", "request_id": hers })).await;
+    let theirs = rows["items"][0]["request_id"].clone();
+    let undone = w.ok("history", json!({ "op": "undo_request", "request_id": theirs })).await;
     assert_eq!(undone["failed"].as_array().unwrap().len(), 1);
     assert!(w.service.settings().unwrap().read_only);
 
