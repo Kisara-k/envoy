@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-27
 branch: main
-history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere, 2026-12-25-each-change-says-what-undo-does-not-bring-back]
+history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere, 2026-12-25-each-change-says-what-undo-does-not-bring-back, 2026-12-27-density-font-text-size-and-zoom]
 plan: docs/plans/m3-assistant.md
 ---
 
@@ -44,6 +44,12 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   its content; the opening itself was not filmed.
 - [verified 2026-12-25, development build with test data] Changes says for each entry what undo does not bring back;
   one that cannot be undone has no Undo. Mail and WhatsApp entries are checked by tests only.
+- [verified 2026-12-27] `pnpm verify` and `pnpm app:build` passed with density, font, text size and zoom.
+- [verified 2026-12-27, browser on sample data, dark] Every view compact, with text at 130%, and at the widths that zoom
+  150 and 70% give, also for a 900 x 600 window: nothing cut off or overlapping.
+- [verified 2026-12-27, release build with an empty data folder] Zoom changes the window from Settings and with Ctrl +, -
+  and 0, and is there after a restart; density, text size and font apply at once.
+- [not observed] The new settings in light mode, and real mail at them.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
 - [verified in part, 2026-12-22, dev builds] AC39: Franziska now offers Envoy (her commit `550c764`). Seen with
   her: starting Envoy in the background when closed, reading today's brief, adding a public source

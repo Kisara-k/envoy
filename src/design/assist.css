@@ -5,16 +5,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   flex: none;
 }
 .ask {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--ui-space-sm);
   flex: 0 1 760px;
-  height: 46px;
-  padding: 0 6px 0 14px;
+  height: var(--app-ask-height);
+  padding: 0 var(--ui-space-xs) 0 var(--ui-space-lg);
   border-radius: var(--app-card-radius);
 }
 .ask:focus-within {
@@ -23,15 +23,12 @@
 .ask > svg {
   color: var(--t-accent-text);
 }
-.ask-state {
-  height: 32px;
-}
 .ask-state.attention {
   background: var(--app-selected);
   border-color: var(--app-selected-line);
 }
 .model-problem {
-  padding: 8px 12px;
+  padding: var(--ui-space-sm) var(--ui-space-lg);
   border-radius: var(--app-well-radius);
   background: var(--app-tinted);
   font-size: var(--ui-text-sm);
@@ -48,7 +45,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: var(--ui-space-xs);
   max-width: 520px;
 }
 .examples .btn {
@@ -61,18 +58,18 @@
 .changes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--ui-space-sm);
 }
 .request {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
-  padding: 12px 14px 10px 16px;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-lg) var(--ui-space-lg) var(--ui-space-md) var(--ui-space-xl);
   border-radius: var(--app-card-radius);
   background: var(--app-card);
 }
 .request[data-newest="true"] {
-  padding-top: 15px;
+  padding-top: var(--ui-space-xl);
   background: color-mix(in srgb, var(--t-accent) 10%, transparent);
 }
 .request h3 {
@@ -88,15 +85,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 12px;
-  margin-top: 4px;
+  gap: var(--ui-space-3xs) var(--ui-space-lg);
+  margin-top: var(--ui-space-2xs);
   font-size: var(--ui-text-xs);
   color: var(--t-text-2);
 }
 .state {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--ui-space-2xs);
 }
 .state .spinner {
   width: 11px;
@@ -116,13 +113,13 @@
   overflow-wrap: anywhere;
 }
 .follow-up span {
-  margin-right: 8px;
+  margin-right: var(--ui-space-sm);
   color: var(--t-text-2);
   font-size: var(--ui-text-xs);
 }
 .progress {
   display: grid;
-  gap: 3px;
+  gap: var(--ui-space-3xs);
   font-size: var(--ui-text-sm);
   line-height: 1.45;
   color: var(--t-text-2);
@@ -141,7 +138,7 @@
   overflow-wrap: anywhere;
 }
 .answer {
-  padding: 10px 12px;
+  padding: var(--ui-space-md) var(--ui-space-lg);
   border-radius: var(--app-well-radius);
   background: var(--app-well);
   font-size: var(--ui-text-md);
@@ -156,8 +153,8 @@
 }
 .ask-owner {
   display: grid;
-  gap: 9px;
-  padding: 11px 12px;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-md) var(--ui-space-lg);
   border-radius: var(--app-well-radius);
   border: 1px solid var(--app-selected-line);
   background: var(--app-tinted);
@@ -176,18 +173,18 @@
 .answers {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ui-space-xs);
 }
 .line-form {
   display: flex;
-  gap: 6px;
+  gap: var(--ui-space-xs);
 }
 .request-foot {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  min-height: 30px;
+  gap: var(--ui-space-xs);
+  min-height: var(--ui-control-height);
   font-size: var(--ui-text-sm);
 }
 .request-foot .grow {
@@ -206,13 +203,12 @@
 .group-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 46px 7px 14px;
+  gap: var(--ui-space-md);
+  padding: var(--ui-space-md) calc(var(--ui-space-sm) + var(--ui-control-height) + var(--ui-space-md))
+    var(--ui-space-xs) var(--ui-space-lg);
 }
 .group-head h3 {
-  font-size: var(--ui-text-md);
-  font-weight: var(--ui-weight-semibold);
-  line-height: 1.4;
+  font: var(--ui-title-card);
   overflow-wrap: anywhere;
 }
 .change-text {
@@ -229,8 +225,8 @@
 .change-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px 7px 14px;
+  gap: var(--ui-space-md);
+  padding: var(--ui-space-xs) var(--ui-space-sm) var(--ui-space-xs) var(--ui-space-lg);
 }
 .change[data-undone="true"] .change-text > p:first-child {
   color: var(--t-text-2);
@@ -251,11 +247,11 @@
 .change-detail {
   display: grid;
   justify-items: start;
-  gap: 8px;
-  padding: 2px 14px 10px;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-3xs) var(--ui-space-lg) var(--ui-space-md);
 }
 .request .changes {
-  gap: 2px;
+  gap: var(--ui-space-3xs);
   border-radius: var(--app-well-radius);
   background: var(--app-well);
 }
@@ -266,7 +262,7 @@
 }
 .current-mark {
   flex: none;
-  padding-right: 8px;
+  padding-right: var(--ui-space-sm);
   color: var(--t-accent-text);
   font-size: var(--ui-text-sm);
 }
@@ -275,7 +271,7 @@
   max-height: 150px;
   margin: 0;
   overflow: auto;
-  padding: 9px 11px;
+  padding: var(--ui-space-sm) var(--ui-space-md);
   border-radius: var(--app-well-radius);
   background: var(--app-well);
   font: inherit;
@@ -285,16 +281,16 @@
   overflow-wrap: anywhere;
 }
 .version-text {
-  margin: 0 10px 10px;
+  margin: 0 var(--ui-space-md) var(--ui-space-md);
 }
 .versions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
+  gap: var(--ui-space-sm);
   width: 100%;
 }
 .value-name {
-  margin-bottom: 3px;
+  margin-bottom: var(--ui-space-3xs);
   font-size: var(--ui-text-xs);
   color: var(--t-text-2);
 }
@@ -307,7 +303,7 @@
 }
 .values th,
 .values td {
-  padding: 4px 8px 4px 0;
+  padding: var(--ui-space-2xs) var(--ui-space-sm) var(--ui-space-2xs) 0;
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -325,8 +321,8 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 6px 8px 6px 14px;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-xs) var(--ui-space-sm) var(--ui-space-xs) var(--ui-space-lg);
   border-radius: var(--app-row-radius);
   background: linear-gradient(var(--app-selected), var(--app-selected)), var(--t-panel-solid);
   font-size: var(--ui-text-sm);
@@ -337,7 +333,7 @@
 
 /* Dialogs and the undo notice */
 .dialog-text {
-  margin-bottom: 12px;
+  margin-bottom: var(--ui-space-lg);
   font-size: var(--ui-text-md);
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -346,8 +342,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  gap: var(--ui-space-sm);
+  margin-top: var(--ui-space-lg);
 }
 .dialog-foot .dialog-later {
   margin-right: auto;

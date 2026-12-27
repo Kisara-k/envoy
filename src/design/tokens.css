@@ -2,7 +2,15 @@
    theme-kit (--t-, --ui-). Decisions: docs/DESIGN.md. */
 @layer app {
   :root {
-    --app-gutter: clamp(12px, 1.4vw, 22px);
+    --app-gutter: clamp(var(--ui-space-lg), 1.4vw, var(--ui-space-2xl));
+
+    /* Heights of bars and rows, lower in the compact density. All but the ask bar grow with their text. */
+    --app-topbar-height: calc(58px - 8px * var(--ui-compact));
+    --app-ask-height: calc(46px - 6px * var(--ui-compact));
+    --app-row-height: calc(48px - 8px * var(--ui-compact)); /* sources, chats and keys */
+    --app-account-height: calc(44px - 6px * var(--ui-compact));
+    --app-toggle-height: calc(40px - 6px * var(--ui-compact));
+    --app-foot-height: calc(24px - 4px * var(--ui-compact)); /* the last line of a story */
 
     /* What is chosen or open, and the line around what asks for attention. */
     --app-selected: var(--t-accent-subtle);
@@ -17,7 +25,6 @@
     --app-row-radius: min(var(--ui-control-radius), 11px);
 
     --app-mail-paper: #fff; /* messages are shown as they were written, in both modes */
-    --app-mono: "Cascadia Mono", Consolas, monospace;
 
     /* One colour for each account, in the order they were added. */
     --app-tone-1: #5fd3a8;

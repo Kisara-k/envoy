@@ -18,6 +18,12 @@ worked out from the owner's appearance settings. What only Envoy needs is in `sr
 (`--app-...`, with light values). No stylesheet of Envoy writes a color, text size, corner or duration
 itself. This file records the decisions.
 
+Every gap, padding and margin is a step of `--ui-space-...`, which the Density setting narrows. Still in px: hairlines,
+small optical nudges and offsets that follow from an icon's size. Bars and rows have their height in `tokens.css` and
+get 4 to 8 px lower in compact. Titles have the kit's roles: a view's name is `page`; the mail list, the open conversation,
+an empty state and a dialog are `section`; a part of a dialog, the linking card and a group of changes are `card`; labels over
+lists are `group`. Text that is content keeps its own size: the brief's headline, story titles, requests and all mail.
+
 Errors, warnings, success and information have the kit's `--ui-danger`, `--ui-warning`, `--ui-success` and
 `--ui-info`, set at the top of `src/theme-kit/ui/tokens.css`. Accounts and kinds of story are only told apart
 by colour and have their own values (`--app-tone-...`, `--app-lane-...`).
@@ -32,7 +38,7 @@ three-pane mail layout itself is the common one. Selected states have an accent 
 ## Layout
 Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources, Assistant), the state of a
 running collection, Settings. Below 1100 px only the current view keeps its label; the others show their
-icon with a hover box.
+icon with a hover box. Below 720 px, which only a high zoom reaches, the name Envoy goes and the mail search gets its own line.
 
 Today, Inbox, Opportunities, Library, Sources, Assistant and Settings are one scrolling page with a centred glass panel (900
 px at most, 760 px for Settings). Today adds a 296 px side column (deadlines this week, collection state,
@@ -41,7 +47,7 @@ earlier briefs) that moves below the brief under 1100 px.
 Mail adds search, check for mail and Accounts to the top bar, over three panes: a 224 px sidebar (accounts, folders,
 labels of the chosen account), the conversation list (30% of the width, at least 340 px) and the reader.
 Below 1100 px the list and the reader share one pane, and the reader gets a back button. The window does
-not go below 900 x 600.
+not go below 900 x 600 (600 x 400 at 150% zoom).
 
 ## Components
 - Inbox row: the chat's name or the mail's subject with how long ago, one or two lines of what it is
@@ -61,7 +67,7 @@ not go below 900 x 600.
   and whether Envoy read it on the opportunity's own page or it is not confirmed.
 - Lanes are named in colour only as text in Library rows (blue knowledge, amber opportunity, mint mail);
   stories set aside are outlined instead of filled and say why.
-- Section labels are small uppercase muted text with a count chip; choices among a few (which
+- Section labels are small (`group`) uppercase muted text with a count chip; choices among a few (which
   opportunities, which stories, a decision) are segmented buttons.
 - Sources are rows: switch, name with the state of the last read (as an error with an icon when it failed), kind,
   interval, story count, remove.
