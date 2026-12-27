@@ -6,7 +6,16 @@ import manifest from "../../theme-kit.json";
 import type { AppearanceSettings, AppearanceState } from "../theme-kit/appearance";
 import css from "./sample-theme.css?raw";
 
-const first = { contrast: "standard", animations: "system", transparency: "system", ...manifest.defaults };
+const first = {
+  contrast: "standard",
+  animations: "system",
+  transparency: "system",
+  density: "comfortable",
+  font: "system",
+  text_size: 100,
+  zoom: 100,
+  ...manifest.defaults,
+};
 let settings = { ...first, mode: "system" } as AppearanceSettings;
 
 function state(): AppearanceState {
@@ -28,6 +37,7 @@ function state(): AppearanceState {
     presets: [],
     palette: [],
     transparency_available: true,
+    zoom_available: manifest.zoom,
     warnings: [],
     version: "sample",
     paths: { settings: "", presets: "" },

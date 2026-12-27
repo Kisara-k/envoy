@@ -60,7 +60,7 @@ Assistant is the one task that has tools (see "The Assistant" below).
 | `envoy-assist::{assistant,tools,guard}` | The Assistant: prompt, one model run per request, tools over `DigestService` and `History`, and the rules decided in code | `crates/assist/src/` |
 | `envoy-assist::link` | The nine functions served to a connected agent, and their registration | `crates/assist/src/link.rs` |
 | Shell | Tauri commands mapping onto the libraries; the schedule tick, tray icon, notification, autostart, the `Host`, the connection's handle, opening URLs. No mail or digest logic | `src-tauri/src/` |
-| `theme` (shell) | Opens the appearance settings, gives a new window its colors before the first paint, serves the `theme` command and reports changes with the event `theme-version` | `src-tauri/src/theme.rs` |
+| `theme` (shell) | Opens the appearance settings, gives a new window its colors before the first paint, sets the window's zoom, serves the `theme` command and reports changes with the event `theme-version` | `src-tauri/src/theme.rs` |
 | `theme-kit` | Copy of the shared library, never edited: settings, presets and stylesheet in Rust; tokens, controls, the Appearance settings, tooltips and toasts for the front end. Envoy's own defaults are in `theme-kit.json` | `crates/theme-kit/`, `src/theme-kit/` |
 | Command line | `status`, `run`, `brief`, `show`, `sources`, `starters`, `profile`, `key` on the same libraries; the owner's real data unless `--dev` or `ENVOY_HOME` says otherwise | `crates/cli/src/main.rs` |
 | Front end | Views and interaction state. Talks to the shell only through `src/core/api.ts` | `src/` |
