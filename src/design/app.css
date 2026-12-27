@@ -2,9 +2,9 @@
 .workspace {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-lg);
+  gap: var(--app-gutter);
   height: 100%;
-  padding: var(--ui-space-lg) var(--app-gutter);
+  padding: var(--app-gutter);
   font-size: var(--ui-text-md);
 }
 .icon {
@@ -30,7 +30,7 @@
   align-items: center;
   gap: var(--ui-space-lg);
   min-height: var(--app-topbar-height);
-  padding: var(--ui-space-sm) var(--ui-space-lg);
+  padding: var(--ui-space-sm) var(--ui-space-md);
   flex: none;
 }
 .brand {

@@ -2,7 +2,7 @@
    theme-kit (--t-, --ui-). Decisions: docs/DESIGN.md. */
 @layer app {
   :root {
-    --app-gutter: clamp(var(--ui-space-lg), 1.4vw, var(--ui-space-2xl));
+    --app-gutter: var(--ui-space-lg); /* between panels, and the same on every side of the window */
 
     /* Heights of bars and rows, lower in the compact density. All but the ask bar grow with their text. */
     --app-topbar-height: calc(58px - 8px * var(--ui-compact));
