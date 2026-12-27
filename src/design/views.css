@@ -926,7 +926,7 @@ button.story-title:hover {
   field-sizing: content;
 }
 .amount {
-  width: calc(180px * var(--ui-text-scale)); /* the number and its unit stand inside */
+  width: calc(180px * var(--ui-text-room)); /* the number and its unit stand inside */
 }
 .how-often .input {
   min-width: 11em;
