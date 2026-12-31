@@ -27,19 +27,9 @@
   background: var(--app-selected);
   border-color: var(--app-selected-line);
 }
-.model-problem {
-  padding: var(--ui-space-sm) var(--ui-space-lg);
-  border-radius: var(--app-well-radius);
-  background: var(--app-tinted);
-  font-size: var(--ui-text-sm);
-  line-height: 1.45;
-}
 .assist > .more {
   align-self: center;
   margin: 0;
-}
-.assist .empty p {
-  font-size: var(--ui-text-md);
 }
 .examples {
   display: flex;
@@ -47,9 +37,6 @@
   justify-content: center;
   gap: var(--ui-space-xs);
   max-width: 520px;
-}
-.examples .btn {
-  margin: 0;
 }
 
 /* Requests: the newest one is larger and faintly tinted. */
@@ -94,10 +81,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2xs);
-}
-.state .spinner {
-  width: 11px;
-  height: 11px;
 }
 .request[data-state="needs_answer"] .state,
 .request[data-state="needs_approval"] .state,
@@ -305,7 +288,7 @@
 .values td {
   padding: var(--ui-space-2xs) var(--ui-space-sm) var(--ui-space-2xs) 0;
   text-align: left;
-  vertical-align: top;
+  vertical-align: baseline;
   overflow-wrap: anywhere;
   font-weight: 400;
 }

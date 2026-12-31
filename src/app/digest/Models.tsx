@@ -99,7 +99,7 @@ export function BriefUsage({ usage }: { usage: Usage }) {
   const steps = usage.steps ?? [];
   if (steps.length === 0) return null;
   return (
-    <section className="pane card side-card">
+    <section className="pane card flush side-card">
       <h3>This brief used</h3>
       <ul className="usage">
         {steps.map((s) => (

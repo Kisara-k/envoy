@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { LibraryBig, Search, X } from "lucide-react";
+import { LibraryBig } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest, useList } from "../../core/digest";
 import type { Lane, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
 import { Select } from "../../theme-kit/ui/Combobox";
+import { SearchField } from "../../theme-kit/ui/SearchField";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { Marks, StoryTitle } from "./Story";
@@ -56,7 +57,7 @@ export function Library() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>Library</h2>
@@ -72,27 +73,14 @@ export function Library() {
                 setQuery(text.trim());
               }}
             >
-              <Search size={16} />
-              <input
-                className="input"
+              <SearchField
+                label="Search stories"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Search stories"
-                aria-label="Search stories"
+                onChange={(next) => {
+                  setText(next);
+                  if (!next) setQuery("");
+                }}
               />
-              {text && (
-                <button
-                  type="button"
-                  className="btn ghost icon small clear"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setText("");
-                    setQuery("");
-                  }}
-                >
-                  <X size={15} />
-                </button>
-              )}
             </form>
             <Select
               aria-label="Source"
@@ -120,8 +108,8 @@ export function Library() {
             <NothingMatches clear={list.clear} />
           ) : items.length === 0 ? (
             <div className="empty">
-              <LibraryBig size={34} />
-              <h2>{query ? "No stories match" : "Nothing here yet"}</h2>
+              <LibraryBig />
+              <h2 className="empty-title">{query ? "No stories match" : "Nothing here yet"}</h2>
               <p>
                 {query
                   ? "Try fewer words, or look under Everything."
@@ -138,7 +126,7 @@ export function Library() {
                       <p className="blurb">{item.summary || item.excerpt}</p>
                       <div className="entry-foot">
                         <span className="badge tag">
-                          <span>{item.sourceName}</span>
+                          <span className="truncate">{item.sourceName}</span>
                         </span>
                         {item.lane ? (
                           <span className="lane" data-lane={item.lane}>
@@ -153,7 +141,7 @@ export function Library() {
                           </span>
                         )}
                         {item.lane === "none" && item.why && (
-                          <span className="secondary reason">{item.why}</span>
+                          <span className="secondary reason truncate">{item.why}</span>
                         )}
                         <span className="secondary when">{shortDate(item.publishedMs ?? item.foundMs)}</span>
                       </div>

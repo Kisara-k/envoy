@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Inbox as InboxIcon,
   LibraryBig,
+  LoaderCircle,
   Mail,
   Newspaper,
   Radar,
   RefreshCw,
   Rss,
-  Search,
   Settings as Cog,
   Sparkles,
   Target,
   UsersRound,
-  X,
 } from "lucide-react";
 import { api } from "../core/api";
 import { useAssist } from "../core/assist";
@@ -29,6 +28,7 @@ import { keyOf } from "../core/listing";
 import { keepPage } from "../core/page";
 import { useMail } from "../core/store";
 import { useUnsaved } from "../core/unsaved";
+import { SearchField } from "../theme-kit/ui/SearchField";
 import { toast } from "../theme-kit/ui/toast";
 import { AccountsDialog } from "./AccountsDialog";
 import { AskBar } from "./assist/AskBar";
@@ -40,6 +40,7 @@ import { ThreadList } from "./ThreadList";
 
 const REFRESH_EVERY = 60_000;
 
+const MAIL_SEARCH = "mail-search";
 const VIEWS: [ViewName, string, typeof Mail][] = [
   ["today", "Today", Newspaper],
   ["inbox", "Inbox", InboxIcon],
@@ -73,7 +74,6 @@ export function App() {
   };
   const [dialog, setDialog] = useState(false);
   const [search, setSearch] = useState("");
-  const searchBox = useRef<HTMLInputElement>(null);
   // What another program asked to see: a story, or a setting on the Settings page.
   const [shownItem, setShownItem] = useState<Item | null>(null);
   const [setting, setSetting] = useState<string | null>(null);
@@ -136,7 +136,7 @@ export function App() {
       const s = useMail.getState();
       if (e.key === "/") {
         e.preventDefault();
-        searchBox.current?.focus();
+        document.getElementById(MAIL_SEARCH)?.focus();
         return;
       }
       if (e.key === "Escape") {
@@ -165,11 +165,11 @@ export function App() {
         : { account: s.view.account, label: "INBOX", query: null },
     );
   };
-  const clear = () => {
-    setSearch("");
+  // An emptied field goes back to the inbox at once; words are searched for with Enter.
+  const type = (text: string) => {
+    setSearch(text);
     const s = useMail.getState();
-    if (s.view.query) void s.setView({ account: s.view.account, label: "INBOX", query: null });
-    searchBox.current?.focus();
+    if (!text && s.view.query) void s.setView({ account: s.view.account, label: "INBOX", query: null });
   };
 
   const hasAccounts = accounts.length > 0;
@@ -183,7 +183,7 @@ export function App() {
           </span>
           <h1>Envoy</h1>
         </div>
-        <nav className="views glide" aria-label="Views">
+        <nav className="nav-tabs glide" aria-label="Views">
           {VIEWS.map(([name, label, Icon]) => (
             <button
               key={name}
@@ -207,34 +207,20 @@ export function App() {
           </button>
         </nav>
         {inMail && hasAccounts && (
-          <form className="search" role="search" onSubmit={submit}>
-            <Search size={16} />
-            <input
-              className="input"
-              ref={searchBox}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search mail"
-              aria-label="Search mail"
-              data-tooltip="Search with Gmail terms, for example from:ada has:attachment (/)"
-            />
-            {search && (
-              <button
-                type="button"
-                className="btn ghost icon small clear"
-                aria-label="Clear search"
-                onClick={clear}
-              >
-                <X size={15} />
-              </button>
-            )}
+          <form
+            className="search"
+            role="search"
+            data-tooltip="Search with Gmail terms, for example from:ada has:attachment (/)"
+            onSubmit={submit}
+          >
+            <SearchField id={MAIL_SEARCH} label="Search mail" shortcut="/" value={search} onChange={type} />
           </form>
         )}
         <div className="top-actions">
           {run.running && (
             <span className="run-chip" role="status">
-              <span className="spinner" />
-              <span>{run.detail || "Working"}</span>
+              <LoaderCircle className="spin" size={14} aria-hidden />
+              <span className="truncate">{run.detail || "Working"}</span>
             </span>
           )}
           {inMail && hasAccounts && (
@@ -292,10 +278,10 @@ export function App() {
         </main>
       ) : (
         <main className="layout setup">
-          <section className="pane card">
+          <section className="pane card flush">
             <div className="empty">
-              <Mail size={34} />
-              <h2>Your Gmail accounts, read here</h2>
+              <Mail />
+              <h2 className="empty-title">Your Gmail accounts, read here</h2>
               <p>
                 Connect each account once by signing in with Google. Your mail stays with Google, and sign-in
                 details are kept in Windows Credential Manager. Mail reaches the brief only for accounts you

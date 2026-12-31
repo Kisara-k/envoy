@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CircleHelp,
   Clock,
+  LoaderCircle,
   MessagesSquare,
   ShieldQuestion,
   Square,
@@ -30,7 +31,7 @@ const EXAMPLES = [
 
 const ICONS = {
   waiting: <Clock size={13} />,
-  working: <span className="spinner" />,
+  working: <LoaderCircle className="spin" size={13} aria-hidden />,
   needs_answer: <CircleHelp size={13} />,
   needs_approval: <ShieldQuestion size={13} />,
   review_ready: <Check size={13} />,
@@ -271,8 +272,8 @@ export function Requests() {
   if (requests.length === 0)
     return (
       <div className="empty">
-        <MessagesSquare size={34} />
-        <h2>No requests yet</h2>
+        <MessagesSquare />
+        <h2 className="empty-title">No requests yet</h2>
         <p>Type above what you want done or what you want to know. Try one of these:</p>
         <div className="examples">
           {EXAMPLES.map((example) => (

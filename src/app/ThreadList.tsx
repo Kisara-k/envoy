@@ -29,15 +29,15 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
   };
 
   return (
-    <section className="pane card list" aria-label="Conversations">
+    <section className="pane card flush list" aria-label="Conversations">
       <header className="list-head">
-        <h2>{titleOf(s.view, labelName)}</h2>
+        <h2 className="truncate">{titleOf(s.view, labelName)}</h2>
         <p>{account ? account.email : "All accounts"}</p>
       </header>
 
       {offline && (
-        <div className="banner" role="status">
-          <CircleAlert className="icon" size={16} />
+        <div className="notice danger" role="status">
+          <CircleAlert />
           <p>
             {s.stale
               ? "Google could not be reached. This is the last list that loaded."
@@ -49,8 +49,8 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
         </div>
       )}
       {signIn.length > 0 && (
-        <div className="banner" role="status">
-          <CircleAlert className="icon" size={16} />
+        <div className="notice danger" role="status">
+          <CircleAlert />
           <p>
             {signIn.length === 1
               ? `${signIn[0].accountId} needs to sign in again.`
@@ -62,8 +62,8 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
         </div>
       )}
       {other.map((e) => (
-        <div className="banner" role="status" key={e.accountId}>
-          <CircleAlert className="icon" size={16} />
+        <div className="notice danger" role="status" key={e.accountId}>
+          <CircleAlert />
           <p>
             {e.accountId}: {e.message}
           </p>
@@ -81,8 +81,8 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
         </div>
       ) : s.threads.length === 0 ? (
         <div className="empty">
-          <Inbox size={30} />
-          <h2>{s.view.query ? "No conversations match" : "Nothing here"}</h2>
+          <Inbox />
+          <h2 className="empty-title">{s.view.query ? "No conversations match" : "Nothing here"}</h2>
           <p>
             {s.view.query
               ? "Try fewer words, or Gmail search terms such as from:ada or has:attachment."
@@ -122,26 +122,23 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
   return (
     <li className={t.unread ? "thread unread" : "thread"} aria-current={current}>
       <button className="row-main" onClick={() => void open(t)}>
-        <span className="unread-dot" />
+        <span className="dot unread-dot" />
         <span className="row-lines">
           <span className="row-top">
-            <span className="row-from">{senderLine(t.senders)}</span>
+            <span className="row-from truncate">{senderLine(t.senders)}</span>
             {t.messageCount > 1 && <span className="row-count">{t.messageCount}</span>}
             {t.starred && <Star className="icon row-star" size={12} aria-label="Starred" />}
             <span className="row-date">{shortDate(t.dateMs)}</span>
           </span>
           <span className="row-bottom">
-            <span className="row-text">
+            <span className="row-text truncate">
               <span className="row-subject">{t.subject}</span>
               {t.snippet}
             </span>
             {allAccounts && (
               <span className="badge tag">
-                <span
-                  className="dot"
-                  style={{ "--tone": toneOf(accounts, t.accountId) } as React.CSSProperties}
-                />
-                <span>{shortName(t.accountId)}</span>
+                <span className="dot" style={{ background: toneOf(accounts, t.accountId) }} />
+                <span className="truncate">{shortName(t.accountId)}</span>
               </span>
             )}
           </span>

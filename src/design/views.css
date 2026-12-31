@@ -10,11 +10,6 @@
   color: var(--t-text-2);
   font-size: var(--ui-text-sm);
 }
-.run-chip span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .page {
   flex: 1;
   min-height: 0;
@@ -137,7 +132,7 @@ button.story-title:hover {
   display: flex;
   gap: 1px;
   flex: none;
-  margin: calc(2px * var(--ui-compact) - 5px) -6px -5px 0;
+  margin: calc((1.35 * var(--ui-text-lg) - var(--ui-control-height)) / 2) -6px -5px 0; /* level with the title */
 }
 .blurb {
   font-size: var(--ui-text-md);
@@ -174,10 +169,6 @@ button.story-title:hover {
 }
 .entry-foot .reason {
   flex: 1 1 20ch;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .lane {
   font-weight: var(--ui-weight-semibold);
@@ -282,7 +273,7 @@ button.story-title:hover {
   overflow: hidden;
 }
 .story .marks {
-  margin: calc(2px * var(--ui-compact) - 3px) -4px 0 0;
+  margin: calc((24px - var(--ui-control-height)) / 2) -4px 0 0;
 }
 .more {
   justify-self: center;
@@ -361,16 +352,10 @@ button.story-title:hover {
   font-variant-numeric: tabular-nums;
 }
 .running {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-sm);
   font-size: var(--ui-text-sm);
   color: var(--t-text-2);
 }
 .side-warn {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-xs);
   padding: 0;
   border: 0;
   background: none;
@@ -426,9 +411,6 @@ button.story-title:hover {
   border-radius: 50%;
   border: 1.5px solid var(--t-text-2);
 }
-.empty.compact {
-  padding: var(--ui-space-lg);
-}
 
 /* The saved filter above a list */
 .filter-line {
@@ -453,16 +435,9 @@ button.story-title:hover {
   overflow-wrap: anywhere;
 }
 .filter-problem {
-  display: flex;
-  align-items: flex-start;
   flex-basis: 100%;
-  gap: var(--ui-space-xs);
   padding-bottom: var(--ui-space-3xs);
   color: var(--ui-danger);
-}
-.filter-problem svg {
-  flex: none;
-  margin-top: 2px;
 }
 
 /* Sources */
@@ -488,9 +463,6 @@ button.story-title:hover {
 .source-name b {
   font-size: var(--ui-text-md);
   font-weight: var(--ui-weight-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .source-name span {
   display: flex;
@@ -544,11 +516,6 @@ button.story-title:hover {
   gap: var(--ui-space-3xs);
   color: var(--t-text-2);
 }
-.trial li {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Settings */
 .settings {
@@ -601,13 +568,13 @@ button.story-title:hover {
 }
 
 @media (max-width: 1100px) {
-  .views button:not([aria-current="page"]) span {
+  .nav-tabs button:not([aria-current="page"]) span {
     display: none;
   }
   .page-grid.with-aside {
     grid-template-columns: minmax(0, 1fr);
   }
-  .run-chip span:last-child {
+  .run-chip .truncate {
     display: none;
   }
 }
@@ -648,23 +615,13 @@ button.story-title:hover {
 .link-card h3 {
   font: var(--ui-title-card);
 }
-.link-card p {
+.link-card .notice {
+  max-width: 68ch;
+}
+.link-card > div > p {
   font-size: var(--ui-text-sm);
   line-height: 1.5;
   max-width: 68ch;
-}
-.link-card .warn {
-  display: flex;
-  gap: var(--ui-space-sm);
-  padding: var(--ui-space-sm) var(--ui-space-md);
-  border-radius: var(--app-well-radius);
-  background: var(--ui-warning-subtle);
-  color: var(--t-text);
-}
-.link-card .warn svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--ui-warning);
 }
 .pair-code {
   width: 208px;
@@ -709,12 +666,8 @@ button.story-title:hover {
   gap: var(--ui-space-md);
 }
 .msg-title b {
-  min-width: 0;
   font-size: var(--ui-text-md);
   font-weight: var(--ui-weight-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .msg[data-aside="true"] .msg-title b {
   color: var(--t-text-2);
@@ -757,10 +710,6 @@ button.story-title:hover {
 .msg-actions {
   display: flex;
   gap: var(--ui-space-sm);
-}
-.fine {
-  font-size: var(--ui-text-sm);
-  line-height: 1.45;
 }
 .chat {
   display: grid;
@@ -848,39 +797,6 @@ button.story-title:hover {
   overflow-wrap: anywhere;
 }
 
-/* The switch between the views */
-.views {
-  display: flex;
-  gap: var(--ui-space-3xs);
-  flex: none;
-  --glide-bg: var(--app-selected);
-  --glide-radius: var(--ui-button-radius);
-}
-.views button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-xs);
-  height: var(--ui-control-height);
-  padding: 0 var(--ui-space-md) 0 var(--ui-space-sm);
-  border: 0;
-  border-radius: var(--ui-button-radius);
-  background: transparent;
-  color: var(--t-text-2);
-  font-size: var(--ui-control-font-size);
-  font-weight: var(--ui-weight-medium);
-  white-space: nowrap;
-}
-.views button:hover {
-  background: var(--ui-hover-bg-soft);
-  color: var(--t-text);
-}
-.views button[aria-current="page"] {
-  background: var(--app-selected);
-  color: var(--t-text);
-}
-.views button[aria-current="page"] svg {
-  color: var(--t-accent-text);
-}
 .entry-foot .next {
   margin-left: auto;
 }
@@ -915,7 +831,7 @@ button.story-title:hover {
   min-height: 150px;
 }
 .add-source .check {
-  height: var(--ui-control-height);
+  padding-block: calc((var(--ui-control-height) - 1lh) / 2); /* level with the fields' text */
 }
 .reply textarea {
   flex: 1;
@@ -926,7 +842,7 @@ button.story-title:hover {
   field-sizing: content;
 }
 .amount {
-  width: calc(180px * var(--ui-text-room)); /* the number and its unit stand inside */
+  width: calc(var(--ui-slider-width) + 2 * var(--ui-border-width)); /* ends where the panel's dropdowns do */
 }
 .how-often .input {
   min-width: 11em;

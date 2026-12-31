@@ -1,5 +1,6 @@
 // The Assistant's page: its requests, the record of changes and what the profile has been.
 import { useEffect, useRef, useState } from "react";
+import { CircleAlert } from "lucide-react";
 import { api } from "../../core/api";
 import { useAssist, type AssistTab } from "../../core/assist";
 import { useDigest } from "../../core/digest";
@@ -98,7 +99,7 @@ export function AssistPage() {
   return (
     <div className="page">
       <div className="page-grid narrow">
-        <main className="pane card brief assist">
+        <main className="pane card flush brief assist">
           <header className="page-head">
             <div>
               <h2>Assistant</h2>
@@ -114,11 +115,12 @@ export function AssistPage() {
             />
           </header>
           {problem && (
-            <p className="model-problem">
-              {problem}{" "}
+            <div className="notice warn" role="status">
+              <CircleAlert />
+              <p>{problem}</p>
               <button
                 type="button"
-                className="link"
+                className="btn"
                 onClick={() => {
                   openModels();
                   useAssist.getState().close();
@@ -126,7 +128,7 @@ export function AssistPage() {
               >
                 Choose one in Models
               </button>
-            </p>
+            </div>
           )}
           {tab === "requests" ? <Requests /> : tab === "changes" ? <ChangeList /> : <ProfileHistory />}
         </main>

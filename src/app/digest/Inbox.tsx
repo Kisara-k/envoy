@@ -84,15 +84,20 @@ function LinkCard({ link, onChange }: { link: LinkStatus; onChange: (next: LinkS
           Envoy joins your account as a linked device, like WhatsApp Web, and keeps the text of messages that
           arrive from then on. It does not show you as online, send read receipts, or load older messages.
         </p>
-        <p className="warn">
-          <CircleAlert size={15} />
-          <span>
+        <div className="notice warn">
+          <CircleAlert />
+          <p>
             WhatsApp offers no official way to do this for a personal account. Envoy uses an unofficial
             client, which WhatsApp's terms do not allow, and WhatsApp can restrict or ban an account for it.
             Link only if you accept that risk.
-          </span>
-        </p>
-        {link.message && <p className="error">{link.message}</p>}
+          </p>
+        </div>
+        {link.message && (
+          <div className="notice danger" role="alert">
+            <CircleAlert />
+            <p>{link.message}</p>
+          </div>
+        )}
         <label className="check">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>I understand the risk to my account</span>
@@ -147,11 +152,11 @@ function Reading({
             onChange={(e) => change({ ...s, enabled: e.target.checked })}
           />
           <div className="source-name">
-            <b>{s.name}</b>
+            <b className="truncate">{s.name}</b>
             <span className={s.enabled && s.lastError ? "error" : "secondary"}>{state(s)}</span>
           </div>
           <span className="badge tag">
-            <span>Gmail</span>
+            <span className="truncate">Gmail</span>
           </span>
         </li>
       ))}
@@ -271,7 +276,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
         </ol>
       )}
       {readOnly ? (
-        <p className="secondary fine">
+        <p className="hint">
           Read-only mode is on, so you cannot reply from Envoy. Turn it off in Settings to reply.
         </p>
       ) : (
@@ -303,7 +308,7 @@ function Chat({ chat, connected }: { chat: string; connected: boolean }) {
               {sending ? "Sending" : "Send"}
             </button>
           </form>
-          <p className="secondary fine">
+          <p className="hint">
             Sent from your WhatsApp account exactly as typed. Envoy never sends on its own.
           </p>
         </>
@@ -332,13 +337,13 @@ function Row({
       <div className="msg-row">
         <button className="msg-main" aria-expanded={isOpen} onClick={toggle}>
           <span className="msg-title">
-            <b>{item.title || "(no subject)"}</b>
+            <b className="truncate">{item.title || "(no subject)"}</b>
             <span className="secondary when">{ago(item.publishedMs ?? item.foundMs)}</span>
           </span>
           <span className="blurb">{item.summary || item.excerpt}</span>
           <span className="entry-foot">
             <span className="badge tag">
-              <span>{who}</span>
+              <span className="truncate">{who}</span>
             </span>
             {item.lane === null ? (
               <span className="secondary">Not judged yet</span>
@@ -349,7 +354,7 @@ function Row({
             ) : (
               <span className="secondary">Not important</span>
             )}
-            {item.why && <span className="secondary reason">{item.why}</span>}
+            {item.why && <span className="secondary reason truncate">{item.why}</span>}
           </span>
         </button>
         <button
@@ -366,7 +371,7 @@ function Row({
       {isOpen && (
         <div className="msg-body">
           {item.importantSet !== null && (
-            <p className="secondary fine">
+            <p className="hint">
               You marked this {item.importantSet ? "important" : "not important"}. Envoy uses that as an
               example.{" "}
               <button className="link" onClick={() => setImportant(null)}>
@@ -451,7 +456,7 @@ export function Inbox() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>Inbox</h2>
@@ -499,9 +504,9 @@ export function Inbox() {
           ) : items.length === 0 && on > 0 && list.filter ? (
             <NothingMatches clear={list.clear} />
           ) : items.length === 0 ? (
-            <div className="empty compact">
-              <InboxIcon size={34} />
-              <h2>
+            <div className="empty">
+              <InboxIcon />
+              <h2 className="empty-title">
                 {on === 0
                   ? "Nothing is switched on"
                   : show === "important"

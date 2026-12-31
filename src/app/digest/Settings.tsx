@@ -220,7 +220,7 @@ export function Settings({
   return (
     <div className="page">
       <div className="page-grid narrow">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>Settings</h2>
@@ -258,7 +258,7 @@ export function Settings({
 
             <section className="brief-section" id="schedule">
               <h3>Schedule and limits</h3>
-              <div className="setting-rows">
+              <div className="setting-rows field-rows">
                 <FieldRow label="Brief written at" htmlFor="briefTime">
                   <TimeField
                     id="briefTime"

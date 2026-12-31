@@ -3,6 +3,7 @@ import {
   Archive,
   ArrowLeft,
   CircleAlert,
+  ImageOff,
   Inbox,
   Mail,
   MailOpen,
@@ -43,10 +44,10 @@ export function Reader() {
 
   if (!s.openKey) {
     return (
-      <section className="pane card reader" aria-label="Conversation">
+      <section className="pane card flush reader" aria-label="Conversation">
         <div className="empty">
-          <Mail size={30} />
-          <h2>No conversation open</h2>
+          <Mail />
+          <h2 className="empty-title">No conversation open</h2>
           <p>Choose one from the list to read it here.</p>
         </div>
       </section>
@@ -58,7 +59,7 @@ export function Reader() {
   const inBin = thread?.labels.includes("TRASH") ?? false;
 
   return (
-    <section className="pane card reader" aria-label="Conversation">
+    <section className="pane card flush reader" aria-label="Conversation">
       <header className="reader-head">
         <button
           className="btn ghost icon back"
@@ -72,17 +73,14 @@ export function Reader() {
           <h2>{s.detail?.subject ?? listed?.subject ?? "Opening"}</h2>
           {thread && (
             <span className="badge tag">
-              <span
-                className="dot"
-                style={{ "--tone": toneOf(s.accounts, thread.accountId) } as React.CSSProperties}
-              />
-              <span>{thread.accountId}</span>
+              <span className="dot" style={{ background: toneOf(s.accounts, thread.accountId) }} />
+              <span className="truncate">{thread.accountId}</span>
             </span>
           )}
         </div>
         {thread && s.readOnly && (
-          <span className="badge tag" data-tooltip="Envoy only reads your mail. Change this in Settings">
-            <span>Read-only</span>
+          <span className="badge" data-tooltip="Envoy only reads your mail. Change this in Settings">
+            Read-only
           </span>
         )}
         {thread && !s.readOnly && (
@@ -154,7 +152,8 @@ export function Reader() {
       </header>
 
       {blocked && (
-        <div className="hold">
+        <div className="notice">
+          <ImageOff />
           <p>Images are hidden so the sender cannot tell that you opened this.</p>
           <button className="btn" onClick={() => void s.showImages()}>
             Show images
@@ -164,8 +163,8 @@ export function Reader() {
 
       {s.detailError ? (
         <div className="empty">
-          <CircleAlert size={30} />
-          <h2>This conversation could not be opened</h2>
+          <CircleAlert />
+          <h2 className="empty-title">This conversation could not be opened</h2>
           <p>{s.detailError}</p>
           {listed && (
             <button className="btn" onClick={() => void s.open(listed)}>
@@ -208,15 +207,15 @@ function Messages({ messages, showRemote }: { messages: Message[]; showRemote: b
           <li className="message" key={m.id}>
             <button className="message-head" aria-expanded={expanded} onClick={() => toggle(m.id)}>
               <span className="who">
-                <strong>{name}</strong>
-                {m.from.name && expanded && <span>{m.from.email}</span>}
-                {!expanded && <span>{m.snippet}</span>}
+                <strong className="truncate">{name}</strong>
+                {m.from.name && expanded && <span className="truncate">{m.from.email}</span>}
+                {!expanded && <span className="truncate">{m.snippet}</span>}
               </span>
               <span className="when" data-tooltip={fullDate(m.dateMs)}>
                 {shortDate(m.dateMs)}
               </span>
               {expanded && (
-                <span className="to-line">
+                <span className="to-line truncate">
                   To {[...m.to, ...m.cc].map((a) => a.name || a.email).join(", ") || "undisclosed recipients"}
                 </span>
               )}
@@ -233,7 +232,7 @@ function Messages({ messages, showRemote }: { messages: Message[]; showRemote: b
                     {m.attachments.map((a, i) => (
                       <li className="file" key={i} data-tooltip={a.filename}>
                         <Paperclip className="icon" size={14} />
-                        <span>{a.filename}</span>
+                        <span className="truncate">{a.filename}</span>
                         <small>{fileSize(a.size)}</small>
                       </li>
                     ))}

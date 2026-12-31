@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, Plus, X } from "lucide-react";
 import { api } from "../core/api";
 import { useMail } from "../core/store";
 import { messageOf } from "../core/types";
@@ -166,10 +166,12 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
         <ul className="account-list">
           {s.accounts.map((a) => (
             <li className="account" key={a.id}>
-              <span className="dot" style={{ "--tone": toneOf(s.accounts, a.id) } as React.CSSProperties} />
-              <span className="account-name">
-                <span>{a.email}</span>
-                {a.needsSignIn && <small>Sign-in has expired or was withdrawn.</small>}
+              <span className="account-name with-mark">
+                <span className="dot" data-mark style={{ background: toneOf(s.accounts, a.id) }} />
+                <span className="account-lines">
+                  <span className="truncate">{a.email}</span>
+                  {a.needsSignIn && <small>Sign-in has expired or was withdrawn.</small>}
+                </span>
               </span>
               {a.needsSignIn && (
                 <button className="btn" disabled={s.signingIn} onClick={() => void connect(a.email)}>
@@ -194,8 +196,8 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           ))}
         </ul>
         {s.signingIn ? (
-          <div className="waiting" role="status">
-            <span className="spinner" />
+          <div className="notice" role="status">
+            <LoaderCircle className="spin" aria-hidden />
             <p>Finish signing in with Google in your browser.</p>
             <button className="btn ghost" onClick={() => void s.cancelConnect()}>
               Cancel
@@ -211,9 +213,10 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           </div>
         )}
         {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+          <div className="notice danger" role="alert">
+            <CircleAlert />
+            <p>{error}</p>
+          </div>
         )}
       </div>
     </dialog>

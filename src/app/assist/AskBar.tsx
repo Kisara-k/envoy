@@ -1,5 +1,5 @@
 // The instruction box, in every view, with what the requests need from the owner beside it.
-import { ArrowUp, CircleHelp, Sparkles } from "lucide-react";
+import { ArrowUp, CircleHelp, LoaderCircle, Sparkles } from "lucide-react";
 import { needsOwner, useAssist } from "../../core/assist";
 
 export function AskBar() {
@@ -45,7 +45,7 @@ export function AskBar() {
               className="btn ask-state"
               onClick={() => useAssist.getState().show("requests", working.id)}
             >
-              <span className="spinner" />
+              <LoaderCircle className="spin" size={14} aria-hidden />
               Working
             </button>
           )

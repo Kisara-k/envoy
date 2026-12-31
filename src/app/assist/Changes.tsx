@@ -171,8 +171,8 @@ export function ChangeList() {
   if (entries.length === 0)
     return (
       <div className="empty">
-        <HistoryIcon size={34} />
-        <h2>No changes yet</h2>
+        <HistoryIcon />
+        <h2 className="empty-title">No changes yet</h2>
         <p>
           Every change to sources, interests, marks, filters and settings is listed here, yours and the
           Assistant's. Undo takes a change back. If something cannot come back, the change says so.
@@ -261,8 +261,8 @@ export function ProfileHistory() {
   if (record.loaded.length === 0)
     return (
       <div className="empty">
-        <HistoryIcon size={34} />
-        <h2>No earlier versions</h2>
+        <HistoryIcon />
+        <h2 className="empty-title">No earlier versions</h2>
         <p>Once the profile is edited, each version is kept here and can be restored.</p>
       </div>
     );

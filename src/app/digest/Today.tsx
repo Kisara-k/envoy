@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, CircleAlert, CircleCheck, Copy, Newspaper, RefreshCw } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Copy, LoaderCircle, Newspaper, RefreshCw } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest } from "../../core/digest";
 import { ago, longDay, shortDay } from "../../core/digest-format";
@@ -26,7 +26,7 @@ function EntryCard({ entry, kind }: { entry: Entry; kind: "knowledge" | "opportu
       {kind === "opportunity" && item?.opportunity && <Facts opportunity={item.opportunity} />}
       <div className="entry-foot">
         <span className="badge tag">
-          <span>{kind === "mail" && item?.author ? item.author : entry.sourceName}</span>
+          <span className="truncate">{kind === "mail" && item?.author ? item.author : entry.sourceName}</span>
         </span>
         {item?.signals && <span className="secondary">{item.signals}</span>}
         {item && item.coverage > 0 && (
@@ -155,7 +155,7 @@ export function Today() {
   return (
     <div className="page">
       <div className="page-grid with-aside">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>{brief ? longDay(brief.day) : "Today"}</h2>
@@ -212,8 +212,8 @@ export function Today() {
             </>
           ) : (
             <div className="empty">
-              <Newspaper size={34} />
-              <h2>No brief yet</h2>
+              <Newspaper />
+              <h2 className="empty-title">No brief yet</h2>
               <p>
                 Envoy reads your sources, keeps what matters to you and writes one short brief a day, at the
                 time set in Settings. You can also write the first one now.
@@ -224,7 +224,7 @@ export function Today() {
 
         <aside className="side">
           {overview.deadlines.length > 0 && (
-            <section className="pane card side-card">
+            <section className="pane card flush side-card">
               <h3>Deadlines this week</h3>
               <ul className="side-list">
                 {overview.deadlines.map((item) => (
@@ -239,12 +239,12 @@ export function Today() {
             </section>
           )}
 
-          <section className="pane card side-card">
+          <section className="pane card flush side-card">
             <h3>Collection</h3>
             {run.running ? (
-              <p className="running">
-                <span className="spinner" />
-                {run.detail || "Working"}
+              <p className="running with-mark">
+                <LoaderCircle className="spin" size={14} aria-hidden />
+                <span>{run.detail || "Working"}</span>
               </p>
             ) : (
               <dl className="stats">
@@ -267,11 +267,13 @@ export function Today() {
               </dl>
             )}
             {!run.running && last && last.errors.length > 0 && (
-              <button className="side-warn" onClick={() => show("sources")}>
-                <CircleAlert className="icon" size={15} />
-                {last.errors.length === 1
-                  ? "1 source could not be read"
-                  : `${last.errors.length} sources could not be read`}
+              <button className="side-warn with-mark" onClick={() => show("sources")}>
+                <CircleAlert size={15} />
+                <span>
+                  {last.errors.length === 1
+                    ? "1 source could not be read"
+                    : `${last.errors.length} sources could not be read`}
+                </span>
               </button>
             )}
             <button
@@ -287,7 +289,7 @@ export function Today() {
           {brief && <BriefUsage usage={brief.usage} />}
 
           {briefs.length > 1 && (
-            <section className="pane card side-card">
+            <section className="pane card flush side-card">
               <h3>Earlier briefs</h3>
               <ul className="side-list">
                 {briefs.slice(0, 14).map((b) => (

@@ -86,7 +86,7 @@ function Row({
         onChange={(e) => change({ ...source, enabled: e.target.checked })}
       />
       <div className="source-name">
-        <b>{source.name}</b>
+        <b className="truncate">{source.name}</b>
         <span className={source.enabled && source.lastError ? "error" : "secondary"}>
           {source.enabled && source.lastError && <CircleAlert className="icon" size={13} />}
           {state}
@@ -94,7 +94,7 @@ function Row({
         {noise && <Noise noise={noise} />}
       </div>
       <span className="badge tag">
-        <span>{KINDS[source.kind].name}</span>
+        <span className="truncate">{KINDS[source.kind].name}</span>
       </span>
       <Select
         className="how-often"
@@ -212,7 +212,7 @@ export function Sources() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>Sources</h2>
@@ -246,9 +246,9 @@ export function Sources() {
               <i />
             </div>
           ) : publicSources.length === 0 ? (
-            <div className="empty compact">
-              <Rss size={30} />
-              <h2>No sources yet</h2>
+            <div className="empty">
+              <Rss />
+              <h2 className="empty-title">No sources yet</h2>
               <p>Add the suggested ones above, or your own below.</p>
             </div>
           ) : (
@@ -345,7 +345,12 @@ export function Sources() {
                 X charges for every post read. Envoy stays inside the daily limit set in Settings.
               </p>
             )}
-            {error && <p className="error">{error}</p>}
+            {error && (
+              <div className="notice danger" role="alert">
+                <CircleAlert />
+                <p>{error}</p>
+              </div>
+            )}
             {trial && (
               <div className="trial">
                 <b>
@@ -355,7 +360,9 @@ export function Sources() {
                 </b>
                 <ul>
                   {trial.titles.map((t) => (
-                    <li key={t}>{t}</li>
+                    <li key={t} className="truncate">
+                      {t}
+                    </li>
                   ))}
                 </ul>
               </div>

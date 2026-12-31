@@ -15,7 +15,7 @@ export function Sidebar() {
   const folder = view.query ? undefined : view.label;
 
   return (
-    <nav className="pane card sidebar" aria-label="Mailboxes">
+    <nav className="pane card flush sidebar" aria-label="Mailboxes">
       <div className="nav-group glide">
         <p className="nav-title">Accounts</p>
         <button
@@ -24,7 +24,7 @@ export function Sidebar() {
           onClick={() => void setView({ account: null, label: "INBOX", query: null })}
         >
           <span className="dot all" />
-          <span className="nav-label">All accounts</span>
+          <span className="nav-label truncate">All accounts</span>
           {total > 0 && <span className="nav-count">{total}</span>}
         </button>
         {accounts.map((a) => (
@@ -35,8 +35,8 @@ export function Sidebar() {
             data-tooltip={a.email}
             onClick={() => void setView({ account: a.id, label: "INBOX", query: null })}
           >
-            <span className="dot" style={{ "--tone": toneOf(accounts, a.id) } as React.CSSProperties} />
-            <span className="nav-label">{a.email}</span>
+            <span className="dot" style={{ background: toneOf(accounts, a.id) }} />
+            <span className="nav-label truncate">{a.email}</span>
             {a.needsSignIn ? (
               <CircleAlert className="icon nav-warn" size={15} aria-label="Needs sign-in" />
             ) : (
@@ -56,7 +56,7 @@ export function Sidebar() {
             onClick={() => void setView({ account: view.account, label: f.label, query: null })}
           >
             <f.icon className="icon" size={16} />
-            <span className="nav-label">{f.name}</span>
+            <span className="nav-label truncate">{f.name}</span>
           </button>
         ))}
       </div>
@@ -72,7 +72,7 @@ export function Sidebar() {
               onClick={() => void setView({ account: view.account, label: l.id, query: null })}
             >
               <Tag className="icon" size={16} />
-              <span className="nav-label">{l.name}</span>
+              <span className="nav-label truncate">{l.name}</span>
             </button>
           ))}
         </div>

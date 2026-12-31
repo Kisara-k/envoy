@@ -52,7 +52,7 @@ export function FilterLine({ list }: { list: ReturnType<typeof useList> }) {
         Clear filter
       </button>
       {!loading && result?.problem && (
-        <p className="filter-problem" role="alert">
+        <p className="filter-problem with-mark" role="alert">
           <CircleAlert size={14} aria-hidden="true" />
           <span>
             {result.unchecked} {result.unchecked === 1 ? "story is" : "stories are"} hidden because they could
@@ -69,9 +69,9 @@ export function FilterLine({ list }: { list: ReturnType<typeof useList> }) {
 
 export function LoadError({ message, retry }: { message: string; retry: () => void }) {
   return (
-    <div className="empty compact" role="alert">
-      <CircleAlert size={30} />
-      <h2>This could not be loaded</h2>
+    <div className="empty" role="alert">
+      <CircleAlert />
+      <h2 className="empty-title">This could not be loaded</h2>
       <p>{message}</p>
       <button className="btn" onClick={retry}>
         Try again
@@ -83,9 +83,9 @@ export function LoadError({ message, retry }: { message: string; retry: () => vo
 /** Shown when a saved filter leaves a list without anything. */
 export function NothingMatches({ clear }: { clear: () => void }) {
   return (
-    <div className="empty compact">
-      <ListFilter size={30} />
-      <h2>Nothing matches the filter</h2>
+    <div className="empty">
+      <ListFilter />
+      <h2 className="empty-title">Nothing matches the filter</h2>
       <p>Clear it to see the whole list again.</p>
       <button className="btn" onClick={clear}>
         Clear filter
@@ -149,7 +149,7 @@ export function Opportunities() {
   return (
     <div className="page">
       <div className="page-grid">
-        <main className="pane card brief">
+        <main className="pane card flush brief">
           <header className="page-head">
             <div>
               <h2>Opportunities</h2>
@@ -181,8 +181,8 @@ export function Opportunities() {
             <NothingMatches clear={list.clear} />
           ) : shown.length === 0 ? (
             <div className="empty">
-              <Target size={34} />
-              <h2>{tab === "open" ? "No open opportunities" : "Nothing here"}</h2>
+              <Target />
+              <h2 className="empty-title">{tab === "open" ? "No open opportunities" : "Nothing here"}</h2>
               <p>
                 {tab === "open"
                   ? "Envoy lists an opportunity here when one of your sources carries it and it fits your profile. Sources such as Devpost or an events page you watch bring the most."
@@ -212,7 +212,7 @@ export function Opportunities() {
                   {item.opportunity && <Facts opportunity={item.opportunity} />}
                   <div className="entry-foot">
                     <span className="badge tag">
-                      <span>{item.sourceName}</span>
+                      <span className="truncate">{item.sourceName}</span>
                     </span>
                   </div>
                 </li>
