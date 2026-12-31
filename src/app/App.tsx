@@ -31,6 +31,7 @@ import { useUnsaved } from "../core/unsaved";
 import { SearchField } from "../theme-kit/ui/SearchField";
 import { toast } from "../theme-kit/ui/toast";
 import { AccountsDialog } from "./AccountsDialog";
+import { act } from "./act";
 import { AskBar } from "./assist/AskBar";
 import { AssistPage } from "./assist/AssistPage";
 import { Modal } from "./assist/Modal";
@@ -39,8 +40,8 @@ import { Sidebar } from "./Sidebar";
 import { ThreadList } from "./ThreadList";
 
 const REFRESH_EVERY = 60_000;
-
 const MAIL_SEARCH = "mail-search";
+
 const VIEWS: [ViewName, string, typeof Mail][] = [
   ["today", "Today", Newspaper],
   ["inbox", "Inbox", InboxIcon],
@@ -146,10 +147,10 @@ export function App() {
       const thread = s.threads.find((t) => keyOf(t) === s.openKey);
       if (!thread || s.readOnly) return;
       const key = e.key.toLowerCase();
-      if (key === "e" && s.view.label === "INBOX") void s.act(thread, "archive");
-      else if (e.key === "Delete") void s.act(thread, "trash");
-      else if (key === "s") void s.act(thread, thread.starred ? "unstar" : "star");
-      else if (key === "u") void s.act(thread, thread.unread ? "mark_read" : "mark_unread");
+      if (key === "e" && s.view.label === "INBOX") void act(thread, "archive");
+      else if (e.key === "Delete") void act(thread, "trash");
+      else if (key === "s") void act(thread, thread.starred ? "unstar" : "star");
+      else if (key === "u") void act(thread, thread.unread ? "mark_read" : "mark_unread");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -14,7 +14,9 @@ import { useMail } from "../../core/store";
 import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
+import { undoWith } from "../../core/undo";
 import { useUnsaved } from "../../core/unsaved";
+import { toast } from "../../theme-kit/ui/toast";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { open } from "./Story";
@@ -443,8 +445,14 @@ export function Inbox() {
     }
   };
   const setImportant = async (item: Item, important: boolean | null) => {
+    const was = item.importantSet;
     try {
       await api.setImportant(item.id, important);
+      // Under Important, one marked otherwise leaves the list.
+      if (show === "important" && important === false)
+        toast("Marked not important", "success", {
+          undo: undoWith(() => api.setImportant(item.id, was)),
+        });
     } catch (error) {
       say(error);
     }

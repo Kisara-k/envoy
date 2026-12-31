@@ -188,7 +188,7 @@ uses and nothing else.
 - A weekly review, "Find sources" (an agent with web search that proposes sources and checks deadlines; the
   next milestone) and semantic (embedding) search: planned, not built.
 - The Assistant or a connected agent sending, replying, applying, changing Gmail, linking or removing accounts, or
-  handling keys. Undoing what was done in Gmail or WhatsApp.
+  handling keys. Undoing what was done in Gmail or WhatsApp, except archiving, from its notification.
 - WhatsApp media, voice messages, calls, status updates, message history from before linking, starting
   new chats, and more than one WhatsApp account.
 - Telegram, closed groups and anything else behind a login. YouTube channels and GitHub releases work as feeds.

@@ -4,6 +4,7 @@ import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
 import type { ThreadSummary } from "../core/types";
 import { shortName, toneOf } from "../design/tones";
+import { act } from "./act";
 import { titleOf } from "./folders";
 
 export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
@@ -117,7 +118,6 @@ function Row({ thread: t }: { thread: ThreadSummary }) {
   const current = useMail((s) => s.openKey === keyOf(t));
   const readOnly = useMail((s) => s.readOnly);
   const open = useMail((s) => s.open);
-  const act = useMail((s) => s.act);
 
   return (
     <li className={t.unread ? "thread unread" : "thread"} aria-current={current}>

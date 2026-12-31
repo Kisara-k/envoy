@@ -11,8 +11,10 @@ import {
   type Trial,
 } from "../../core/digest-types";
 import { messageOf } from "../../core/types";
+import { undoOf } from "../../core/undo";
 import { useUnsaved } from "../../core/unsaved";
 import { Select } from "../../theme-kit/ui/Combobox";
+import { toast } from "../../theme-kit/ui/toast";
 import { LoadError } from "./Opportunities";
 
 const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
@@ -162,6 +164,7 @@ export function Sources() {
   const remove = async (source: Source) => {
     try {
       await api.deleteSource(source.id);
+      toast(`${source.name} removed`, "success", { undo: await undoOf("source", source.id) });
     } catch (e) {
       say(e);
     }

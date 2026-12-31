@@ -17,6 +17,7 @@ import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
 import type { Message, ThreadSummary } from "../core/types";
 import { toneOf } from "../design/tones";
+import { act } from "./act";
 
 export function Reader() {
   const s = useMail();
@@ -90,7 +91,7 @@ export function Reader() {
                 className="btn"
                 data-tooltip="Archive (E)"
                 aria-label="Archive"
-                onClick={() => void s.act(thread, "archive")}
+                onClick={() => void act(thread, "archive")}
               >
                 <Archive size={16} />
                 <span>Archive</span>
@@ -101,7 +102,7 @@ export function Reader() {
                   className="btn"
                   data-tooltip="Move back to the inbox"
                   aria-label="Move to inbox"
-                  onClick={() => void s.act(thread, "move_to_inbox")}
+                  onClick={() => void act(thread, "move_to_inbox")}
                 >
                   <Inbox size={16} />
                   <span>Move to inbox</span>
@@ -113,7 +114,7 @@ export function Reader() {
                 className="btn"
                 data-tooltip="Take out of the bin"
                 aria-label="Restore"
-                onClick={() => void s.act(thread, "move_to_inbox")}
+                onClick={() => void act(thread, "move_to_inbox")}
               >
                 <Inbox size={16} />
                 <span>Restore</span>
@@ -123,7 +124,7 @@ export function Reader() {
                 className="btn ghost danger"
                 data-tooltip="Move to bin (Delete)"
                 aria-label="Move to bin"
-                onClick={() => void s.act(thread, "trash")}
+                onClick={() => void act(thread, "trash")}
               >
                 <Trash2 size={16} />
                 <span>Bin</span>
@@ -134,7 +135,7 @@ export function Reader() {
               className="btn ghost icon"
               aria-label={thread.unread ? "Mark as read" : "Mark as unread"}
               data-tooltip={thread.unread ? "Mark as read (U)" : "Mark as unread (U)"}
-              onClick={() => void s.act(thread, thread.unread ? "mark_read" : "mark_unread")}
+              onClick={() => void act(thread, thread.unread ? "mark_read" : "mark_unread")}
             >
               {thread.unread ? <MailOpen size={17} /> : <Mail size={17} />}
             </button>
@@ -143,7 +144,7 @@ export function Reader() {
               aria-pressed={thread.starred}
               aria-label={thread.starred ? "Remove star" : "Star"}
               data-tooltip={thread.starred ? "Remove star (S)" : "Star (S)"}
-              onClick={() => void s.act(thread, thread.starred ? "unstar" : "star")}
+              onClick={() => void act(thread, thread.starred ? "unstar" : "star")}
             >
               <Star size={17} />
             </button>

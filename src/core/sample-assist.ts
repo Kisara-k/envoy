@@ -305,6 +305,9 @@ export function sampleAssist(): AssistApi {
       broken();
       return changes
         .filter((c) => query.request === undefined || c.request === query.request)
+        .filter(
+          (c) => !query.target || (c.target.kind === query.target.kind && c.target.id === query.target.id),
+        )
         .slice(0, query.limit ?? changes.length)
         .map((c) => ({ ...c }));
     },

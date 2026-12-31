@@ -1,6 +1,7 @@
 // What the views outside mail share: which view is showing, the overview, and the state of runs.
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
+import { toast } from "../theme-kit/ui/toast";
 import { api } from "./api";
 import type {
   Item,
@@ -15,6 +16,7 @@ import type {
 } from "./digest-types";
 import { useMail } from "./store";
 import { messageOf } from "./types";
+import { undoWith } from "./undo";
 
 export const VIEW_NAMES = [
   "today",
@@ -97,11 +99,21 @@ export const useDigest = create<State>((set, get) => ({
     await get().reload();
   },
   async mark(item, mark) {
+    const was = item.mark;
     const next = item.mark === mark ? "none" : mark;
     try {
       await api.markItem(item.id, next);
       item.mark = next;
       set((s) => ({ version: s.version + 1 }));
+      // Lists leave dismissed stories out, so this is the way back to one.
+      if (next === "dismissed")
+        toast("Story dismissed", "success", {
+          undo: undoWith(async () => {
+            await api.markItem(item.id, was);
+            item.mark = was;
+            set((s) => ({ version: s.version + 1 }));
+          }),
+        });
     } catch (error) {
       say(error);
     }
@@ -159,6 +171,12 @@ export function useList(name: ListName, list: ItemFilter & { limit: number }, pa
     loading,
     failed,
     retry: () => setAttempt((a) => a + 1),
-    clear: () => void api.setView(name, null).catch(say),
+    clear: () =>
+      void api
+        .setView(name, null)
+        .then(
+          () => toast("Filter cleared", "success", { undo: undoWith(() => api.setView(name, filter)) }),
+          say,
+        ),
   };
 }

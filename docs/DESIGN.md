@@ -33,7 +33,7 @@ Given by the owner: the glass look of the image-translate page. A deep dark canv
 gradients (base tint, accent), panels with a hairline border. Green default: deep green
 tint, mint accent. Light mode keeps the same tint and accent on a pale ground. The first values came from that
 page's stylesheet, so the direction is the owner's reference, not researched from other mail clients; the
-three-pane mail layout itself is the common one. Selected states have an accent fill. Message cards and banners have no border.
+three-pane mail layout itself is the common one. Selected states have an accent fill. Message cards have no border.
 
 ## Layout
 Top bar: brand, a switch between the views (Today, Inbox, Opportunities, Library, Mail, Sources, Assistant), the state of a
@@ -44,7 +44,7 @@ Today, Inbox, Opportunities, Library, Sources, Assistant and Settings are one sc
 px at most, 760 px for Settings). Today adds a 296 px side column (deadlines this week, collection state,
 earlier briefs) that moves below the brief under 1100 px.
 
-Mail adds search, check for mail and Accounts to the top bar, over three panes: a 224 px sidebar (accounts, folders,
+The switch is the kit's `.nav-tabs`. Mail adds search, check for mail and Accounts to the top bar, over three panes: a 224 px sidebar (accounts, folders,
 labels of the chosen account), the conversation list (30% of the width, at least 340 px) and the reader.
 Below 1100 px the list and the reader share one pane, and the reader gets a back button. The window does
 not go below 900 x 600 (600 x 400 at 150% zoom).
@@ -56,7 +56,7 @@ not go below 900 x 600 (600 x 400 at 150% zoom).
   owner's own mark (pressed: accent fill); a chevron shows that the row opens in place.
 - Open chat: bubbles in a well, the owner's own to the right in the accent fill, others to the left with
   the sender's name in mint; below it one text box and one accent Send button.
-- Linking card: a well holding the explanation, the risk in a box tinted as a warning with an icon, a checkbox
+- Linking card: a well holding the explanation, the risk in a warning notice, a checkbox
   that enables the one button; then the code on a white rounded square (the only white surface in the
   app, because scanners need the contrast) beside three numbered steps.
 - Brief entry: a borderless card with the title (opens the source), one or two sentences, a muted line
@@ -82,10 +82,15 @@ not go below 900 x 600 (600 x 400 at 150% zoom).
 - Reader: subject and account tag, then Archive and Bin with labels (icons only when the pane is under
   560 px), a divider, and the read and star toggles. Messages are cards; older read messages fold to one
   line. HTML messages are shown on white, as written; plain text uses the theme.
-- States: list placeholders while loading, banners above the list for an unreachable server or an expired
-  sign-in with the action beside them, a toast at the bottom right when an action failed or an undo was made.
+- States: list placeholders while loading; the kit's `.empty` where there is nothing or loading failed; its `.notice` for what
+  stays true until it is dealt with (an unreachable server, an expired sign-in, hidden images, a missing model), with the action
+  beside it; a toast at the bottom right when an action failed or an undo was made.
+- What takes something out of the list shown has a toast with Undo: archiving, dismissing a story, a decision on an
+  opportunity, marking a message not important, clearing a filter, removing a source. Moving to the bin has none: taking a
+  conversation out of Gmail's bin to where it was needs a request Envoy does not make yet.
 - Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`.
-- Controls: lists, number and time boxes, switches, segmented choices and toasts are the kit's. None is drawn by
+- Controls: search fields, lists, number and time boxes, switches, segmented choices and toasts are the kit's. An emptied
+  search field shows the whole list again; words are searched for with Enter. None is drawn by
   the browser. The shared Models page is drawn with them too. Envoy never sets a `--t-` or
   `--ui-` value and does not restyle the kit's classes, so they look the same in every application.
 - Appearance stands in Settings outside the form: it applies at once, the form waits for Save.

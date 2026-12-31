@@ -50,7 +50,8 @@ interface State {
   open(thread: ThreadSummary): Promise<void>;
   close(): void;
   showImages(): Promise<void>;
-  act(thread: ThreadSummary, action: Action): Promise<void>;
+  /** False when it did not go through; the notice says why. */
+  act(thread: ThreadSummary, action: Action): Promise<boolean>;
   saveClient(text: string, secret: string | null): Promise<void>;
   connect(hint: string | null): Promise<void>;
   cancelConnect(): Promise<void>;
@@ -196,7 +197,7 @@ export const useMail = create<State>((set, get) => {
     async act(thread, action) {
       if (get().readOnly) {
         set({ notice: "Read-only mode is on, so Envoy does not change your mail. Turn it off in Settings" });
-        return;
+        return false;
       }
       const key = keyOf(thread);
       const before = {
@@ -220,9 +221,11 @@ export const useMail = create<State>((set, get) => {
       });
       try {
         await api.modifyThread(thread.accountId, thread.id, action);
+        return true;
       } catch (e) {
         // Put things back as they were and say why.
         set({ ...before, notice: messageOf(e) });
+        return false;
       }
     },
 

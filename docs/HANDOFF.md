@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-27
+updated: 2027-01-01
 branch: main
-history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere, 2026-12-25-each-change-says-what-undo-does-not-bring-back, 2026-12-27-density-font-text-size-and-zoom]
+history: [2026-12-22-assistant-does-the-work, 2026-12-22-franziska-reads-everything, 2026-12-22-models-are-settings, 2026-12-22-track-and-undo, 2026-12-22-one-write-layer, 2026-12-22-replay-only-on-resume, 2026-12-22-arrived-lists-stories, 2026-12-22-no-gray-fill, 2026-12-24-close-destroys-the-window, 2026-12-24-appearance-from-theme-kit, 2026-12-24-library-values-everywhere, 2026-12-25-each-change-says-what-undo-does-not-bring-back, 2026-12-27-density-font-text-size-and-zoom, 2027-01-01-shared-parts-from-theme-kit-5-13]
 plan: docs/plans/m3-assistant.md
 ---
 
@@ -49,6 +49,8 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   150 and 70% give, also for a 900 x 600 window: nothing cut off or overlapping.
 - [verified 2026-12-27, release build with an empty data folder] Zoom changes the window from Settings and with Ctrl +, -
   and 0, and is there after a restart; density, text size and font apply at once.
+- [verified 2027-01-01, browser on sample data] theme-kit 5.13.0: every view at 1500 and 1000 px with the kit's
+  `check_layout.js`, and Undo in notifications. Removing a source has its Undo covered by a unit test only.
 - [not observed] The new settings in light mode, and real mail at them.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
 - [verified in part, 2026-12-22, dev builds] AC39: Franziska now offers Envoy (her commit `550c764`). Seen with
@@ -76,6 +78,8 @@ Franziska's access) is built; what is left of it is listed under Next steps.
 - The explanations of the limits in Settings now stand beside the fields (agent's choice).
 - The fills made clear or accent tinted beyond the one card the owner named (agent's choice).
 - Should Franziska's `action` later offer mail triage (read, star, archive, bin) with read-only off?
+- Archiving can be undone from its notification, which SPEC left out before (agent's choice, following the shared rule
+  that notifications offer Undo).
 - Should Today say so when Deep is empty or the same as Standard?
 
 ## Open risks
@@ -94,7 +98,7 @@ All open: none is accepted by the owner.
   running as this Windows user can read the connection token.
 - A free-words filter condition on the Inbox sends mail and chat text to the Judge mail and messages model.
 - Nothing bounds what models cost in money; Envoy bounds counts and reports tokens.
-- Undo does not reach Gmail or WhatsApp; a mail or WhatsApp source switched off loses its collected items
+- Undo reaches Gmail only for archiving, right after it, and never WhatsApp; a mail or WhatsApp source switched off loses its collected items
   (collected again only as far as three days reach).
 - Window and command line both write `history.db`; covered by a test, not tried with both programs.
 - The Claude provider starts one `claude` process per request; judging 300 stories is about 15 starts plus
