@@ -14,9 +14,13 @@ const first = {
   font: "system",
   text_size: 100,
   zoom: 100,
+  scrollbar_opacity: 55,
+  scrollbar_highlight: 100,
   ...manifest.defaults,
 };
 let settings = { ...first, mode: "system" } as AppearanceSettings;
+/** The settings before each change, which is what its undo puts back. */
+const before: AppearanceSettings[] = [];
 
 function state(): AppearanceState {
   const fields = settings.field_corners === "linked" ? settings.radius : settings.field_corners;
@@ -46,6 +50,12 @@ function state(): AppearanceState {
 
 export async function call(op: string, args?: Record<string, unknown>): Promise<unknown> {
   if (op === "css") return { css, version: "sample" };
-  if (op === "patch") settings = { ...settings, ...(args?.settings as Partial<AppearanceSettings>) };
-  return state();
+  if (op === "undo") {
+    settings = before[args?.change as number];
+    return state();
+  }
+  if (op !== "patch") return state();
+  const undo = before.push(settings) - 1;
+  settings = { ...settings, ...(args?.settings as Partial<AppearanceSettings>) };
+  return { ...state(), undo };
 }
