@@ -18,6 +18,7 @@ import { useMail } from "../core/store";
 import type { Message, ThreadSummary } from "../core/types";
 import { toneOf } from "../design/tones";
 import { act } from "./act";
+import { Notice } from "../theme-kit/ui/Notice";
 
 export function Reader() {
   const s = useMail();
@@ -153,13 +154,16 @@ export function Reader() {
       </header>
 
       {blocked && (
-        <div className="notice">
-          <ImageOff />
-          <p>Images are hidden so the sender cannot tell that you opened this.</p>
-          <button className="btn" onClick={() => void s.showImages()}>
-            Show images
-          </button>
-        </div>
+        <Notice
+          icon={<ImageOff />}
+          action={
+            <button className="btn" onClick={() => void s.showImages()}>
+              Show images
+            </button>
+          }
+        >
+          Images are hidden so the sender cannot tell that you opened this.
+        </Notice>
       )}
 
       {s.detailError ? (

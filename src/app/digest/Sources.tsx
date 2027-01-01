@@ -16,6 +16,7 @@ import { useUnsaved } from "../../core/unsaved";
 import { Select } from "../../theme-kit/ui/Combobox";
 import { toast } from "../../theme-kit/ui/toast";
 import { LoadError } from "./Opportunities";
+import { Notice } from "../../theme-kit/ui/Notice";
 
 const KINDS: Record<SourceKind, { name: string; ask: string; hint: string; needs?: "x" | "reddit" }> = {
   feed: { name: "Feed", ask: "Feed address", hint: "https://example.org/feed.xml" },
@@ -348,12 +349,7 @@ export function Sources() {
                 X charges for every post read. Envoy stays inside the daily limit set in Settings.
               </p>
             )}
-            {error && (
-              <div className="notice danger" role="alert">
-                <CircleAlert />
-                <p>{error}</p>
-              </div>
-            )}
+            {error && <Notice kind="danger">{error}</Notice>}
             {trial && (
               <div className="trial">
                 <b>

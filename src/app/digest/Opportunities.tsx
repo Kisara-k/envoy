@@ -4,7 +4,6 @@ import { api } from "../../core/api";
 import { say, useList } from "../../core/digest";
 import { daysUntil } from "../../core/digest-format";
 import type { Item, Lane, OppStatus, ViewFilter } from "../../core/digest-types";
-import { undoWith } from "../../core/undo";
 import { toast } from "../../theme-kit/ui/toast";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { Facts, StoryTitle } from "./Story";
@@ -146,7 +145,7 @@ export function Opportunities() {
       const to = place({ ...item, oppStatus: next });
       if (to !== tab && !(tab === "open" && to === "interested"))
         toast(`Moved to ${TABS.find(([value]) => value === to)![1]}`, "success", {
-          undo: undoWith(() => api.setOpportunityStatus(item.id, was)),
+          undo: () => api.setOpportunityStatus(item.id, was),
         });
     } catch (error) {
       say(error);

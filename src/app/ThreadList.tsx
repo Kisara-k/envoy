@@ -1,4 +1,4 @@
-import { Archive, CircleAlert, Inbox, Mail, MailOpen, Star, Trash2 } from "lucide-react";
+import { Archive, Inbox, Mail, MailOpen, Star, Trash2 } from "lucide-react";
 import { shortDate, senderLine } from "../core/format";
 import { keyOf } from "../core/listing";
 import { useMail } from "../core/store";
@@ -6,6 +6,7 @@ import type { ThreadSummary } from "../core/types";
 import { shortName, toneOf } from "../design/tones";
 import { act } from "./act";
 import { titleOf } from "./folders";
+import { Notice } from "../theme-kit/ui/Notice";
 
 export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
   const s = useMail();
@@ -37,38 +38,39 @@ export function ThreadList({ onSignIn }: { onSignIn: () => void }) {
       </header>
 
       {offline && (
-        <div className="notice danger" role="status">
-          <CircleAlert />
-          <p>
-            {s.stale
-              ? "Google could not be reached. This is the last list that loaded."
-              : "Google could not be reached."}
-          </p>
-          <button className="btn" onClick={() => void s.refresh()}>
-            Try again
-          </button>
-        </div>
+        <Notice
+          kind="danger"
+          role="status"
+          action={
+            <button className="btn" onClick={() => void s.refresh()}>
+              Try again
+            </button>
+          }
+        >
+          {s.stale
+            ? "Google could not be reached. This is the last list that loaded."
+            : "Google could not be reached."}
+        </Notice>
       )}
       {signIn.length > 0 && (
-        <div className="notice danger" role="status">
-          <CircleAlert />
-          <p>
-            {signIn.length === 1
-              ? `${signIn[0].accountId} needs to sign in again.`
-              : `${signIn.length} accounts need to sign in again.`}
-          </p>
-          <button className="btn" onClick={onSignIn}>
-            Sign in
-          </button>
-        </div>
+        <Notice
+          kind="danger"
+          role="status"
+          action={
+            <button className="btn" onClick={onSignIn}>
+              Sign in
+            </button>
+          }
+        >
+          {signIn.length === 1
+            ? `${signIn[0].accountId} needs to sign in again.`
+            : `${signIn.length} accounts need to sign in again.`}
+        </Notice>
       )}
       {other.map((e) => (
-        <div className="notice danger" role="status" key={e.accountId}>
-          <CircleAlert />
-          <p>
-            {e.accountId}: {e.message}
-          </p>
-        </div>
+        <Notice key={e.accountId} kind="danger" role="status">
+          {e.accountId}: {e.message}
+        </Notice>
       ))}
 
       {s.list === "loading" ? (

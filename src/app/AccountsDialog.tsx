@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, LoaderCircle, Plus, X } from "lucide-react";
+import { Check, LoaderCircle, Plus, X } from "lucide-react";
 import { api } from "../core/api";
 import { useMail } from "../core/store";
 import { messageOf } from "../core/types";
 import { useUnsaved } from "../core/unsaved";
 import { toneOf } from "../design/tones";
+import { Notice } from "../theme-kit/ui/Notice";
 
 const CONSOLE = "https://console.cloud.google.com/auth/overview";
 
@@ -167,7 +168,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           {s.accounts.map((a) => (
             <li className="account" key={a.id}>
               <span className="account-name with-mark">
-                <span className="dot" data-mark style={{ background: toneOf(s.accounts, a.id) }} />
+                <span className="dot" style={{ background: toneOf(s.accounts, a.id) }} />
                 <span className="account-lines">
                   <span className="truncate">{a.email}</span>
                   {a.needsSignIn && <small>Sign-in has expired or was withdrawn.</small>}
@@ -196,13 +197,16 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
           ))}
         </ul>
         {s.signingIn ? (
-          <div className="notice" role="status">
-            <LoaderCircle className="spin" aria-hidden />
-            <p>Finish signing in with Google in your browser.</p>
-            <button className="btn ghost" onClick={() => void s.cancelConnect()}>
-              Cancel
-            </button>
-          </div>
+          <Notice
+            icon={<LoaderCircle className="spin" aria-hidden />}
+            action={
+              <button className="btn ghost" onClick={() => void s.cancelConnect()}>
+                Cancel
+              </button>
+            }
+          >
+            Finish signing in with Google in your browser.
+          </Notice>
         ) : (
           <div className="form-row">
             <button className="btn primary" disabled={!s.clientReady} onClick={() => void connect(null)}>
@@ -212,12 +216,7 @@ export function AccountsDialog({ open, onClose }: { open: boolean; onClose: () =
             {!s.clientReady && <p className="secondary">Set up Google access first.</p>}
           </div>
         )}
-        {error && (
-          <div className="notice danger" role="alert">
-            <CircleAlert />
-            <p>{error}</p>
-          </div>
-        )}
+        {error && <Notice kind="danger">{error}</Notice>}
       </div>
     </dialog>
   );

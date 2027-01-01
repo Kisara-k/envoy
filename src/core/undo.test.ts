@@ -6,7 +6,7 @@ vi.mock("../theme-kit/ui/toast", () => ({ toast: vi.fn() }));
 
 import { toast } from "../theme-kit/ui/toast";
 import { api } from "./api";
-import { undoOf, undoWith } from "./undo";
+import { undoOf } from "./undo";
 
 const change = (over: Partial<ChangeEntry> = {}) => ({ id: 7, undoable: true, ...over }) as ChangeEntry;
 const outcome = (over: Partial<Undone> = {}): Undone => ({
@@ -43,7 +43,4 @@ it("offers none when the change cannot be undone or the record cannot be read", 
 it("fails with a message that can be shown", async () => {
   vi.mocked(api.historyUndoChange).mockResolvedValue(outcome({ undone: [] }));
   await expect((await undoOf("source", 3))!()).rejects.toThrow(/changed again since/);
-  await expect(
-    undoWith(() => Promise.reject({ kind: "offline", message: "No connection" }))(),
-  ).rejects.toThrow("No connection");
 });

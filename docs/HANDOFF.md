@@ -49,7 +49,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   150 and 70% give, also for a 900 x 600 window: nothing cut off or overlapping.
 - [verified 2026-12-27, release build with an empty data folder] Zoom changes the window from Settings and with Ctrl +, -
   and 0, and is there after a restart; density, text size and font apply at once.
-- [verified 2027-01-01, browser on sample data] theme-kit 5.13.0: every view at 1500 and 1000 px with the kit's
+- [verified 2027-01-01, browser on sample data] theme-kit 5.14.0: every view at 1500 and 1000 px with the kit's
   `check_layout.js`, and Undo in notifications. Removing a source has its Undo covered by a unit test only.
 - [not observed] The new settings in light mode, and real mail at them.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.

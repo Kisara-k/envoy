@@ -1,25 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  CircleAlert,
-  ExternalLink,
-  Flag,
-  Inbox as InboxIcon,
-  RefreshCw,
-  Send,
-} from "lucide-react";
+import { ChevronDown, ExternalLink, Flag, Inbox as InboxIcon, RefreshCw, Send } from "lucide-react";
 import { api } from "../../core/api";
 import { say, useDigest, useList } from "../../core/digest";
 import { useMail } from "../../core/store";
 import { ago } from "../../core/digest-format";
 import type { ChatMessage, Item, LinkStatus, Source } from "../../core/digest-types";
 import { shortDate } from "../../core/format";
-import { undoWith } from "../../core/undo";
 import { useUnsaved } from "../../core/unsaved";
 import { toast } from "../../theme-kit/ui/toast";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { FilterLine, LoadError, NothingMatches } from "./Opportunities";
 import { open } from "./Story";
+import { Notice } from "../../theme-kit/ui/Notice";
 
 type Show = "important" | "all";
 const SHOWS: { value: Show; label: string }[] = [
@@ -86,20 +78,12 @@ function LinkCard({ link, onChange }: { link: LinkStatus; onChange: (next: LinkS
           Envoy joins your account as a linked device, like WhatsApp Web, and keeps the text of messages that
           arrive from then on. It does not show you as online, send read receipts, or load older messages.
         </p>
-        <div className="notice warn">
-          <CircleAlert />
-          <p>
-            WhatsApp offers no official way to do this for a personal account. Envoy uses an unofficial
-            client, which WhatsApp's terms do not allow, and WhatsApp can restrict or ban an account for it.
-            Link only if you accept that risk.
-          </p>
-        </div>
-        {link.message && (
-          <div className="notice danger" role="alert">
-            <CircleAlert />
-            <p>{link.message}</p>
-          </div>
-        )}
+        <Notice kind="warn">
+          WhatsApp offers no official way to do this for a personal account. Envoy uses an unofficial client,
+          which WhatsApp's terms do not allow, and WhatsApp can restrict or ban an account for it. Link only
+          if you accept that risk.
+        </Notice>
+        {link.message && <Notice kind="danger">{link.message}</Notice>}
         <label className="check">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>I understand the risk to my account</span>
@@ -451,7 +435,7 @@ export function Inbox() {
       // Under Important, one marked otherwise leaves the list.
       if (show === "important" && important === false)
         toast("Marked not important", "success", {
-          undo: undoWith(() => api.setImportant(item.id, was)),
+          undo: () => api.setImportant(item.id, was),
         });
     } catch (error) {
       say(error);

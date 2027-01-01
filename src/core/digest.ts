@@ -16,7 +16,6 @@ import type {
 } from "./digest-types";
 import { useMail } from "./store";
 import { messageOf } from "./types";
-import { undoWith } from "./undo";
 
 export const VIEW_NAMES = [
   "today",
@@ -108,11 +107,11 @@ export const useDigest = create<State>((set, get) => ({
       // Lists leave dismissed stories out, so this is the way back to one.
       if (next === "dismissed")
         toast("Story dismissed", "success", {
-          undo: undoWith(async () => {
+          undo: async () => {
             await api.markItem(item.id, was);
             item.mark = was;
             set((s) => ({ version: s.version + 1 }));
-          }),
+          },
         });
     } catch (error) {
       say(error);
@@ -175,7 +174,8 @@ export function useList(name: ListName, list: ItemFilter & { limit: number }, pa
       void api
         .setView(name, null)
         .then(
-          () => toast("Filter cleared", "success", { undo: undoWith(() => api.setView(name, filter)) }),
+          () =>
+            toast("Filter cleared", "success", { undo: async () => void (await api.setView(name, filter)) }),
           say,
         ),
   };

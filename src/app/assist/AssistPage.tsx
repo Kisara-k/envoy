@@ -1,6 +1,5 @@
 // The Assistant's page: its requests, the record of changes and what the profile has been.
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert } from "lucide-react";
 import { api } from "../../core/api";
 import { useAssist, type AssistTab } from "../../core/assist";
 import { useDigest } from "../../core/digest";
@@ -12,6 +11,7 @@ import { ChangeList, ProfileHistory } from "./Changes";
 import { Modal } from "./Modal";
 import { Requests } from "./Requests";
 import { Values } from "./Values";
+import { Notice } from "../../theme-kit/ui/Notice";
 
 const TABS: { value: AssistTab; label: string }[] = [
   { value: "requests", label: "Requests" },
@@ -115,20 +115,23 @@ export function AssistPage() {
             />
           </header>
           {problem && (
-            <div className="notice warn" role="status">
-              <CircleAlert />
-              <p>{problem}</p>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  openModels();
-                  useAssist.getState().close();
-                }}
-              >
-                Choose one in Models
-              </button>
-            </div>
+            <Notice
+              kind="warn"
+              action={
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    openModels();
+                    useAssist.getState().close();
+                  }}
+                >
+                  Choose one in Models
+                </button>
+              }
+            >
+              {problem}
+            </Notice>
           )}
           {tab === "requests" ? <Requests /> : tab === "changes" ? <ChangeList /> : <ProfileHistory />}
         </main>

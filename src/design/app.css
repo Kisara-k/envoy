@@ -568,7 +568,6 @@
 .account-name {
   flex: 1;
   min-width: 0;
-  --mark-size: var(--ui-dot-size);
 }
 .account-lines {
   display: grid;
