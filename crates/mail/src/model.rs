@@ -176,4 +176,8 @@ pub enum Action {
     Archive,
     MoveToInbox,
     Trash,
+    /// Out of the bin and into the inbox.
+    Restore,
+    /// Out of the bin and back to where `Trash` took it from, for as long as the service runs.
+    UndoTrash,
 }

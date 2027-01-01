@@ -88,7 +88,18 @@ export interface Mailbox {
   labels: Label[];
 }
 
-export type Action = "mark_read" | "mark_unread" | "star" | "unstar" | "archive" | "move_to_inbox" | "trash";
+export type Action =
+  | "mark_read"
+  | "mark_unread"
+  | "star"
+  | "unstar"
+  | "archive"
+  | "move_to_inbox"
+  | "trash"
+  /** Out of the bin and into the inbox. */
+  | "restore"
+  /** Out of the bin and back to where "trash" took it from. */
+  | "undo_trash";
 
 /** What a failed call rejects with. `kind` is stable; `message` is written for the owner. */
 export interface AppError {

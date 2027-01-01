@@ -1,10 +1,10 @@
 //! The one programmatic interface to mail. No window, HTTP or SQL details leak out of it.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures::StreamExt;
@@ -20,10 +20,17 @@ use crate::sanitize;
 use crate::store::{Store, Table};
 use crate::vault::SecretStore;
 
+/// Labels that undoing a move to the bin leaves alone: Gmail sets the first two itself, and read and
+/// starred are the owner's to change while the conversation is in the bin.
+const NOT_RESTORED: [&str; 4] = ["SENT", "DRAFT", "UNREAD", "STARRED"];
+
 /// Conversations fetched at once when a list has rows that are not cached yet.
 const FETCH_CONCURRENCY: usize = 6;
 /// A list call stops asking for more pages after this many rounds, whatever it has by then.
 const MAX_ROUNDS: usize = 4;
+
+/// Message ids with their labels.
+type MessageLabels = Vec<(String, Vec<String>)>;
 
 pub struct Config {
     pub data_dir: PathBuf,
@@ -38,6 +45,8 @@ pub struct MailService {
     /// While set, nothing in the owner's mail is changed. Starts set, so a fault in reading the
     /// owner's setting leaves mail untouched.
     read_only: AtomicBool,
+    /// By account and conversation: each message with the labels it had when it was moved to the bin.
+    binned: Mutex<HashMap<(String, String), MessageLabels>>,
 }
 
 /// A list row as cached: the summary plus each message's date and labels, from which the date
@@ -96,6 +105,7 @@ impl MailService {
             auth: Auth::new(http, config.endpoints, config.secrets),
             store: Store::open(&config.data_dir)?,
             read_only: AtomicBool::new(true),
+            binned: Mutex::default(),
         })
     }
 
@@ -142,6 +152,7 @@ impl MailService {
     /// Removes the account, its credential and everything cached for it.
     pub async fn remove_account(&self, account_id: &str) -> Result<()> {
         self.auth.forget(account_id).await?;
+        self.binned.lock().unwrap().retain(|(account, _), _| account != account_id);
         self.store.remove_account(account_id)
     }
 
@@ -372,18 +383,73 @@ impl MailService {
             Action::Star => (&["STARRED"], &[]),
             Action::Unstar => (&[], &["STARRED"]),
             Action::Archive => (&[], &["INBOX"]),
-            Action::MoveToInbox => (&["INBOX"], &[]),
-            Action::Trash => (&[], &[]),
+            Action::MoveToInbox | Action::Restore => (&["INBOX"], &["SPAM"]),
+            Action::Trash | Action::UndoTrash => (&[], &[]),
         };
-        self.with_token(account_id, |t| async move {
-            match action {
-                Action::Trash => self.gmail.trash_thread(&t, thread_id).await,
-                _ => self.gmail.modify_thread(&t, thread_id, add, remove).await,
+        match action {
+            Action::Trash => self.trash(account_id, thread_id).await?,
+            Action::UndoTrash => self.undo_trash(account_id, thread_id).await?,
+            _ => {
+                self.with_token(account_id, |t| async move {
+                    if action == Action::Restore {
+                        self.gmail.untrash_thread(&t, thread_id).await?;
+                    }
+                    self.gmail.modify_thread(&t, thread_id, add, remove).await
+                })
+                .await?;
             }
-        })
-        .await?;
+        }
         // What is cached no longer matches; the next list or open fetches it again.
         self.store.forget_thread(account_id, thread_id)
+    }
+
+    /// Moves a conversation to the bin and remembers the labels of its messages for `undo_trash`.
+    async fn trash(&self, account_id: &str, thread_id: &str) -> Result<()> {
+        let before = self
+            .with_token(account_id, |t| async move {
+                let before = self.gmail.thread_metadata(&t, thread_id).await?;
+                self.gmail.trash_thread(&t, thread_id).await?;
+                Ok(before)
+            })
+            .await?;
+        let labels = before.messages.into_iter().map(|m| (m.id, m.label_ids)).collect();
+        self.binned.lock().unwrap().insert((account_id.to_string(), thread_id.to_string()), labels);
+        Ok(())
+    }
+
+    /// Takes a conversation out of the bin and gives each message the labels it lost on the way there.
+    /// Every step can be repeated, so a failure halfway leaves it possible to try again.
+    async fn undo_trash(&self, account_id: &str, thread_id: &str) -> Result<()> {
+        let key = (account_id.to_string(), thread_id.to_string());
+        let before =
+            self.binned.lock().unwrap().get(&key).cloned().ok_or_else(|| {
+                Error::Other("This can no longer be undone here. Open the bin and choose Restore".into())
+            })?;
+        let before = &before;
+        self.with_token(account_id, |t| async move {
+            self.gmail.untrash_thread(&t, thread_id).await?;
+            let now = self.gmail.thread_metadata(&t, thread_id).await?;
+            // Messages that lost the same labels go in one request.
+            let mut lost: BTreeMap<Vec<String>, Vec<String>> = BTreeMap::new();
+            for (id, labels) in before {
+                let Some(message) = now.messages.iter().find(|m| m.id == *id) else { continue };
+                let missing: Vec<String> = labels
+                    .iter()
+                    .filter(|l| !message.label_ids.contains(l) && !NOT_RESTORED.contains(&l.as_str()))
+                    .cloned()
+                    .collect();
+                if !missing.is_empty() {
+                    lost.entry(missing).or_default().push(id.clone());
+                }
+            }
+            for (labels, ids) in lost {
+                self.gmail.label_messages(&t, &ids, &labels).await?;
+            }
+            Ok(())
+        })
+        .await?;
+        self.binned.lock().unwrap().remove(&key);
+        Ok(())
     }
 
     // Tokens

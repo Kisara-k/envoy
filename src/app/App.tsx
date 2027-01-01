@@ -148,7 +148,7 @@ export function App() {
       if (!thread || s.readOnly) return;
       const key = e.key.toLowerCase();
       if (key === "e" && s.view.label === "INBOX") void act(thread, "archive");
-      else if (e.key === "Delete") void act(thread, "trash");
+      else if (e.key === "Delete" && s.view.label !== "TRASH") void act(thread, "trash");
       else if (key === "s") void act(thread, thread.starred ? "unstar" : "star");
       else if (key === "u") void act(thread, thread.unread ? "mark_read" : "mark_unread");
     };

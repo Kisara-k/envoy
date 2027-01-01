@@ -97,7 +97,7 @@ written by strangers, gives collected text to a language model, and fetches web 
 
 ## Permissions requested and why
 `https://www.googleapis.com/auth/gmail.modify`: read mail, change labels (read state, star, archive), move
-to the bin, and (not used yet) send. Read-only mode keeps Envoy from using anything but reading; Google
+to the bin and out of it, and (not used yet) send. Google lists this scope as enough for each of these requests. Read-only mode keeps Envoy from using anything but reading; Google
 still grants the wider permission, so read-only mode is Envoy's own guard, not Google's. Google classes it as restricted; an app used only by its owner does
 not need Google's verification.
 

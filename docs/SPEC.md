@@ -120,7 +120,7 @@ uses and nothing else.
 | R2 | P1 | The system must keep accounts connected across restarts without storing any credential in plain files, and must let the owner remove an account, which deletes its stored credential, its cached mail and everything collected from it | S1 |
 | R3 | P1 | The system must show a combined list of conversations from all connected accounts, newest first, each with sender, subject, snippet, date, unread and starred state and its account, and must load older conversations on request without reordering what is already shown | S2 |
 | R4 | P1 | The system must open a conversation and show every message in it with sender, recipients, date, body (HTML or plain text) and the names and sizes of attachments | S2 |
-| R5 | P1 | The system must let the owner mark a conversation read or unread, star or unstar it, archive it and move it to the bin, and must show the result at once and undo the visible change with a message if the server refuses | S2 |
+| R5 | P1 | The system must let the owner mark a conversation read or unread, star or unstar it, archive it and move it to the bin, and must show the result at once and undo the visible change with a message if the server refuses. Archiving and moving to the bin can be undone from their notification; Restore in the bin moves a conversation to the inbox | S2 |
 | R6 | P1 | The system must never run scripts from a message, must not load remote content from a message until the owner asks for it for that conversation, and must open links only in the system browser | S2 |
 | R7 | P2 | The system must narrow the list to one account and to a folder or label of it, and show unread counts for each account's inbox | S3 |
 | R8 | P2 | The system must search with Gmail's own query syntax across all accounts or one | S3 |
@@ -188,7 +188,8 @@ uses and nothing else.
 - A weekly review, "Find sources" (an agent with web search that proposes sources and checks deadlines; the
   next milestone) and semantic (embedding) search: planned, not built.
 - The Assistant or a connected agent sending, replying, applying, changing Gmail, linking or removing accounts, or
-  handling keys. Undoing what was done in Gmail or WhatsApp, except archiving, from its notification.
+  handling keys. Undoing what was done in Gmail or WhatsApp, except archiving
+  and moving to the bin, from the notification.
 - WhatsApp media, voice messages, calls, status updates, message history from before linking, starting
   new chats, and more than one WhatsApp account.
 - Telegram, closed groups and anything else behind a login. YouTube channels and GitHub releases work as feeds.
@@ -211,7 +212,8 @@ server" is a local fake of the outside service used by the tests.
   plain-text message, opening it returns both messages in order with headers, the HTML body, the text body
   and the attachment's name and size. Check: `cargo test -p envoy-mail --test thread`.
 - [x] AC5 (R5): Each action sends the matching label change (or bin request) for the whole conversation to
-  the server, and the next list reflects it. Check: `cargo test -p envoy-mail --test actions`. A refused
+  the server, and the next list reflects it. Undoing a move to the bin gives every message the labels it
+  had. Check: `cargo test -p envoy-mail --test actions`. A refused
   action restores the row and shows a message. Check: `pnpm test` (store test).
 - [ ] AC6 (R6): Given a message containing a script, an event handler, a `javascript:` link, a remote
   image and a remote CSS background, the prepared body has no script, handler or `javascript:` URL, and no

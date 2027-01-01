@@ -11,6 +11,8 @@ export function appendPage(shown: ThreadSummary[], page: ThreadSummary[]): Threa
 /** Whether a conversation leaves the list of this view once the action is done. */
 export function leavesView(view: View, action: Action): boolean {
   if (action === "trash") return view.label !== "TRASH";
+  if (action === "restore") return view.label === "TRASH";
+  if (action === "move_to_inbox") return view.label === "SPAM";
   if (action === "archive") return view.label === "INBOX";
   if (action === "unstar") return view.label === "STARRED";
   if (action === "mark_read") return view.query?.includes("is:unread") ?? false;

@@ -113,9 +113,9 @@ export function Reader() {
             {inBin ? (
               <button
                 className="btn"
-                data-tooltip="Take out of the bin"
+                data-tooltip="Move back to the inbox"
                 aria-label="Restore"
-                onClick={() => void act(thread, "move_to_inbox")}
+                onClick={() => void act(thread, "restore")}
               >
                 <Inbox size={16} />
                 <span>Restore</span>

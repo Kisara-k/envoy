@@ -75,6 +75,8 @@ pub struct State {
     pub last_auth: HashMap<String, String>,
     /// Every request as `METHOD path?query`.
     pub log: Vec<String>,
+    /// The next request whose path ends in this is refused once.
+    pub fail_once: Option<String>,
     codes: HashMap<String, (String, String)>,
     access: HashMap<String, String>,
     refresh: HashMap<String, String>,
@@ -127,7 +129,8 @@ impl FakeGoogle {
                 let url = Url::parse(&format!("http://fake{}", request.url())).unwrap();
                 let (status, reply, location) =
                     handle(&mut shared.lock().unwrap(), request.method(), &url, &body, bearer);
-                let mut response = Response::from_string(reply.to_string())
+                let text = if reply.is_null() { String::new() } else { reply.to_string() };
+                let mut response = Response::from_string(text)
                     .with_status_code(status)
                     .with_header(Header::from_bytes("Content-Type", "application/json").unwrap());
                 if let Some(to) = location {
@@ -287,6 +290,10 @@ fn gmail(
     let param = |name: &str| query.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
     let Some(rest) = path.strip_prefix("/gmail/v1/users/me") else { return error(404, "Not Found") };
     let parts: Vec<&str> = rest.trim_matches('/').split('/').collect();
+    if state.fail_once.as_ref().is_some_and(|end| path.ends_with(end.as_str())) {
+        state.fail_once = None;
+        return error(400, "Refused for the test");
+    }
     match (method, parts.as_slice()) {
         (Method::Get, ["profile"]) => (200, json!({ "emailAddress": account }), None),
         (Method::Get, ["labels"]) => (
@@ -388,11 +395,36 @@ fn gmail(
             (200, json!({ "id": id }), None)
         }
         (Method::Post, ["threads", id, "trash"]) => {
+            if !state.threads[account].iter().any(|t| t.id == *id) {
+                return error(404, "Requested entity was not found.");
+            }
             state.touch(account, id, |labels| {
-                labels.retain(|l| l != "INBOX");
+                labels.retain(|l| l != "INBOX" && l != "SPAM" && l != "TRASH");
                 labels.push("TRASH".into());
             });
             (200, json!({ "id": id }), None)
+        }
+        // Google documents only that the messages leave the bin, so nothing else comes back here.
+        (Method::Post, ["threads", id, "untrash"]) => {
+            if !body.is_empty() {
+                return error(400, "The request body must be empty");
+            }
+            if !state.threads[account].iter().any(|t| t.id == *id) {
+                return error(404, "Requested entity was not found.");
+            }
+            state.touch(account, id, |labels| labels.retain(|l| l != "TRASH"));
+            (200, json!({ "id": id }), None)
+        }
+        (Method::Post, ["messages", "batchModify"]) => {
+            let change: Value = serde_json::from_str(body).unwrap_or_default();
+            let list = |key: &str| -> Vec<String> { serde_json::from_value(change[key].clone()).unwrap_or_default() };
+            let (ids, add) = (list("ids"), list("addLabelIds"));
+            let threads = state.threads.get_mut(account).unwrap();
+            for m in threads.iter_mut().flat_map(|t| &mut t.messages).filter(|m| ids.contains(&m.id)) {
+                m.labels.extend(add.iter().filter(|l| !m.labels.contains(l)).cloned().collect::<Vec<_>>());
+            }
+            // The real one answers with an empty body.
+            (200, Value::Null, None)
         }
         _ => error(404, "Not Found"),
     }

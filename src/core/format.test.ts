@@ -37,6 +37,8 @@ describe("leavesView", () => {
     expect(leavesView(inbox, "archive")).toBe(true);
     expect(leavesView(inbox, "mark_read")).toBe(false);
     expect(leavesView(bin, "trash")).toBe(false);
+    expect(leavesView(bin, "restore")).toBe(true);
+    expect(leavesView({ account: null, label: "SPAM", query: null }, "move_to_inbox")).toBe(true);
     expect(leavesView({ account: null, label: "STARRED", query: null }, "unstar")).toBe(true);
   });
 });

@@ -144,6 +144,7 @@ export function sampleApi(): MailApi {
   let store = build(accounts);
   let waiting: ((reason: unknown) => void) | null = null;
 
+  const binned = new Map<ThreadSummary, string[]>();
   const matches = (s: ThreadSummary, view: View) =>
     (!view.account || s.accountId === view.account) &&
     (view.label ? s.labels.includes(view.label) : !s.labels.includes("TRASH")) &&
@@ -249,11 +250,18 @@ export function sampleApi(): MailApi {
       if (action === "star") set("STARRED", true);
       if (action === "unstar") set("STARRED", false);
       if (action === "archive") set("INBOX", false);
-      if (action === "move_to_inbox") set("INBOX", true);
+      if (action === "move_to_inbox" || action === "restore") {
+        set("INBOX", true);
+        set("SPAM", false);
+        set("TRASH", false);
+      }
       if (action === "trash") {
+        binned.set(s, s.labels);
         set("INBOX", false);
+        set("SPAM", false);
         set("TRASH", true);
       }
+      if (action === "undo_trash") s.labels = binned.get(s) ?? s.labels;
       s.unread = s.labels.includes("UNREAD");
       s.starred = s.labels.includes("STARRED");
     },

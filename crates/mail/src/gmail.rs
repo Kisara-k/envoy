@@ -165,6 +165,19 @@ impl Gmail {
         Ok(())
     }
 
+    /// Takes every message of the conversation out of the bin. Google does not say which labels come back.
+    pub async fn untrash_thread(&self, token: &str, id: &str) -> Result<()> {
+        self.call::<Value>(Method::POST, &format!("/threads/{id}/untrash"), &[], None, token).await?;
+        Ok(())
+    }
+
+    /// Adds labels to single messages, where `modify_thread` would label the whole conversation.
+    pub async fn label_messages(&self, token: &str, ids: &[String], add: &[String]) -> Result<()> {
+        let body = json!({ "ids": ids, "addLabelIds": add });
+        self.call::<Value>(Method::POST, "/messages/batchModify", &[], Some(body), token).await?;
+        Ok(())
+    }
+
     /// One request with up to three retries when Google asks us to slow down or has a hiccup.
     async fn call<T: DeserializeOwned>(
         &self,
@@ -186,7 +199,10 @@ impl Gmail {
             let resp = req.send().await?;
             let status = resp.status();
             if status.is_success() {
-                return resp.json::<T>().await.map_err(|_| Error::Other("Unexpected reply from Gmail".into()));
+                // Some calls answer with nothing at all.
+                let text = resp.text().await?;
+                return serde_json::from_str(if text.is_empty() { "null" } else { &text })
+                    .map_err(|_| Error::Other("Unexpected reply from Gmail".into()));
             }
             let text = resp.text().await.unwrap_or_default();
             let limited = status == StatusCode::TOO_MANY_REQUESTS

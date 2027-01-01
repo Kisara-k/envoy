@@ -3,16 +3,20 @@ import { useMail } from "../core/store";
 import type { Action, ThreadSummary } from "../core/types";
 import { toast } from "../theme-kit/ui/toast";
 
-/**
- * Runs an action. Archiving takes the conversation out of sight, so its notification has Undo. Moving
- * to the bin has none: Envoy cannot yet take a conversation out of Gmail's bin to where it was.
- */
+/** What takes a conversation out of sight: what the notification says, and what takes it back. */
+const GONE: Partial<Record<Action, [string, Action]>> = {
+  archive: ["Archived", "move_to_inbox"],
+  trash: ["Moved to bin", "undo_trash"],
+};
+
 export async function act(thread: ThreadSummary, action: Action) {
-  if (!(await useMail.getState().act(thread, action)) || action !== "archive") return;
-  toast("Archived", "success", {
+  const gone = GONE[action];
+  if (!(await useMail.getState().act(thread, action)) || !gone) return;
+  const [text, back] = gone;
+  toast(text, "success", {
     undo: async () => {
       const mail = useMail.getState();
-      if (await mail.act(thread, "move_to_inbox")) await mail.refresh();
+      if (await mail.act(thread, back)) await mail.refresh();
     },
   });
 }
