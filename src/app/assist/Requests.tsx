@@ -10,7 +10,6 @@ import {
   MessagesSquare,
   ShieldQuestion,
   Square,
-  Undo2,
 } from "lucide-react";
 import { api } from "../../core/api";
 import { needsOwner, useAssist } from "../../core/assist";
@@ -20,6 +19,7 @@ import { useUnsaved } from "../../core/unsaved";
 import { LoadError } from "../digest/Opportunities";
 import { RequestChanges } from "./Changes";
 import { STATES, who } from "./text";
+import { Undo } from "./Undo";
 import { Loading } from "./useRecord";
 
 const EXAMPLES = [
@@ -188,9 +188,8 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
         )}
         <span className="grow" />
         {changes > 0 && journal !== null && (allUndone || changes > undone + erased) && (
-          <button
-            type="button"
-            className="btn undo"
+          <Undo
+            label={changes === 1 ? "Undo" : undone > 0 && !allUndone ? "Undo the rest" : "Undo all"}
             aria-disabled={allUndone || busy || working}
             data-tooltip={working ? "Stop it first, or wait until it finishes" : undefined}
             onClick={() =>
@@ -199,10 +198,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
               !working &&
               void useAssist.getState().undo(() => api.historyUndoRequest(journal))
             }
-          >
-            <Undo2 size={15} />
-            {allUndone ? "Undone" : changes === 1 ? "Undo" : undone > 0 ? "Undo the rest" : "Undo all"}
-          </button>
+          />
         )}
         {state === "stopped" && (
           <button

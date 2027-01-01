@@ -9,6 +9,7 @@ import { ago } from "../../core/digest-format";
 import { LoadError } from "../digest/Opportunities";
 import { Modal } from "./Modal";
 import { groups, undoOf, who } from "./text";
+import { Undo } from "./Undo";
 import { Loading, useRecord } from "./useRecord";
 import { Values } from "./Values";
 
@@ -17,29 +18,25 @@ const PAGE = 50;
 const when = (at: string) => ago(Date.parse(at));
 
 /** Stays in place and focusable once done, so the keyboard is not thrown back to the top. */
-function UndoButton({
+function ChangeUndo({
   done,
   label,
   name,
   onClick,
 }: {
   done: boolean;
-  label: string;
+  label?: string;
   name: string;
   onClick: () => void;
 }) {
   const busy = useAssist((s) => s.busy);
   return (
-    <button
-      type="button"
-      className="btn undo"
+    <Undo
+      label={label}
       aria-label={done ? `${name}: undone` : name}
       aria-disabled={done || busy}
       onClick={() => !done && !busy && onClick()}
-    >
-      <Undo2 size={15} />
-      {done ? "Undone" : label}
-    </button>
+    />
   );
 }
 
@@ -103,18 +100,20 @@ export function ChangeRow({
           ))}
         <div className="change-text">
           <p>{entry.what}</p>
-          {meta && (
+          {meta ? (
             <p className="change-meta">
               {who(entry.origin)}, {when(entry.at)}
               {entry.undoes !== null && ", an undo"}
+              {undo === "done" && ", undone"}
             </p>
+          ) : (
+            undo === "done" && <p className="change-meta">Undone</p>
           )}
           {entry.undoNote && <p className="change-meta">{entry.undoNote}</p>}
         </div>
         {undo !== "none" && (
-          <UndoButton
+          <ChangeUndo
             done={undo === "done"}
-            label="Undo"
             name={`Undo: ${entry.what}`}
             onClick={() => void useAssist.getState().undo(() => api.historyUndoChange(entry.id))}
           />
@@ -227,10 +226,11 @@ export function ChangeList() {
                     <h3>{first.label}</h3>
                     <p className="change-meta">
                       {who(first.origin)}, {when(first.at)}, {group.entries.length} changes
+                      {undoAll === "done" && ", all undone"}
                     </p>
                   </div>
                   {undoAll !== "none" && (
-                    <UndoButton
+                    <ChangeUndo
                       done={undoAll === "done"}
                       label="Undo all"
                       name={`Undo all changes of: ${first.label}`}
