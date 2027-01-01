@@ -19,7 +19,7 @@ import { useUnsaved } from "../../core/unsaved";
 import { LoadError } from "../digest/Opportunities";
 import { RequestChanges } from "./Changes";
 import { STATES, who } from "./text";
-import { Undo } from "./Undo";
+import { UndoButton } from "../../theme-kit/ui/UndoButton";
 import { Loading } from "./useRecord";
 
 const EXAMPLES = [
@@ -188,7 +188,7 @@ function Card({ request, newest }: { request: RequestView; newest: boolean }) {
         )}
         <span className="grow" />
         {changes > 0 && journal !== null && (allUndone || changes > undone + erased) && (
-          <Undo
+          <UndoButton
             label={changes === 1 ? "Undo" : undone > 0 && !allUndone ? "Undo the rest" : "Undo all"}
             aria-disabled={allUndone || busy || working}
             data-tooltip={working ? "Stop it first, or wait until it finishes" : undefined}

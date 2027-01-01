@@ -88,7 +88,7 @@ not go below 900 x 600 (600 x 400 at 150% zoom).
 - What takes something out of the list shown has a toast with Undo: archiving, moving to the bin, dismissing a story, a decision on an
   opportunity, marking a message not important, clearing a filter, removing a source.
 - Undo is the kit's `<UndoButton>`, in toasts and in the Assistant's Changes. Once done it stays, dimmed, and the line
-  beside it says "undone". "Undo all" and "Undo the rest" look the same (`src/app/assist/Undo.tsx`).
+  beside it says "undone". "Undo all" and "Undo the rest" are the same button.
 - Hover boxes: the kit's tooltip for every `[data-tooltip]` control, never the browser's `title`.
 - Controls: search fields, lists, number and time boxes, switches, segmented choices and toasts are the kit's. An emptied
   search field shows the whole list again; words are searched for with Enter. None is drawn by

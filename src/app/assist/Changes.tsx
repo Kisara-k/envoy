@@ -9,7 +9,7 @@ import { ago } from "../../core/digest-format";
 import { LoadError } from "../digest/Opportunities";
 import { Modal } from "./Modal";
 import { groups, undoOf, who } from "./text";
-import { Undo } from "./Undo";
+import { UndoButton } from "../../theme-kit/ui/UndoButton";
 import { Loading, useRecord } from "./useRecord";
 import { Values } from "./Values";
 
@@ -31,7 +31,7 @@ function ChangeUndo({
 }) {
   const busy = useAssist((s) => s.busy);
   return (
-    <Undo
+    <UndoButton
       label={label}
       aria-label={done ? `${name}: undone` : name}
       aria-disabled={done || busy}

@@ -51,7 +51,7 @@ Franziska's access) is built; what is left of it is listed under Next steps.
   and 0, and is there after a restart; density, text size and font apply at once.
 - [verified 2027-01-01, browser on sample data] theme-kit 5.14.0: every view at 1500 and 1000 px with the kit's
   `check_layout.js`, and Undo in notifications.
-- [verified 2027-01-02, browser on sample data] theme-kit 5.15.0: every Undo clicked through, also two moves to the bin in a
+- [verified 2027-01-02, browser on sample data] theme-kit 5.16.0: every Undo clicked through, also two moves to the bin in a
   row, and Restore in the bin; nine views in light mode. Undoing the removal of a source: a test against a temporary database.
 - [not observed] Undo for the bin against real Gmail (tests use the stand-in), and real mail at the new settings.
 - [not observed] AC38's step of choosing a model on the Models page: the three presets already had one.
