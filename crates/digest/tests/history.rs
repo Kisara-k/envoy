@@ -244,6 +244,37 @@ fn a_request_of_the_caller_is_opened_and_closed() {
     assert_eq!(w.history.requests(10).unwrap()[0].state, RequestState::Stopped("The model stopped".into()));
 }
 
+/// What the Undo on the "removed" notification does: find the newest change to the source, take it back.
+#[test]
+fn undo_right_after_removing_a_source_brings_all_of_it_back_once() {
+    let w = world();
+    let feed = w.feed("Alpha");
+    w.feed("Beta");
+    w.switch(feed.id, false, &owner("Switch off"));
+    let story = w.story(feed.id, "Kept story");
+    w.digest.mark_item(story, Mark::Saved, &owner("Save")).unwrap();
+    let (source, mark, count) = (w.source(feed.id), w.mark(story), w.digest.list_sources().unwrap().len());
+    let newest = || {
+        let query = json!({ "target": { "kind": "source", "id": feed.id.to_string() }, "limit": 1 });
+        w.history.changes(&w.digest, &serde_json::from_value::<ChangeQuery>(query).unwrap()).unwrap().remove(0)
+    };
+
+    w.digest.delete_source(feed.id, &owner("Remove Alpha")).unwrap();
+    assert!(w.source(feed.id).is_none());
+    let removal = newest();
+    assert!(removal.undoable && removal.after.is_none());
+    assert_eq!(w.undo(removal.id).undone, [removal.id]);
+    assert_eq!((w.source(feed.id), w.mark(story), w.digest.list_sources().unwrap().len()), (source, mark, count));
+
+    // A second undo, also after a later change, leaves the source as it is now.
+    w.switch(feed.id, true, &owner("Switch on"));
+    let now = w.source(feed.id);
+    if let Ok(again) = w.history.undo_change(&w.digest, Origin::Owner, removal.id) {
+        assert!(again.undone.is_empty(), "{again:?}");
+    }
+    assert_eq!(w.source(feed.id), now);
+}
+
 #[tokio::test]
 async fn a_removed_source_comes_back_with_its_stories_for_seven_days_and_says_so_after() {
     let w = world();
